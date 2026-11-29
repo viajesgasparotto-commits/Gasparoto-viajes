@@ -19,7 +19,8 @@ export const PAGO = "[[PAGO]]";      // el cliente dice que pagó y el pago no f
 export const NO_SEGUIR = "[[NO_SEGUIR]]"; // seguimiento: no conviene escribirle (ya dijo que no, ya reservó, cerró la charla)
 const HISTORY = 24;            // mensajes de contexto que se le pasan a la IA
 const ESPERA_MS = 6000;        // espera antes de responder, para juntar mensajes seguidos (IA_ESPERA_MS lo cambia; 0 = sin espera)
-const MAX_PER_HOUR = 25;       // respuestas por conversación y por hora (freno de costos y de abuso)
+const MAX_PER_HOUR = 25;
+const TIEMPO_EXTRA_MS = 15000; // pasado este tiempo en un mensaje, no se piden reescrituras (idioma, largo)       // respuestas por conversación y por hora (freno de costos y de abuso)
 const DEFAULT_DAILY = 400;     // respuestas por día en todo el sitio (IA_MAX_DIARIO lo cambia)
 export const SETTING_KEY = "ia_instrucciones";
 export const KEY_DETENIDA = "ia_detenida";         // "1" = el equipo detuvo todas las respuestas desde el panel
@@ -499,7 +500,7 @@ export async function pensar(env, history, ctx = {}) {
     raw = await askAI(env, { system: system + extra + CIERRE, messages, maxTokens: 800 }).catch(() => raw);
   }
   // Red de seguridad del idioma: si la respuesta salió en otro idioma que el del cliente, se pide reescribirla (mismo contenido).
-  if (ctx.idioma && !ctx.seguimiento) {
+  if (ctx.idioma && !ctx.seguimiento && Date.now() - ctx.inicio <= TIEMPO_EXTRA_MS) {
     const sale = idiomaTextos([raw.replace(/https?:\/\/\S+/g, "")]);
     // También si se coló una frase en español ("¿…?", "¡…!") en un mensaje en portugués o inglés.
     if ((sale && sale !== ctx.idioma) || (ctx.idioma !== "es" && /[¿¡]/.test(raw))) {
@@ -509,9 +510,12 @@ export async function pensar(env, history, ctx = {}) {
   }
   // Red de seguridad del largo: en WhatsApp un bloque largo no se lee. Si el mensaje se pasó (sin contar enlaces ni marcas),
   // se pide una versión corta que conserve el enlace, el precio y la pregunta final. No se toca la propuesta de reserva ni el resumen.
+  // Tiempo: WhatsApp corta el proceso a los ~30 s. Si las consultas ya llevaron mucho, no se hacen las reescrituras opcionales
+  // (mejor un mensaje un poco largo que ninguno: si se corta, el cliente espera el reintento de 5 minutos).
+  const apurado = Date.now() - ctx.inicio > TIEMPO_EXTRA_MS;
   const largo = textoLargo(raw), tope = ctx.primera ? 320 : ctx.seguimiento ? 260 : 330;
   const reenviar = /(marido|esposa|mulher|namorad|novi[oa]|pensar|falar com|hablar con|consult|fam[ií]lia|amig|sócio|socio)/i.test(ctx.ultimo || ""); // el resumen para reenviar puede ser más largo
-  if (largo > tope && !reservada && !reenviar && !/total/i.test(raw) && !/\[\[(RESERVAR|DISPONIBILIDAD)/.test(raw)) {
+  if (largo > tope && !apurado && !reservada && !reenviar && !/total/i.test(raw) && !/\[\[(RESERVAR|DISPONIBILIDAD)/.test(raw)) {
     const corto = await askAI(env, { system: `Acortá este mensaje de WhatsApp de un vendedor a ${ctx.primera ? "3 líneas cortas (unos 300 caracteres)" : "1 o 2 frases (unos 220 caracteres)"} sin contar el enlace. Mismo idioma y mismo tono. Conservá: el saludo y el nombre si los tiene, el nombre del servicio, el precio en *negrita*, los días con lugar si los menciona, UN enlace (el primero, en su propia línea) y la pregunta final (sola, al final). Sacá descripciones, listas de lo que incluye, cantidad de atracciones y párrafos de presentación de la agencia. Conservá igual las marcas [[...]] si las hay. Respondé solo con el mensaje acortado.`, messages: [{ role: "user", text: raw }], maxTokens: 500 }).catch(() => "");
     if (corto && textoLargo(corto) < largo) raw = corto;
   }
@@ -648,7 +652,9 @@ export async function reintentos(env, { enviar, max = 10 }) {
   await ensureSchema(db);
   if (!(await respuestasActivas(env)) || !aiConfig(env).ready) return { reintentados: 0 };
   const chats = (await db.prepare(`SELECT c.*, (SELECT role FROM ia_messages m WHERE m.chat_id=c.id ORDER BY m.id DESC LIMIT 1) AS ultimo,
-      (SELECT at FROM ia_messages m WHERE m.chat_id=c.id AND m.role='user' ORDER BY m.id DESC LIMIT 1) AS last_user
+      (SELECT at FROM ia_messages m WHERE m.chat_id=c.id AND m.role='user' ORDER BY m.id DESC LIMIT 1) AS last_user,
+      (SELECT text FROM ia_messages m WHERE m.chat_id=c.id AND m.role='user' ORDER BY m.id DESC LIMIT 1) AS last_text,
+      (SELECT COUNT(*) FROM ia_messages m WHERE m.chat_id=c.id AND m.role='assistant' AND m.at > datetime('now','-1 hour')) AS en_hora
     FROM ia_chats c WHERE c.paused=0 AND (
       (c.handoff=1 AND c.handoff_reason LIKE ?)
       -- Sin respuesta y sin marca: el proceso se cortó (la IA tardó demasiado). Se toma a los 2 minutos.
@@ -660,6 +666,8 @@ export async function reintentos(env, { enviar, max = 10 }) {
   const out = [];
   for (const c of chats) {
     if (c.ultimo !== "user" || !c.last_user) continue;
+    if (c.en_hora >= MAX_PER_HOUR) continue; // el tope por hora vale también acá
+    if (/^\[El cliente envió (un audio|un video)\]$/.test(String(c.last_text || ""))) continue; // ya se le pidió que escriba
     const mins = (Date.now() - Date.parse(String(c.last_user).replace(" ", "T") + "Z")) / 60000;
     if (mins > 6 * 60) { await run(db, "UPDATE ia_chats SET handoff_reason='La IA no pudo responder: revisar' WHERE id=?", c.id); continue; }
     const previas = (await one(db, "SELECT COUNT(*) n FROM ia_messages WHERE chat_id=? AND role<>'user' AND at > datetime('now','-12 hours')", c.id))?.n || 0;
@@ -717,13 +725,33 @@ export async function idiomaDe(db, chatId, env) {
 }
 
 // Llega una foto o un archivo: devuelve { buttons: { body, options } } para que el canal pregunte, o { skip }.
-export async function recibirAdjunto(env, { channel, contact, name = "", kind = "imagen", extId = "", referral = null }) {
-  const e = await entrada(env, { channel, contact, name, text: `[El cliente envió ${kind === "archivo" ? "un archivo" : "una imagen"}]`, extId, referral });
+export async function recibirAdjunto(env, { channel, contact, name = "", kind = "imagen", caption = "", extId = "", referral = null }) {
+  const cap = String(caption || "").trim().slice(0, 500);
+  const e = await entrada(env, { channel, contact, name, text: `[El cliente envió ${kind === "archivo" ? "un archivo" : "una imagen"}${cap ? ` con el texto: "${cap}"` : ""}]`, extId, referral });
   if (e.skip) return e;
   if (!(await respuestasActivas(env))) return { skip: "respuestas detenidas" };
   const L = TXT[await idiomaDe(env.DB, e.chat.id, env)];
   await guardarMensaje(env.DB, e.chat.id, "assistant", `${L.ask} [${L.si}] [${L.no}]`);
   return { buttons: { body: L.ask, options: [[BTN_SI, L.si], [BTN_NO, L.no]] }, chatId: e.chat.id };
+}
+
+// Audio o video: la IA no los escucha. Queda en la charla (el equipo lo ve en el panel) y se le pide que lo escriba,
+// en su idioma y una sola vez seguida (si manda varios audios, no se le repite el pedido en cada uno).
+const SIN_TEXTO = {
+  pt: "Por aqui eu consigo ler só mensagens de texto. Pode me escrever? 😊",
+  es: "Por acá solo puedo leer mensajes de texto. ¿Me lo escribís? 😊",
+  en: "I can only read text messages here. Could you type it for me? 😊",
+};
+export async function recibirSinTexto(env, { channel, contact, name = "", kind = "audio", extId = "", referral = null }) {
+  const e = await entrada(env, { channel, contact, name, text: `[El cliente envió ${kind === "video" ? "un video" : "un audio"}]`, extId, referral });
+  if (e.skip) return e;
+  if (!(await respuestasActivas(env))) return { skip: "respuestas detenidas" };
+  const db = env.DB;
+  const last = await one(db, "SELECT text FROM ia_messages WHERE chat_id=? AND role<>'user' ORDER BY id DESC LIMIT 1", e.chat.id);
+  if (last && Object.values(SIN_TEXTO).includes(last.text)) return { skip: "ya se le pidió texto" };
+  const reply = SIN_TEXTO[await idiomaDe(db, e.chat.id, env)] || SIN_TEXTO.pt;
+  await guardarMensaje(db, e.chat.id, "assistant", reply);
+  return { reply, chatId: e.chat.id };
 }
 
 // El cliente tocó un botón del comprobante. Responde sin IA: si la reserva ya figura pagada se lo confirma; si no, marca "Verificar pago".
@@ -757,7 +785,9 @@ export async function respuestaDelCelular(env, { channel, contact, text, extId =
   // ni se pausa la IA: Gaspi sigue preparando las respuestas.
   const norm = (t) => String(t || "").replace(/https?:\/\/\S+/g, "").replace(/[*_~]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
   const ult = await one(db, "SELECT text FROM ia_messages WHERE chat_id=? AND role='assistant' ORDER BY id DESC LIMIT 1", chat.id);
-  if (ult && norm(text) && norm(ult.text).includes(norm(text).slice(0, 60))) {
+  // Tiene que ser el mensaje de Gaspi (casi) entero: un "ok" o un "sim" del equipo es una respuesta propia, no un relevo.
+  const a = norm(text), b = ult ? norm(ult.text) : "";
+  if (a.length >= 20 && b.includes(a.slice(0, 60)) && a.length >= b.length * 0.6) {
     await run(db, "UPDATE ia_chats SET handoff=0, handoff_reason='' WHERE id=?", chat.id);
     return { relevo: true, chatId: chat.id };
   }

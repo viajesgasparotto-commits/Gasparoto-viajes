@@ -25,7 +25,7 @@ const env = {
 // ---------- fetch simulado: Gemini, Claude y la Graph API de WhatsApp ----------
 const calls = [];
 let aiReply = "Olá! Para 4 pessoas recomendo o *City Tour Zona Sul*: https://gasparottoviajes.com/paquetes/city-tour-zona-sur/";
-let aiFail = false, busy = 0, noButtons = false, claudeFail = false;
+let aiFail = false, busy = 0, noButtons = false, claudeFail = false, graphHook = null;
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url), body = init.body ? JSON.parse(init.body) : null;
   calls.push({ url: u, headers: init.headers || {}, body });
@@ -36,6 +36,7 @@ globalThis.fetch = async (url, init = {}) => {
   }
   if (u.includes("api.anthropic.com")) return claudeFail ? new Response(JSON.stringify({ error: { type: "overloaded_error" } }), { status: 529 }) : Response.json({ content: [{ type: "text", text: aiReply }] });
   if (u.includes("graph.facebook.com")) {
+    if (graphHook) { const h = graphHook(body); if (h) return h; }
     if (noButtons && body?.interactive?.type === "cta_url") return new Response(JSON.stringify({ error: { message: "not supported" } }), { status: 400 });
     return Response.json({ messages: [{ id: "wamid.out" }] });
   }
@@ -626,4 +627,78 @@ console.log("\nTodo OK: asistente IA");
   const r = await call("GET", "ia", null, { cookie: admin });
   assert.ok(r.data.entrega.fallido >= 1); assert.equal(r.data.entrega.leido, 1);
   console.log("✓ entrega de WhatsApp: leído no retrocede; fallido con el motivo; resumen en el panel");
+}
+
+{
+  // Botón con foto rechazado → sale sin foto: el intento fallido NO marca la charla ni cuenta como fallo de entrega
+  const to = "5511333330000";
+  graphHook = (b) => b?.interactive?.header ? new Response(JSON.stringify({ error: { message: "bad image", code: 131053 } }), { status: 400 }) : null;
+  reset(); aiReply = "Oi! O *City Tour Zona Sul* sai *R$ 180*.\nhttps://gasparottoviajes.com/paquetes/city-tour-zona-sur/\nQuando vocês chegam?";
+  await inbound(waMsg("Quanto custa o city tour?", to, "Bia"));
+  const env2 = of("graph.facebook.com").filter((c) => c.body?.type === "interactive");
+  assert.equal(env2.length, 2, "probó con foto y después sin foto");
+  assert.equal((await one("SELECT handoff FROM ia_chats WHERE contact=?", to)).handoff, 0, "un intento fallido no deja la charla para revisar");
+  assert.equal((await one("SELECT COUNT(*) n FROM wa_estados WHERE contact=? AND status='fallido'", to)).n, 0);
+  // País restringido (130497): no se insiste con otros formatos y la charla queda para el equipo con el motivo claro
+  const to2 = "5511333331111";
+  graphHook = (b) => b?.to === to2 ? new Response(JSON.stringify({ error: { message: "restricted", code: 130497 } }), { status: 400 }) : null;
+  reset(); await inbound(waMsg("Quanto custa o city tour?", to2, "Caio"));
+  assert.equal(of("graph.facebook.com").filter((c) => c.body?.to === to2).length, 1, "un solo intento");
+  const c2 = await one("SELECT handoff, handoff_reason FROM ia_chats WHERE contact=?", to2);
+  assert.equal(c2.handoff, 1); assert.ok(/celular/.test(c2.handoff_reason));
+  // Error temporal de Meta (500): se reintenta una vez y llega
+  const to3 = "5511333332222"; let n500 = 0;
+  graphHook = (b) => b?.to === to3 && b?.type === "text" && n500++ === 0 ? new Response("{}", { status: 500 }) : null;
+  reset(); aiReply = "Oi! Me conta: vocês já estão em Buenos Aires?";
+  await inbound(waMsg("oi", to3, "Duda"));
+  assert.equal(of("graph.facebook.com").filter((c) => c.body?.to === to3 && c.body?.type === "text").length, 2, "reintento");
+  assert.equal((await one("SELECT handoff FROM ia_chats WHERE contact=?", to3)).handoff, 0);
+  graphHook = null;
+  console.log("✓ envío: intentos sin marcar la charla, sin insistir si el país está bloqueado, reintento ante error temporal");
+}
+
+{
+  // El botón con foto se aceptó pero no se entregó (no pudo bajar la foto): se reenvía como texto una sola vez
+  const { estadosDe, guardarEstados } = await import("../functions/lib/whatsapp.js");
+  const to = "5511333330000";
+  await env.DB.prepare("INSERT INTO wa_estados (wamid, contact, kind, status) VALUES ('wamid.B1',?,'cta_url','enviado')").bind(to).run();
+  const hook = { entry: [{ changes: [{ value: { metadata: { phone_number_id: env.WHATSAPP_PHONE_ID }, statuses: [{ id: "wamid.B1", recipient_id: to, status: "failed", errors: [{ code: 131053, title: "Media upload error" }] }] } }] }] };
+  reset(); await guardarEstados(env, estadosDe(hook, env.WHATSAPP_PHONE_ID));
+  const t = of("graph.facebook.com").filter((c) => c.body?.type === "text");
+  assert.equal(t.length, 1); assert.ok(/paquetes\/city-tour-zona-sur/.test(t[0].body.text.body), "reenvía el mensaje con el enlace");
+  reset(); await guardarEstados(env, estadosDe(hook, env.WHATSAPP_PHONE_ID));
+  assert.equal(of("graph.facebook.com").length, 0, "el aviso repetido de Meta no reenvía otra vez");
+  console.log("✓ botón no entregado → se reenvía como texto");
+}
+
+{
+  // Relevo desde el celular: un "ok" corto del equipo es una respuesta propia (se guarda), no el mensaje de Gaspi reenviado
+  const { respuestaDelCelular } = await import("../functions/lib/asistente.js");
+  const to = "5511333332222";
+  let r = await respuestaDelCelular(env, { channel: "whatsapp", contact: to, text: "Oi", extId: "wa:eco1" });
+  assert.ok(!r.relevo, "un 'Oi' no es relevo");
+  const ult = (await one("SELECT m.text FROM ia_messages m JOIN ia_chats c ON c.id=m.chat_id WHERE c.contact=? AND m.role='assistant' ORDER BY m.id DESC LIMIT 1", to)).text;
+  await env.DB.prepare("INSERT INTO ia_messages (chat_id, role, text) SELECT id, 'assistant', ? FROM ia_chats WHERE contact=?").bind("Oi Duda! O *City Tour* sai *R$ 180* por pessoa, com guia em português. Pra qual dia?", to).run();
+  r = await respuestaDelCelular(env, { channel: "whatsapp", contact: to, text: "Oi Duda! O City Tour sai R$ 180 por pessoa, com guia em português. Pra qual dia?", extId: "wa:eco2" });
+  assert.ok(r.relevo, "el mensaje entero de Gaspi sí es relevo");
+  assert.ok(ult);
+  console.log("✓ relevo desde el celular: solo el mensaje de Gaspi entero");
+}
+
+{
+  // Audio: queda en la charla y se le pide texto en su idioma, una sola vez seguida
+  const to = "5491155550000";
+  reset(); aiReply = "¡Hola! Soy Gaspi. ¿Ya están en Buenos Aires?";
+  await inbound(waMsg("Hola, quiero info del city tour", to, "Juan"));
+  reset(); await inbound(waMsg("", to, "Juan", "audio"));
+  let t = of("graph.facebook.com").filter((c) => c.body?.type === "text");
+  assert.equal(t.length, 1); assert.ok(/solo puedo leer mensajes de texto/.test(t[0].body.text.body), "en español");
+  reset(); await inbound(waMsg("", to, "Juan", "audio"));
+  assert.equal(of("graph.facebook.com").filter((c) => c.body?.type === "text").length, 0, "no repite el pedido");
+  assert.ok(await one("SELECT 1 x FROM ia_messages WHERE text='[El cliente envió un audio]'"), "el audio figura en la charla");
+  // Foto con texto: el texto queda en la charla
+  reset(); const p = waMsg("", to, "Juan", "image"); p.entry[0].changes[0].value.messages[0].image.caption = "comprovante do pix";
+  await inbound(p);
+  assert.ok(await one("SELECT 1 x FROM ia_messages WHERE text LIKE '%comprovante do pix%'"));
+  console.log("✓ audio: pide texto una vez y en su idioma; la foto guarda su texto");
 }

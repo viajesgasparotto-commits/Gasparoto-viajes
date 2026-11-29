@@ -702,3 +702,11 @@ console.log("\nTodo OK: asistente IA");
   assert.ok(await one("SELECT 1 x FROM ia_messages WHERE text LIKE '%comprovante do pix%'"));
   console.log("✓ audio: pide texto una vez y en su idioma; la foto guarda su texto");
 }
+
+{
+  // Confirmación: en portugués "no" es "en el" ("Sim, pode reservar no sábado" es un sí)
+  const { AFIRMA, NIEGA } = await import("../functions/lib/herramientas.js");
+  for (const t of ["Sim, pode reservar no sábado", "Sim, no meu nome", "Confirmo! No dia 10 às 9h", "Sí, dale"]) assert.ok(AFIRMA.test(t) && !NIEGA.test(t), t);
+  for (const t of ["No, mejor otro día", "não", "Ainda não", "no gracias", "ok no", "Espera que hablo con mi esposa"]) assert.ok(NIEGA.test(t), t);
+  console.log("✓ confirmación de reserva: el 'no' portugués no cuenta como negativa");
+}

@@ -74,7 +74,9 @@ ${lineas.length ? lineas.join("\n") : "(sin días con lugar en ese rango: ofrec�
 // Confirmación en dos pasos (la controla el sistema, no la IA): la primera marca RESERVAR solo guarda una PROPUESTA con el total
 // calculado acá; recién cuando el cliente responde que sí y la IA repite la misma marca, se crea la reserva.
 export const AFIRMA = /\b(sim|s[ií]|si|confirmo|confirmado|confirmada|pode|podes|podés|pod[eé] reservar|dale|ok|okay|okey|yes|yep|claro|isso|perfeito|perfecto|fechado|bora|vamos|reserva|reservar|reservá|reserve|de acuerdo|combinado|certo|beleza|👍)\b|👍/i;
-const NIEGA = /\b(n[aã]o|no|nope|todav[ií]a no|ainda n[aã]o|espera|aguarda|mejor no|melhor n[aã]o|cancel)/i;
+// "no" solo cuenta como negativa en español (al principio, al final o "no quiero / no gracias…"): en portugués "no" es "en el"
+// ("Sim, pode reservar no sábado" es un sí).
+export const NIEGA = /\b(n[aã]o|nope|todav[ií]a no|ainda n[aã]o|espera|aguarda|mejor no|melhor n[aã]o|cancel)|^\W*no\b|\bno\W*$|\bno\s+(gracias|quiero|puedo|por ahora|todav[ií]a|me|lo|la|hace falta)\b/i;
 async function propuesta(db, chatId) {
   if (!chatId) return null;
   try { const o = JSON.parse((await db.prepare("SELECT datos FROM ia_chats WHERE id=?").bind(chatId).first())?.datos || "{}"); return o && o._propuesta || null; } catch { return null; }
@@ -122,7 +124,8 @@ export async function reservar(env, body, ctx = {}) {
   const prop = ctx.contact ? await propuesta(db, ctx.chatId) : (ctx.previo && /\d/.test(ctx.previo) && /\?/.test(ctx.previo) ? { k: clave, at: 1 } : null);
   const confirma = prop && prop.k === clave && (prop.at || 0) < (ctx.inicio || Date.now()) && (prop.at === 1 || Date.now() - (prop.at || 0) < 30 * 60e3) && AFIRMA.test(ctx.ultimo || "") && !NIEGA.test(ctx.ultimo || "")
     // y el resumen con el total le llegó de verdad al cliente (si el proceso se cortó antes de enviarlo, se vuelve a proponer)
-    && String(ctx.previo || "").replace(/[.\s\u00a0]/g, "").includes(String(Math.round(totalC / 100)));
+    // (parte entera: "R$ 450,50" se escribe con 450, no con 451)
+    && String(ctx.previo || "").replace(/[.\s\u00a0]/g, "").includes(String(Math.floor(totalC / 100)));
   if (!confirma) {
     // Primer paso: se verifica el lugar y se guarda la propuesta. No se reserva nada.
     const st = await monthState(db, p, datos.day.slice(0, 7));
@@ -145,7 +148,7 @@ export async function reservar(env, body, ctx = {}) {
   const prev = await db.prepare(`SELECT id, token, total, currency, time, option_name, adults, children, hold_until FROM bookings WHERE ${PH}=? AND package_id=? AND day=? AND pax=? AND COALESCE(time,'')=? AND LOWER(COALESCE(option_name,''))=LOWER(?) AND status='pendiente' AND hold_until > datetime('now') AND created_at > datetime('now','-30 minutes') ORDER BY id DESC LIMIT 1`)
     .bind(phone.replace(/\D/g, ""), p.id, datos.day, datos.pax, bookingConfig(p).byTime ? datos.time : "", optionsOf(p).length ? (optionsOf(p).find((o) => o.name.toLowerCase() === datos.option.toLowerCase())?.name || datos.option) : "").first().catch(() => null);
   const r = prev
-    ? { ok: true, id: prev.id, token: prev.token, total: prev.total, currency: prev.currency, time: prev.time, option: prev.option_name, adults: prev.adults, children: prev.children, hold_minutes: 30, repetida: true }
+    ? { ok: true, id: prev.id, token: prev.token, total: prev.total, currency: prev.currency, time: prev.time, option: prev.option_name, adults: prev.adults, children: prev.children, hold_minutes: Math.max(1, Math.round((Date.parse(String(prev.hold_until).replace(" ", "T") + "Z") - Date.now()) / 60e3)) || 20, repetida: true }
     : await createBooking(db, env, p, { ...datos, phone });
   await guardarPropuesta(db, ctx.chatId, null);
   if (!r.ok) return { texto: `RESERVA NO CREADA (${p.title}, ${datos.day}${datos.time ? " " + datos.time : ""}, ${datos.pax} personas): ${r.error}${r.left != null ? ` Quedan ${r.left} lugares.` : ""}` };

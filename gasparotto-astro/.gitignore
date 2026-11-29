@@ -6,3 +6,6 @@ dist/
 public/assets/tw.css
 public/assets/fx.js
 public/admin/admin.css
+
+# generado por Astro
+.astro/

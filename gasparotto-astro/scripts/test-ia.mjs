@@ -25,12 +25,13 @@ const env = {
 // ---------- fetch simulado: Gemini, Claude y la Graph API de WhatsApp ----------
 const calls = [];
 let aiReply = "Olá! Para 4 pessoas recomendo o *City Tour Zona Sul*: https://gasparottoviajes.com/paquetes/city-tour-zona-sur/";
-let aiFail = false, busy = 0, noButtons = false, claudeFail = false, graphHook = null;
+let aiFail = false, busy = 0, noButtons = false, claudeFail = false, graphHook = null, aiHook = null;
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url), body = init.body ? JSON.parse(init.body) : null;
   calls.push({ url: u, headers: init.headers || {}, body });
   if (u.includes("generativelanguage.googleapis.com")) {
     if (aiFail) return new Response(JSON.stringify({ error: { message: "quota" } }), { status: 429 });
+    if (aiHook) { const h = aiHook; aiHook = null; await h(); }
     if (busy > 0 && u.includes("gemini-3.5-flash:")) { busy--; return new Response(JSON.stringify({ error: { message: "This model is currently experiencing high demand" } }), { status: 503 }); }
     return Response.json({ candidates: [{ content: { parts: [{ text: aiReply }] }, finishReason: "STOP" }] });
   }
@@ -709,4 +710,33 @@ console.log("\nTodo OK: asistente IA");
   for (const t of ["Sim, pode reservar no sábado", "Sim, no meu nome", "Confirmo! No dia 10 às 9h", "Sí, dale"]) assert.ok(AFIRMA.test(t) && !NIEGA.test(t), t);
   for (const t of ["No, mejor otro día", "não", "Ainda não", "no gracias", "ok no", "Espera que hablo con mi esposa"]) assert.ok(NIEGA.test(t), t);
   console.log("✓ confirmación de reserva: el 'no' portugués no cuenta como negativa");
+}
+
+{
+  // Ráfaga: si entra otro mensaje mientras la IA piensa, esa respuesta se descarta (contesta solo el último, con todo junto)
+  const { recibir } = await import("../functions/lib/asistente.js");
+  const to = "50245550000";
+  reset(); aiReply = "¡Hola, Eli! Soy *Gaspi*, de *Gasparotto Viajes* 😊 ¿Ya están en Buenos Aires?";
+  aiHook = async () => { await inbound(waMsg("viajo en junio", to, "Eli")); };
+  const r1 = await recibir(env, { channel: "whatsapp", contact: to, name: "Eli", text: "Hola", extId: "wa:burst1" });
+  assert.ok(r1.skip && /agrupado/.test(r1.skip), "la primera respuesta se descarta");
+  const resp = (await env.DB.prepare("SELECT text FROM ia_messages m JOIN ia_chats c ON c.id=m.chat_id WHERE c.contact=? AND m.role='assistant'").bind(to).all()).results;
+  assert.equal(resp.length, 1, "una sola respuesta para la ráfaga");
+  console.log("✓ ráfaga de mensajes: una sola respuesta");
+}
+
+{
+  // Ya hablaron hace más de 12 horas: "hola de nuevo", sin volver a presentarse
+  const to = "50677770000";
+  reset(); aiReply = "¡Hola, Gabo! Soy *Gaspi*, de *Gasparotto Viajes* 😊 ¿Cuándo llegan?";
+  await inbound(waMsg("Hola", to, "Gabo"));
+  await env.DB.prepare("UPDATE ia_messages SET at=datetime('now','-2 day') WHERE chat_id=(SELECT id FROM ia_chats WHERE contact=?)").bind(to).run();
+  reset(); aiReply = "Seguimos con la propuesta. ¿Algo más?";
+  await inbound(waMsg("me avisan el precio?", to, "Gabo"));
+  const sys = JSON.stringify(of("generativelanguage")[0].body);
+  assert.ok(/hola de nuevo/i.test(sys) && !/ESTE ES TU PRIMER MENSAJE/.test(sys), "retoma sin presentación");
+  const t = of("graph.facebook.com").find((c) => c.body?.type === "text")?.body.text.body || "";
+  assert.ok(!/Soy \*Gaspi\*/.test(t), "no se agrega la presentación");
+  assert.ok(/Pedidos a medida/.test(sys) && /NO prometas tiempos/.test(sys));
+  console.log("✓ retoma: sin presentarse de nuevo; pedidos a medida al equipo, sin prometer tiempos");
 }

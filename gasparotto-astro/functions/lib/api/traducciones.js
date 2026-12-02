@@ -53,6 +53,8 @@ export async function manejarTraducciones({ request, env, url, res, method, user
     if (clash) return json({ error: "Ese slug ya lo usa otra traducción" }, 409);
 
     const prev = await translationByRef(env.DB, kind, ref, false, lang);
+    // El panel no edita las listas de la ficha (meta_es): si no vienen, se conservan las que ya tenía.
+    if (b.data && b.data.meta_es === undefined && prev?.data?.meta_es) data.meta_es = prev.data.meta_es;
     // Sin "status": se conserva el que tenía; una traducción nueva sin estado queda publicada (compatibilidad con la versión anterior de la API).
     const status = b.status === undefined || b.status === null || b.status === "" ? (prev ? prev.status : LIVE_STATUS) : String(b.status);
     if (!STATUSES.includes(status)) return json({ error: "Estado inválido" }, 400);

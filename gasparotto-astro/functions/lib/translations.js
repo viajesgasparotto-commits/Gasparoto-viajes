@@ -8,7 +8,7 @@ export const langAllowed = (kind, lang) => (LANGS_BY_KIND[kind] || []).includes(
 
 // Campos traducibles y su largo máximo. Lo que no está acá sigue siendo el contenido portugués (fechas, imágenes, categorías, paquetes incluidos).
 export const TRANS_FIELDS = {
-  packages: { title: 200, excerpt: 600, content: 200000, details: 20000, times: 2000, seo_title: 120, seo_description: 320, image_alt: 200, price: 60, price_old: 60 },
+  packages: { title: 200, excerpt: 600, content: 200000, details: 20000, times: 2000, seo_title: 120, seo_description: 320, image_alt: 200, price: 60, price_old: 60, meta_es: 60000 },
   posts: { title: 200, excerpt: 600, content: 200000, seo_title: 120, seo_description: 320, image_alt: 200 },
 };
 export const KINDS = Object.keys(TRANS_FIELDS);
@@ -44,6 +44,30 @@ export async function liveTranslations(db, kind, refId) {
   return (r.results || []).filter((x) => TRANSLATED.includes(x.lang) && langAllowed(kind, x.lang));
 }
 
+// Listas de la ficha traducidas (meta_es): JSON con la misma forma que el meta de la ficha, solo los textos.
+// Se toman SOLO los textos de las celdas permitidas; precios, nombres de opción (los usa la reserva) y todo lo demás siguen siendo los del original.
+// Celdas: facts [dato, valor] · exc y stops (texto) · faq [pregunta, respuesta] · table (comparativa) · options [nombre, precio, antes, descripción → solo 3]
+// · policies [tipo, texto, opción, título → 1 y 3] · unit_lbl.
+const META_TEXT = { facts: null, exc: null, stops: null, faq: null, table: null, options: [3], policies: [1, 3] };
+const PRICE_RE = /^\s*(R\$|US\$|\$|€|ARS|USD)?\s*[\d.,]+\s*$/;
+export function withMetaText(metaText, esText) {
+  let m, t;
+  try { m = typeof metaText === "string" ? JSON.parse(metaText || "{}") : (metaText || {}); } catch { m = {}; }
+  try { t = typeof esText === "string" ? JSON.parse(esText || "{}") : (esText || {}); } catch { t = {}; }
+  if (!t || typeof t !== "object") return typeof metaText === "string" ? metaText : JSON.stringify(m);
+  const cell = (b, x) => (typeof b === "string" && typeof x === "string" && x.trim() && !PRICE_RE.test(b) ? x : b);
+  for (const [k, cols] of Object.entries(META_TEXT)) {
+    if (!Array.isArray(m[k]) || !Array.isArray(t[k])) continue;
+    m[k] = m[k].map((row, i) => {
+      const tr = t[k][i];
+      if (Array.isArray(row)) return Array.isArray(tr) ? row.map((c, j) => (cols && !cols.includes(j) ? c : cell(c, tr[j]))) : row;
+      return cols ? row : cell(row, tr);
+    });
+  }
+  if (typeof m.unit_lbl === "string" && typeof t.unit_lbl === "string" && t.unit_lbl.trim()) m.unit_lbl = t.unit_lbl;
+  return JSON.stringify(m);
+}
+
 // Notas de los horarios traducidas: una línea "HH:MM | nota" por horario. Cambia solo la nota; la hora no se traduce.
 export function withTimeNotes(metaText, text) {
   let m; try { m = typeof metaText === "string" ? JSON.parse(metaText || "{}") : (metaText || {}); } catch { m = {}; }
@@ -74,6 +98,8 @@ export async function itemForLang(db, table, kind, slug, lang) {
   if (!t) return null;
   const base = await one(db, `SELECT * FROM ${table} WHERE id=? AND published=1${live}`, t.ref_id);
   if (!base) return null;
-  const { times, ...rest } = t.data;
-  return { p: { ...base, ...rest, meta: times ? withTimeNotes(base.meta, times) : base.meta, id: base.id, slug: base.slug }, base, es: t };
+  const { times, meta_es, ...rest } = t.data;
+  let meta = meta_es ? withMetaText(base.meta, meta_es) : base.meta;
+  if (times) meta = withTimeNotes(meta, times);
+  return { p: { ...base, ...rest, meta, id: base.id, slug: base.slug }, base, es: t };
 }

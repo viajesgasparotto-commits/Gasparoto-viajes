@@ -17,6 +17,20 @@ assert.ok(tags.includes('hreflang="x-default" href="https://s.test/a/"'), "x-def
 assert.equal(localizeUrls('<link rel="canonical" href="https://s.test/a/">', "https://s.test", "/a/", "/es/a/"), '<link rel="canonical" href="https://s.test/es/a/">');
 assert.equal(addToHead("<html><head></head></html>", "<x>"), "<html><head><x></head></html>");
 console.log("✓ idioma: separación de prefijos, hreflang con x-default y reescritura de URLs");
+{
+  // Listas de la ficha traducidas: solo textos; precios, nombres de opción y tipos de política quedan los del original
+  const { withMetaText } = await import("../functions/lib/translations.js");
+  const base = JSON.stringify({ facts: [["Duração", "4h"]], options: [["Plateia", "R$ 395", "R$ 420", "Jantar e show"]], policies: [["menores", "crianças pagam 50%", "Plateia", ""]], stops: ["1. Obelisco"], table: [["Opção", "Preço"], ["Plateia", "R$ 395"]], kind: "x" });
+  const es = JSON.stringify({ facts: [["Duración", "4 h"]], options: [["Platea", "R$ 1", "", "Cena y show"]], policies: [["minors", "los chicos pagan 50%", "Platea", ""]], stops: ["1. Obelisco (foto)"], table: [["Opción", "Precio"], ["Platea", "R$ 1"]] });
+  const m = JSON.parse(withMetaText(base, es));
+  assert.deepEqual(m.facts, [["Duración", "4 h"]]);
+  assert.deepEqual(m.options, [["Plateia", "R$ 395", "R$ 420", "Cena y show"]], "nombre y precios de la opción no cambian");
+  assert.deepEqual(m.policies, [["menores", "los chicos pagan 50%", "Plateia", ""]], "tipo y opción de la política no cambian");
+  assert.deepEqual(m.table, [["Opción", "Precio"], ["Platea", "R$ 395"]], "en la tabla, los precios no cambian");
+  assert.equal(m.kind, "x"); assert.deepEqual(m.stops, ["1. Obelisco (foto)"]);
+  assert.equal(withMetaText(base, "no es json"), JSON.stringify(JSON.parse(base)), "un meta_es roto no rompe la ficha");
+  console.log("✓ listas de la ficha traducidas: solo textos, nunca precios ni nombres de opción");
+}
 
 // ---- base de datos y entorno ----
 function d1() {

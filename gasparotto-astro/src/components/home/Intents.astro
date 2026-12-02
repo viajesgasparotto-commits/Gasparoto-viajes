@@ -2,7 +2,9 @@
 // Tres accesos como tríptico de fotos. Cada panel lleva su foto a sangre y, abajo, el rótulo de color de la marca
 // (bordó = tango, azul = ciudad, verde profundo = Delta) con título y enlace, como los carteles de la oficina.
 // En escritorio el panel con foco se ensancha. Textos y fotos: src/data/home.ts.
-import { intents } from "../../data/home";
+import * as pt from "../../data/home";
+const { d = pt } = Astro.props;
+const { intents } = d;
 // Clases escritas completas para que Tailwind las detecte.
 const tones: Record<string, string> = { rose: "bg-accent", blue: "bg-primary", teal: "bg-teal" };
 ---

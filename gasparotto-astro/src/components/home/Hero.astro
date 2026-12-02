@@ -3,12 +3,14 @@
 // El degradado no decora: oscurece el cielo y la base para que el texto blanco se lea con cualquier foto que se ponga.
 import Btn from "../Btn.astro";
 import { T } from "../../lib/tokens";
-import { hero } from "../../data/home";
+import * as pt from "../../data/home";
+const { d = pt } = Astro.props;
+const { hero } = d;
 ---
 <section data-hero data-hero-photo class="tw-home relative isolate flex min-h-[min(100svh,56rem)] items-end overflow-hidden bg-night text-white">
   <img
     src="/assets/hero-obelisco.webp"
-    alt="Entardecer sobre o Obelisco e a Avenida 9 de Julio, em Buenos Aires"
+    alt={hero.alt}
     width="1672"
     height="941"
     fetchpriority="high"

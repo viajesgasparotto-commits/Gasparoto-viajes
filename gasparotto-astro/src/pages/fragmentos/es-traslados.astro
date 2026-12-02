@@ -1,0 +1,54 @@
+---
+// /es/traslados/ (español). Versión portuguesa: traslados.astro.
+// Página fija /traslados/ (functions/lib/site.js › pages). No promete datos que la agencia no publicó: para precios, vehículos y
+// horarios remite al WhatsApp. Si en el panel hay paquetes o servicios de traslado publicados (por título, categoría o
+// subcategoría con "traslado"), el motor los muestra en el marcador "traslados"; si no hay, el marcador desaparece.
+// {{WA:…}} = enlace de WhatsApp con el mensaje escrito (lo reemplaza el motor).
+export const partial = true;
+import PageHero from "../../components/PageHero.astro";
+import Btn from "../../components/Btn.astro";
+import Eyebrow from "../../components/Eyebrow.astro";
+import CtaBand from "../../components/CtaBand.astro";
+import { metaComment } from "../../lib/meta";
+
+const meta = {
+  title: "Traslados en Buenos Aires | {{BRAND}}",
+  description: "Consultá traslados en Buenos Aires con {{BRAND}}. Más información, disponibilidad y precio final por WhatsApp.",
+};
+const WA = "{{WA:¡Hola! Quiero información sobre traslados en Buenos Aires.}}";
+const ask = [
+  "Fecha y horario de llegada o de salida",
+  "Número de vuelo, si ya lo tenés",
+  "Dirección o nombre del hotel",
+  "Cuántas personas viajan",
+];
+---
+<Fragment set:html={metaComment(meta)} /><PageHero eyebrow="Traslados" title="Traslados en Buenos Aires" lead="Para más información sobre traslados, hablanos por WhatsApp. Te respondemos con la disponibilidad y el precio final.">
+  <div class="mt-9 flex flex-wrap gap-3">
+    <Btn variant="wa" href={WA} track="traslados">Consultar por WhatsApp</Btn>
+    <Btn variant="ghost" href="tel:+541164199083">Llamar al +54 11 6419-9083</Btn>
+  </div>
+</PageHero>
+
+<Fragment set:html={'<div data-panel="traslados" hidden></div>'} />
+
+<section class="tw tw-section bg-mist">
+  <div class="tw-wrap grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-20">
+    <div data-fx="up">
+      <Eyebrow>Cómo consultar</Eyebrow>
+      <h2 class="m-0 font-display text-h2 font-semibold text-ink">Mandanos estos datos y te respondemos</h2>
+      <p class="m-0 mt-5 max-w-md text-lead text-mute">Con esa información confirmamos la disponibilidad y el valor final antes de reservar.</p>
+      <div class="mt-9"><Btn variant="wa" href={WA} track="traslados-dados">Enviar por WhatsApp</Btn></div>
+    </div>
+    <ol class="m-0 grid list-none gap-0 border-t border-ink/20 p-0">
+      {ask.map((x, i) => (
+        <li data-fx="up" data-fx-delay={i * 0.06} class="flex items-baseline gap-5 border-b border-ink/20 py-6">
+          <span class="font-display text-3xl font-semibold leading-none text-accent">{i + 1}</span>
+          <span class="text-lg font-semibold text-ink">{x}</span>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>
+
+<CtaBand title="Más información por WhatsApp" lead="Contanos la fecha, el horario y cuántas personas viajan." label="Hablar por WhatsApp" track="traslados-cierre" />

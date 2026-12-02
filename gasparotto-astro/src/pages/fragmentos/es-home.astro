@@ -1,0 +1,7 @@
+---
+// Portada en español (/es/): mismo cuerpo que la portuguesa, con los textos de data/home.es.ts.
+export const partial = true;
+import HomeBody from "../../components/home/HomeBody.astro";
+import * as es from "../../data/home.es";
+---
+<HomeBody d={es} />

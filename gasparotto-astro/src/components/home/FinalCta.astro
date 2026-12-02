@@ -1,5 +1,7 @@
 ---
 import CtaBand from "../CtaBand.astro";
-import { finalCta } from "../../data/home";
+import * as pt from "../../data/home";
+const { d = pt } = Astro.props;
+const { finalCta } = d;
 ---
 <CtaBand title={finalCta.title} lead={finalCta.lead} label={finalCta.label} track="footer-cta" />

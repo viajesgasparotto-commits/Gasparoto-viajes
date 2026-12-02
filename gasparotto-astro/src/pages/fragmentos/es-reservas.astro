@@ -1,0 +1,33 @@
+---
+// /es/reservas/ (español). Versión portuguesa: reservas.astro.
+export const partial = true;
+import PageHero from "../../components/PageHero.astro";
+import CtaBand from "../../components/CtaBand.astro";
+import { metaComment } from "../../lib/meta";
+
+const meta = {
+  title: "Cómo reservar paseos y shows en Buenos Aires | {{BRAND}}",
+  description: "Reservá tango, city tour y paseos en Buenos Aires en tres pasos: elegí la fecha y las personas, asegurá tu lugar y confirmá con {{BRAND}}.",
+};
+const steps = [
+  { n: "1", title: "Elegí", text: "Elegí tu paquete, la fecha disponible en el calendario y cuántas personas viajan.", link: { label: "Ver paquetes", href: "/paquetes/" } },
+  { n: "2", title: "Asegurá tu lugar", text: "Te guardamos el lugar al instante por unos minutos, sin cobrarte nada todavía." },
+  { n: "3", title: "Confirmá", text: "Pagá con Pix o confirmá por WhatsApp antes de que termine el plazo y listo: tu viaje queda asegurado." },
+];
+---
+<Fragment set:html={metaComment(meta)} /><PageHero eyebrow="Reservas" title="Cómo reservar" lead="Tres pasos simples, sin complicaciones." />
+
+<section class="tw tw-section bg-white">
+  <ol class="tw-wrap m-0 grid list-none gap-12 py-0 md:grid-cols-3 md:gap-10">
+    {steps.map((s, i) => (
+      <li data-fx="up" data-fx-delay={i * 0.1} class="border-t-2 border-primary pt-6">
+        <p class="m-0 font-display text-6xl font-semibold leading-none text-accent">{s.n}</p>
+        <h3 class="m-0 mt-6 font-display text-h3 font-semibold text-ink">{s.title}</h3>
+        <p class="m-0 mt-3 max-w-xs leading-relaxed text-mute">{s.text}</p>
+        {s.link && <a href={s.link.href} class="tw-link mt-6 inline-block font-semibold text-primary">{s.link.label}</a>}
+      </li>
+    ))}
+  </ol>
+</section>
+
+<CtaBand title="¿Listo para consultar?" lead="Elegí tu fecha o hablanos si necesitás algo especial." label="Consultar por WhatsApp" track="reservas" />

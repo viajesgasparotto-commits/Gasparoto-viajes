@@ -85,22 +85,23 @@ assert.equal(pt.match(/rel="canonical" href="([^"]+)"/)[1], "https://gasparottov
 assert.ok(pt.includes('hreflang="es-AR" href="https://gasparottoviajes.com/es/paquetes/tigre-en-un-dia/"'), "la versión portuguesa anuncia la española");
 console.log("✓ /paquetes/: sigue igual y anuncia la versión española");
 
-// Sin traducción, sin versión española
-assert.equal((await ask("/es/paquetes/tigre-dia/")).status, 404, "slug portugués bajo /es/ no existe");
-assert.equal((await ask("/es/")).status, 404, "la portada en español todavía no existe");
-assert.equal((await ask("/es/nosotros/")).status, 404, "páginas fijas en español todavía no existen");
-assert.equal((await ask("/es/blog/")).status, 404, "listados en español todavía no existen");
-assert.equal((await ask("/es/paquetes/categoria/delta/")).status, 404, "categorías en español todavía no existen");
+// Slug portugués bajo /es/: lleva a la traducción. Lo que no existe en portugués tampoco existe en español.
+const slugPt = await ask("/es/paquetes/tigre-dia/");
+assert.equal(slugPt.status, 301, "slug portugués bajo /es/ → su traducción");
+assert.ok(slugPt.headers.get("location").endsWith("/es/paquetes/tigre-en-un-dia/"));
+assert.equal((await ask("/es/blog/")).status, 404, "el índice del blog sigue solo en portugués");
 assert.equal((await ask("/es/paquetes/no-existe/")).status, 404);
 const ptNoTrans = await (await ask("/paquetes/tigre-dia/")).text();
 assert.ok(ptNoTrans.includes("hreflang"), "con traducción sí hay alternativas");
-console.log("✓ /es/: solo fichas traducidas; el resto responde 404 y no mezcla portugués");
+console.log("✓ /es/: slug portugués → traducción; lo inexistente responde 404");
 
 // Un contenido sin traducción no tiene alternativas
 env.DB._raw.exec("UPDATE packages SET published=1");
 const otro = await (await ask("/paquetes/otro-tour/")).text();
 assert.ok(!otro.includes("es-AR"), "sin traducción, sin hreflang");
-assert.equal((await ask("/es/paquetes/otro-tour/")).status, 404);
+const sinEs = await ask("/es/paquetes/otro-tour/");
+assert.equal(sinEs.status, 302, "ficha sin traducción: a la versión portuguesa");
+assert.ok(sinEs.headers.get("location").endsWith("/paquetes/otro-tour/"));
 
 // Blog
 r = await apiCall("PUT", "translations", { kind: "posts", ref_id: 1, slug: "consejos-tango", data: { title: "Consejos para el tango", content: "<p>Texto en español</p>" } }, cookie);
@@ -162,4 +163,37 @@ assert.equal(r.status, 200);
 assert.equal((await ask("/es/paquetes/tigre-en-un-dia/")).status, 404);
 assert.ok(!(await (await ask("/paquetes/tigre-dia/")).text()).includes("es-AR"));
 console.log("✓ borrar la traducción quita la versión española, el hreflang y del sitemap");
+
+// ---- Sitio en español: páginas fijas en /es/, enlaces internos, tarjetas traducidas y banderita ----
+const FRAG = {
+  "/fragmentos/es-home/": '<!--{"title":"Portada ES","description":"d"}-->\n<h1>Portada en español</h1><a href="/paquetes/categoria/delta/">Delta</a><a href="/nosotros/">Nosotros</a><a href="/blog/">Blog</a><div data-panel="featured" hidden></div>',
+  "/fragmentos/home/": '<!--{"title":"Portada PT","description":"d"}-->\n<h1>Portada</h1><div data-panel="featured" hidden></div>',
+};
+env.ASSETS = { fetch: async (u) => (FRAG[new URL(u).pathname] ? new Response(FRAG[new URL(u).pathname]) : new Response("", { status: 404 })) };
+env.DB._raw.exec("UPDATE packages SET featured=1, published=1");
+r = await apiCall("PUT", "translations", { kind: "packages", ref_id: 1, slug: "tigre-en-un-dia", data: { title: "Tigre en un día", excerpt: "Resumen ES" }, status: "publicada" }, cookie);
+assert.equal(r.status, 200, JSON.stringify(r.data));
+await new Promise((ok) => setTimeout(ok, 0));
+const esHome = await ask("/es/");
+assert.equal(esHome.status, 200, "la portada en español existe");
+const eh = await esHome.text();
+assert.ok(eh.includes("Portada en español") && eh.includes('lang="es"'), "fragmento y documento en español");
+assert.ok(eh.includes('href="/es/paquetes/categoria/delta/"') && eh.includes('href="/es/nosotros/"'), "enlaces internos a /es/");
+assert.ok(eh.includes('href="/blog/"'), "el blog sigue en portugués");
+assert.equal(eh.match(/rel="canonical" href="([^"]+)"/)[1], "https://gasparottoviajes.com/es/", "canonical española");
+assert.ok(eh.includes('hreflang="es-AR" href="https://gasparottoviajes.com/es/"') && eh.includes('hreflang="pt-BR" href="https://gasparottoviajes.com/"'));
+assert.ok(/class="gv-lang"/.test(eh) && /href="\/" lang="pt-BR"/.test(eh) && /lang="es" aria-current="true"/.test(eh), "banderita: portugués y español, español marcado");
+assert.ok(!eh.includes("<!--LANG_SWITCH"), "sin marcadores sueltos");
+const ptHome = await (await ask("/")).text();
+assert.ok(/href="\/es\/" lang="es"/.test(ptHome) && ptHome.includes('hreflang="es-AR" href="https://gasparottoviajes.com/es/"'), "la portada portuguesa ofrece la española");
+const esList = await ask("/es/paquetes/");
+assert.equal(esList.status, 200);
+const el = await esList.text();
+assert.ok(el.includes("Tigre en un día") && el.includes('href="/es/paquetes/tigre-en-un-dia/"'), "tarjeta con el título traducido y enlace a la ficha en español");
+const ptFicha = await (await ask("/paquetes/tigre-dia/")).text();
+assert.ok(/href="\/es\/paquetes\/tigre-en-un-dia\/" lang="es"/.test(ptFicha), "banderita de la ficha: a su traducción");
+const smEs = await (await ask("/sitemap.xml")).text();
+assert.ok(smEs.includes("https://gasparottoviajes.com/es/</loc>") && smEs.includes("https://gasparottoviajes.com/es/paquetes/</loc>"), "las páginas en español entran al sitemap");
+console.log("✓ sitio en español: portada y listados en /es/, enlaces internos, tarjetas traducidas, banderita, hreflang y sitemap");
+
 console.log("\nTodo OK");

@@ -1,6 +1,8 @@
 ---
 // Fundador: la foto lleva el rótulo azul de los carteles de la oficina (nombre y cargo), no un marco decorativo.
-import { founder } from "../../data/home";
+import * as pt from "../../data/home";
+const { d = pt } = Astro.props;
+const { founder } = d;
 const [name, role] = founder.by.split(" · ");
 ---
 <section class="tw tw-section bg-mist">

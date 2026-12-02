@@ -1,6 +1,8 @@
 ---
 // Dos accesos grandes: paquetes (varios servicios juntos) o servicios sueltos. Textos y fotos: src/data/home.ts (mix).
-import { mix } from "../../data/home";
+import * as pt from "../../data/home";
+const { d = pt } = Astro.props;
+const { mix } = d;
 // Clases escritas completas para que Tailwind las detecte.
 const tones: Record<string, string> = { "bg-night": "bg-night", "bg-primary": "bg-primary" };
 ---

@@ -1,7 +1,9 @@
 ---
 // Tarjeta de confianza que se superpone al borde inferior de la portada: cuatro razones con ícono, separadas por filetes finos (gap-px sobre fondo tenue).
 // La tercera lleva la cifra de clientes destacada con una etiqueta de acento. Textos e íconos en "trust" de data/home.ts.
-import { trust } from "../../data/home";
+import * as pt from "../../data/home";
+const { d = pt } = Astro.props;
+const { trust, trustLabel } = d;
 
 const icons: Record<string, string> = {
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8.5 14.5h2M13.5 14.5h2"/>',
@@ -10,7 +12,7 @@ const icons: Record<string, string> = {
   tag: '<path d="M3.5 12.2V4.5h7.7l9.3 9.3a1.6 1.6 0 0 1 0 2.3l-5.4 5.4a1.6 1.6 0 0 1-2.3 0z"/><circle cx="8" cy="9" r="1.2"/>',
 };
 ---
-<section class="tw relative z-10 -mt-14 pb-12 md:-mt-16 md:pb-16" style="background:linear-gradient(to bottom, transparent 3.5rem, #fff 3.5rem)" aria-label="Por que escolher a gente">
+<section class="tw relative z-10 -mt-14 pb-12 md:-mt-16 md:pb-16" style="background:linear-gradient(to bottom, transparent 3.5rem, #fff 3.5rem)" aria-label={trustLabel}>
   <div class="tw-wrap">
     <ul data-fx="up" class="m-0 grid list-none gap-px overflow-hidden rounded-xl bg-ink/10 p-0 shadow-soft ring-1 ring-ink/10 sm:grid-cols-2 lg:grid-cols-4">
       {trust.map((t) => (

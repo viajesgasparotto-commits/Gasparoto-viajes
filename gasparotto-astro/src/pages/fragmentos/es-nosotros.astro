@@ -1,0 +1,7 @@
+---
+// /es/nosotros/: mismo cuerpo, textos de data/nosotros.es.ts.
+export const partial = true;
+import NosotrosBody from "../../components/pages/NosotrosBody.astro";
+import * as es from "../../data/nosotros.es";
+---
+<NosotrosBody d={es} />

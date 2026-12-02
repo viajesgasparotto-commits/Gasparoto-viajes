@@ -1,6 +1,8 @@
 ---
 // Son pasos de verdad, por eso van numerados. La ruta punteada que los une se rellena con el scroll (fx.ts: data-timeline).
-import { how } from "../../data/home";
+import * as pt from "../../data/home";
+const { d = pt } = Astro.props;
+const { how } = d;
 ---
 <section class="tw tw-section bg-mist">
   <div class="tw-wrap">

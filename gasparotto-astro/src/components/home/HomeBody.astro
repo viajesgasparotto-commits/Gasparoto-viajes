@@ -1,0 +1,41 @@
+---
+// Cuerpo de la portada, igual en todos los idiomas: lo usan src/pages/fragmentos/home.astro (portugués) y es-home.astro (español).
+// El motor (functions/_middleware.js) toma el fragmento, reemplaza los marcadores y lo mete dentro del layout (cabecera y pie).
+
+import Hero from "../../components/home/Hero.astro";
+import Trust from "../../components/home/Trust.astro";
+import Intents from "../../components/home/Intents.astro";
+import How from "../../components/home/How.astro";
+import Mix from "../../components/home/Mix.astro";
+import Faq from "../../components/home/Faq.astro";
+import FinalCta from "../../components/home/FinalCta.astro";
+import * as pt from "../../data/home";
+const { d = pt } = Astro.props; // textos del idioma: data/home.ts (pt) o data/home.es.ts (es)
+const { meta, featured } = d;
+
+// 1ª línea: título y descripción para <title>/SEO (la lee staticPage en el middleware).
+const head = "<!--" + JSON.stringify(meta) + "-->\n";
+---
+<Fragment set:html={head} /><Hero d={d} />
+<Trust d={d} />
+<section class="tw tw-section bg-white"><div class="tw-wrap"><Fragment set:html={'<div data-panel="google" hidden></div>'} /></div></section>
+{/* Franja "Nossos clientes": fotos subidas en el panel (aparece con 4 fotos o más). */}
+<Fragment set:html={'<div data-panel="clientes" hidden></div>'} />
+<Intents d={d} />
+
+<section id="paquetes" class="tw tw-section bg-white">
+  <div class="tw-wrap">
+    <div data-fx="up" class="mb-14 max-w-2xl">
+      <h2 class="m-0 font-display text-h2 font-semibold text-ink">{featured.title}</h2>
+      <p class="m-0 mt-5 text-lead text-mute">{featured.lead}</p>
+    </div>
+    {/* El motor reemplaza este marcador por las tarjetas de paquetes destacados. Es un <div hidden>: si no se reemplaza, no se ve. */}
+    <Fragment set:html={'<div data-panel="featured" hidden></div>'} />
+  </div>
+</section>
+
+<Mix d={d} />
+<How d={d} />
+<Fragment set:html={'<div data-panel="posts" hidden></div>'} />
+<Faq d={d} />
+<FinalCta d={d} />

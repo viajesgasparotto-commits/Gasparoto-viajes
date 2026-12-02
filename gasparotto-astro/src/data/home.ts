@@ -10,6 +10,7 @@ export const hero = {
   sub: "Shows de tango, city tour e passeios montados de acordo com as suas datas e o seu jeito de viajar.",
   secondary: { label: "Ver experiências", href: "#paquetes" },
   proof: "Reserve online e pague com Pix, em reais. Agência em Buenos Aires desde 2006.",
+  alt: "Entardecer sobre o Obelisco e a Avenida 9 de Julio, em Buenos Aires",
 };
 
 export const intents = {
@@ -71,6 +72,7 @@ export const finalCta = {
 
 // Franja de confianza bajo la portada (tarjeta que se superpone a la foto). "icon" elige el ícono en Trust.astro; "badge" es la cifra destacada.
 // Cifra de clientes: dato aportado por la agencia (+100.000). Si cambia, se edita acá.
+export const trustLabel = "Por que escolher a gente";
 export const trust = [
   { icon: "calendar", k: "Desde 2006", v: "20 anos montando viagens em Buenos Aires.", badge: "" },
   { icon: "pin", k: "No coração do centro", v: "Visite-nos na Calle Florida 537, Local 356.", badge: "" },

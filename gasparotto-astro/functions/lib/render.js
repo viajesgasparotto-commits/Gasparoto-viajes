@@ -52,15 +52,16 @@ const MENU_LINK = (href, label) =>
 const CTA = (href, label, extra = "") =>
   `<a href="${href}" class="tw-btn tw-btn--primary min-h-11 px-5 ${extra}"><span>${label}</span></a>`;
 
+// <!--LANG_SWITCH--> y <!--LANG_SWITCH_M-->: el motor los cambia por la banderita de idioma (functions/lib/sitio-es.js › langSwitch).
 function siteHeader(t) {
   const links = [["/paquetes/", t.nav1 || t.pk], ["/paquetes/?tipo=paquete", t.pk], ["/blog/", t.blog], ["/nosotros/", t.about], ["/contacto/", t.contact]];
   return `<header data-site-header class="tw-header sticky top-0 z-50 border-b transition-[background-color,box-shadow,color] duration-300 data-[stuck]:shadow-soft">
 <div class="tw-wrap flex h-18 items-center justify-between gap-4">
 <a href="/" aria-label="${esc(BRAND)}" class="shrink-0 no-underline"><span class="block">${wordmark("text-[1.65rem]")}</span></a>
-<nav aria-label="${t.nav}" class="hidden items-center gap-6 md:flex lg:gap-9">${links.map(([h, l]) => NAV_LINK(h, l)).join("")}${CTA("/paquetes/", t.book)}</nav>
+<nav aria-label="${t.nav}" class="hidden items-center gap-6 md:flex lg:gap-9">${links.map(([h, l]) => NAV_LINK(h, l)).join("")}<!--LANG_SWITCH-->${CTA("/paquetes/", t.book)}</nav>
 <details data-menu class="group md:hidden">
 <summary aria-label="${t.menu}" class="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-lg border border-current/30 px-4 [&::-webkit-details-marker]:hidden"><span class="text-sm font-semibold">${t.menu}</span><span aria-hidden="true" class="relative block h-3 w-5"><i class="absolute inset-x-0 top-0 block h-0.5 bg-current transition duration-300 group-open:translate-y-[5px] group-open:rotate-45"></i><i class="absolute inset-x-0 bottom-0 block h-0.5 bg-current transition duration-300 group-open:-translate-y-[5px] group-open:-rotate-45"></i></span></summary>
-<nav data-menu-panel aria-label="${t.nav}" class="absolute inset-x-0 top-full border-b border-ink/10 bg-white px-5 pb-6 pt-2 text-ink shadow-soft">${links.map(([h, l]) => MENU_LINK(h, l)).join("")}<div data-menu-item class="pt-5">${CTA("/paquetes/", t.book, "w-full")}</div></nav>
+<nav data-menu-panel aria-label="${t.nav}" class="absolute inset-x-0 top-full border-b border-ink/10 bg-white px-5 pb-6 pt-2 text-ink shadow-soft">${links.map(([h, l]) => MENU_LINK(h, l)).join("")}<div data-menu-item class="pt-5">${CTA("/paquetes/", t.book, "w-full")}<!--LANG_SWITCH_M--></div></nav>
 </details>
 </div>
 <i data-progress aria-hidden="true" class="tw-progress"></i>

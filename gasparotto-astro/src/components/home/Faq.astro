@@ -1,5 +1,7 @@
 ---
-import { faq } from "../../data/home";
+import * as pt from "../../data/home";
+const { d = pt } = Astro.props; // datos del idioma (pt por defecto; es: data/home.es.ts)
+const { faq } = d;
 ---
 <section class="tw tw-section bg-mist">
   <div class="tw-wrap grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-24">

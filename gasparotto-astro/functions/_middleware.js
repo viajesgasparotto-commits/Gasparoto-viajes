@@ -19,6 +19,7 @@ import { CLIENTES_PATH, PHOTOS_SQL, clientesBody, clientesStrip, clientesText } 
 import { ensureSchema } from "./lib/schema.js";
 import { PT, ES, EN, splitLang, langPathOf, itemPath, alternateLinks, addToHead, localizeUrls } from "./lib/i18n.js";
 import { itemForLang, liveTranslations } from "./lib/translations.js";
+import { esFixedPage, translationMap, overlayPkgs, catLabelEs, esLinks, altsFor, langSwitch, LANG_CSS } from "./lib/sitio-es.js";
 
 // Traducción de los ítems rápidos de "Qué incluye" del panel (admin.js · DET).
 const INCL_PT = { "traslado incluido": "Traslado incluído", "desayuno": "Café da manhã", "almuerzo": "Almoço", "cena": "Jantar", "open bar": "Open bar", "guía en portugués": "Guia em português", "guía en español": "Guia em espanhol", "entradas incluidas": "Ingressos incluídos", "impuestos incluidos": "Impostos incluídos" };
@@ -28,6 +29,7 @@ const INCL_EN = { "traslado incluido": "Hotel transfer included", "desayuno": "B
 const NO_CACHE = "no-cache, must-revalidate";
 // Texto del botón principal de la portada por variante (sin urgencia falsa: solo cambia la invitación).
 const AB_CTA = { a: "Consultar pelo WhatsApp", b: "Montar a minha viagem pelo WhatsApp" };
+const AB_CTA_ES = { a: "Consultar por WhatsApp", b: "Armar mi viaje por WhatsApp" };
 // Notas por página en el índice del blog (la primera página muestra 1 destacada + 9 en grilla).
 const BLOG_PER_PAGE = 10;
 // /blog/buscar/ es el buscador, no una nota: no cuenta como visita a una ficha.
@@ -524,6 +526,12 @@ async function sitemap(env) {
   }
   const entries = [...lastmod].map(([path, d]) => ({ path, lastmod: d })).sort((a, b) => (a.path === "/" ? -1 : b.path === "/" ? 1 : 0));
   await addAlternates(env, dynamic);
+  // Páginas fijas y listados que existen también en español (/es/…): las dos versiones, con sus alternativas.
+  for (const e of [...entries, ...dynamic]) {
+    if (e.alts || !esFixedPage(e.path)) continue;
+    e.alts = [{ lang: PT, path: e.path }, { lang: ES, path: "/es" + e.path }];
+    dynamic.push({ path: "/es" + e.path, lastmod: e.lastmod, alts: e.alts });
+  }
   return new Response(buildSitemap(env, [...entries, ...dynamic]), {
     headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" },
   });
@@ -538,7 +546,9 @@ const rows = async (env, sql, ...b) => (env.DB ? await env.DB.prepare(sql).bind(
 // Página fija: src/pages/fragmentos/<nombre>.astro (Astro) o public/_pages/<nombre>/index.html (1ª línea: <!--{"title","description"}-->)
 async function staticPage(env, url, name, status = 200, extra = (b) => b) {
   // Primero el fragmento generado por Astro (src/pages/fragmentos → dist/fragmentos); si no existe, el HTML de public/_pages.
-  let r = await env.ASSETS.fetch(new URL(`/fragmentos/${name}/`, url));
+  // En español, primero la versión es-<nombre> (src/pages/fragmentos/es-*.astro); si no existe, la portuguesa.
+  let r = langOf(env) === "es" ? await env.ASSETS.fetch(new URL(`/fragmentos/es-${name}/`, url)) : null;
+  if (!r || !r.ok) r = await env.ASSETS.fetch(new URL(`/fragmentos/${name}/`, url));
   if (!r.ok) r = await env.ASSETS.fetch(new URL(`/_pages/${name}/`, url));
   if (!r.ok) return null;
   let src = fillTokens((await r.text()).replace(/^\s*<!doctype html>\s*/i, "").trimStart(), env);
@@ -574,22 +584,65 @@ async function feed(env) {
   return new Response(rssXml(env, list, new Map(cats.map((c) => [c.slug, c]))), { headers: { "content-type": "application/rss+xml; charset=utf-8", "cache-control": "public, max-age=900" } });
 }
 
-// Enrutado por idioma. En español solo hay fichas traducidas (/es/paquetes/<slug>/ y /es/blog/<slug>/) y en inglés solo artículos (/en/blog/<slug>/);
-// el resto de las páginas en /es/ y /en/ responde 404 para no mezclar portugués en una URL de otro idioma.
+// Enrutado por idioma. Portugués = raíz. Español (/es/): páginas fijas y listados (esFixedPage) más las fichas y notas traducidas.
+// Inglés (/en/): solo las notas del blog traducidas. Lo que no existe en un idioma responde 404 (no se mezcla portugués en una URL de otro idioma);
+// una ficha sin traducción al español lleva a su versión portuguesa.
 const ITEM_RE = /^\/(paquetes|blog)\/([^/]+)\/$/;
 const NOT_FOUND_TXT = { es: ["No encontrado", "Esta página no está disponible en español."], en: ["Not found", "This page is not available in English."] };
-const langNotFound = (lang) => new Response(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${NOT_FOUND_TXT[lang][0]}</title></head><body><p>${NOT_FOUND_TXT[lang][1]}</p></body></html>`, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": NO_CACHE } });
+const langNotFound = (lang) => new Response(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${NOT_FOUND_TXT[lang][0]}</title></head><body><h1>${NOT_FOUND_TXT[lang][0]}</h1><p>${NOT_FOUND_TXT[lang][1]}</p><p><a href="/">Gasparotto Viajes</a></p></body></html>`, { status: 404, headers: { "content-type": "text/html; charset=utf-8" } });
 
 async function handle(ctx) {
   const url0 = new URL(ctx.request.url);
+  if (url0.pathname === "/es" || url0.pathname === "/en") return Response.redirect(url0.origin + url0.pathname + "/" + url0.search, 301);
   const { lang, path: relPath } = splitLang(url0.pathname);
-  if (lang === PT) return handlePt({ ...ctx, lang: PT });
+  if (lang === PT) return finishLang(ctx.env, PT, relPath, url0.search, await handlePt({ ...ctx, lang: PT }));
   const m = relPath.match(ITEM_RE);
-  if (!m || m[1] === "categoria" || m[2] === "categoria") return langNotFound(lang);
-  if (lang === EN && m[1] !== "blog") return langNotFound(lang); // el inglés es solo para el blog
+  const fixedEs = lang === ES && esFixedPage(relPath);
+  if (!fixedEs) {
+    if (!m || m[1] === "categoria" || m[2] === "categoria") return langNotFound(lang);
+    if (lang === EN && m[1] !== "blog") return langNotFound(lang); // el inglés es solo para el blog
+  }
+  const env = { ...ctx.env, SITE_LANG: lang };
   const request = new Request(new URL(relPath + url0.search, url0.origin), ctx.request);
-  const res = await handlePt({ ...ctx, request, lang, env: { ...ctx.env, SITE_LANG: lang } });
-  return res.status === 200 ? res : langNotFound(lang);
+  const res = await handlePt({ ...ctx, request, lang, env });
+  // Redirección interna (p. ej. categoría renombrada): se queda en el mismo idioma.
+  if (res.status >= 300 && res.status < 400 && lang === ES) {
+    const to = new URL(res.headers.get("location") || "/", url0.origin);
+    if (to.origin === url0.origin && esFixedPage(to.pathname)) return Response.redirect(url0.origin + "/es" + to.pathname + to.search, res.status);
+    return res;
+  }
+  if (res.status !== 200) {
+    // /es/ con el slug portugués de una ficha: a su traducción si la tiene (301) o a la versión portuguesa mientras no esté traducida (302).
+    if (lang === ES && m && m[1] === "paquetes" && !fixedEs && ctx.env.DB) {
+      const ok = await ctx.env.DB.prepare("SELECT 1 x FROM packages WHERE slug=? AND published=1").bind(m[2]).first().catch(() => null);
+      if (ok) {
+        const es = (await translationMap(env)).pkgToEs.get(m[2]);
+        return Response.redirect(url0.origin + (es ? `/es/paquetes/${es}/` : relPath), es ? 301 : 302);
+      }
+    }
+    return lang === ES && fixedEs ? res : langNotFound(lang);
+  }
+  return finishLang(env, lang, relPath, url0.search, res);
+}
+
+// Último paso de toda página HTML: en español, los enlaces internos pasan a /es/ (y el canonical de las páginas fijas);
+// en las páginas que existen en los dos idiomas se agregan las etiquetas hreflang; y se pone la banderita con la misma página en cada idioma.
+async function finishLang(env, lang, path, search, res) {
+  if (res.status !== 200 || !/text\/html/i.test(res.headers.get("content-type") || "")) return res;
+  let body = await res.text();
+  if (!body.includes("<!--LANG_SWITCH")) return new Response(body, res);
+  const map = await translationMap(env);
+  const base = siteUrl(env);
+  if (esFixedPage(path)) {
+    if (lang === ES) {
+      body = esLinks(body, map);
+      body = body.replace(`rel="canonical" href="${base}${path}"`, `rel="canonical" href="${base}/es${path}"`).replace(`property="og:url" content="${base}${path}"`, `property="og:url" content="${base}/es${path}"`);
+    }
+    if (!/hreflang=/.test(body.slice(0, body.indexOf("</head>")))) body = addToHead(body, alternateLinks(base, [{ lang: PT, path }, { lang: ES, path: "/es" + path }]));
+  } else if (lang === ES) body = esLinks(body, map);
+  const alts = altsFor(lang, path, search, map);
+  body = body.replace("<!--LANG_SWITCH-->", () => LANG_CSS + langSwitch(lang, alts)).replace("<!--LANG_SWITCH_M-->", () => langSwitch(lang, alts, true));
+  return new Response(body, res);
 }
 
 async function handlePt(ctx) {
@@ -642,7 +695,10 @@ async function handlePt(ctx) {
 
   const L = labels(stubShell(env));
   const wa = (p) => waLink(env, p.title, L.waTitle);
-  const cats = await listCategories(env.DB).catch(() => []);
+  // En español: tarjetas con los textos de la traducción (si la hay) y categorías con nombre en español.
+  const trm = reqLang === ES ? await translationMap(env) : null;
+  const loc = (list) => (trm ? overlayPkgs(list, trm) : list);
+  const cats = (await listCategories(env.DB).catch(() => [])).map((c) => (trm ? catLabelEs(c) : c));
   // Conteo por categoría: se guarda 60 s (recorre toda la tabla de notas; sin esto se repetía en cada visita).
   const counts = env.DB ? await memoize("counts", 60e3, () => liveCounts(env.DB), (v) => v.size > 0) : new Map();
   const catMap = new Map(cats.filter((x) => x.kind === "posts").map((x) => [x.slug, x]));
@@ -669,8 +725,8 @@ async function handlePt(ctx) {
     const blogHead = `<div data-fx="up" class="mb-12 flex flex-wrap items-end justify-between gap-x-8 gap-y-3"><h2 class="m-0 font-display text-h2 font-semibold text-ink">${esc(tr(env).blog)}</h2><a href="/blog/" class="tw-link font-semibold text-primary">${esc(L.lang === "es" ? "Ver todo el blog" : "Ver todo o blog")}</a></div>`;
     // Fotos de clientes (franja "Nossos clientes"): también se guardan 60 s; al subir o borrar una foto se limpia la caché.
     const fotos = await memoize("clientes", 60e3, () => rows(env, PHOTOS_SQL + " LIMIT 8"), () => true);
-    const r = await staticPage(env, url, "home", 200, (b) => putPanel(putPanel(putPanel(b, "clientes", clientesStrip(fotos, L.lang)), "featured", pk.length ? pkgSection(pk, "", wa, L, "") : `<p class="m-0 text-lg text-mute">${esc(L.empty)}</p>`), "posts", ps.length ? `<section class="tw tw-section bg-white"><div class="tw-wrap">${blogHead}<div class="${CARD_GRID}">${ps.map((p) => postCardHtml(p, catMap.get(p.category))).join("")}</div></div></section>` : "")
-      .replaceAll("{{AB_CTA}}", AB_CTA[v]).replaceAll("{{AB}}", v));
+    const r = await staticPage(env, url, "home", 200, (b) => putPanel(putPanel(putPanel(b, "clientes", clientesStrip(fotos, L.lang)), "featured", pk.length ? pkgSection(loc(pk), "", wa, L, "") : `<p class="m-0 text-lg text-mute">${esc(L.empty)}</p>`), "posts", ps.length && !trm ? `<section class="tw tw-section bg-white"><div class="tw-wrap">${blogHead}<div class="${CARD_GRID}">${ps.map((p) => postCardHtml(p, catMap.get(p.category))).join("")}</div></div></section>` : "")
+      .replaceAll("{{AB_CTA}}", (trm ? AB_CTA_ES : AB_CTA)[v]).replaceAll("{{AB}}", v));
     if (!r) return next();
     if (!cur) r.headers.append("set-cookie", `gv_ab=${v}; Path=/; Max-Age=2592000; SameSite=Lax`);
     r.headers.append("vary", "Cookie");
@@ -688,7 +744,7 @@ async function handlePt(ctx) {
   // Traslados: la página fija muestra, si existen, los paquetes/servicios publicados que son traslados (por título, categoría o subcategoría).
   if (fixedPage && fixedPage[1] === "traslados") {
     const isTransfer = (x) => /trasl|transfer/i.test(`${x.title} ${x.category} ${x.subcategory || ""}`);
-    const list = (await rows(env, "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC")).filter(isTransfer);
+    const list = loc((await rows(env, "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC")).filter(isTransfer));
     const block = list.length ? `<section class="tw tw-section bg-white"><div class="tw-wrap"><h2 data-fx="up" class="m-0 mb-12 font-display text-h2 font-semibold text-ink">${esc(L.lang === "es" ? "Traslados disponibles" : "Traslados disponíveis")}</h2>${pkgSection(list, "", wa, L, "")}</div></section>` : "";
     return (await staticPage(env, url, "traslados", 200, (b) => putPanel(b, "traslados", block))) || next();
   }
@@ -697,7 +753,7 @@ async function handlePt(ctx) {
   if (env.DB) {
     // Servicios: todo lo que se vende solo (lo que no es un paquete). Un paquete combina varios de estos servicios.
     if (path === "/servicios/") {
-      const every = await rows(env, "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC");
+      const every = loc(await rows(env, "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC"));
       const all = every.filter((x) => kindOf(x) !== "paquete"), hasBundles = every.some((x) => kindOf(x) === "paquete");
       const es = L.lang === "es", T = tr(env);
       const svcCats = [...new Set(all.map((x) => x.category))].map((sl) => cats.find((c) => c.kind === "packages" && c.slug === sl)).filter(Boolean);
@@ -722,11 +778,11 @@ async function handlePt(ctx) {
         return Response.redirect(url.origin + (rd ? rd.to_path : "/paquetes/"), rd ? 301 : 302);
       }
       if (c && c.listing && path !== c.listing) return Response.redirect(url.origin + c.listing, 301);
-      const every = await rows(env, c ? "SELECT * FROM packages WHERE published=1 AND category=? ORDER BY featured DESC, created_at DESC, id DESC" : "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC", ...(c ? [c.slug] : []));
+      const every = loc(await rows(env, c ? "SELECT * FROM packages WHERE published=1 AND category=? ORDER BY featured DESC, created_at DESC, id DESC" : "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC", ...(c ? [c.slug] : [])));
       // ?tipo=paquete | servicio filtra el listado (los paquetes combinan varios servicios; los servicios se venden solos).
       const tipo = ["paquete", "servicio"].includes(url.searchParams.get("tipo")) ? url.searchParams.get("tipo") : "";
       // Subcategorías de la categoría (solo las que tienen algo publicado): segunda fila de botones y filtro ?sub=.
-      const subs = c ? (await rows(env, "SELECT * FROM subcategories WHERE parent=? ORDER BY sort_order, id", c.slug)).filter((sc) => every.some((x) => x.subcategory === sc.slug)) : [];
+      const subs = c ? (await rows(env, "SELECT * FROM subcategories WHERE parent=? ORDER BY sort_order, id", c.slug)).filter((sc) => every.some((x) => x.subcategory === sc.slug)).map((sc) => (trm ? catLabelEs(sc) : sc)) : [];
       const subWant = url.searchParams.get("sub") || "", subOn = subs.some((sc) => sc.slug === subWant) ? subWant : "";
       const subChips = subs.length ? chipsRow([{ label: L.all, path }, ...subs.map((sc) => ({ label: sc.label, path: `${path}?sub=${encodeURIComponent(sc.slug)}` }))], subOn ? `${path}?sub=${encodeURIComponent(subOn)}` : path).replace('aria-label="Categorías"', `aria-label="${esc(c.label)}" data-subcats`) : "";
       const byKind = tipo ? every.filter((x) => (tipo === "paquete" ? kindOf(x) === "paquete" : kindOf(x) !== "paquete")) : every;
@@ -750,12 +806,13 @@ async function handlePt(ctx) {
       const hit = await itemForLang(env.DB, table, table, m[1], reqLang);
       const p = hit?.p;
       if (p) {
-        const cat = (await rows(env, "SELECT * FROM categories WHERE kind=? AND slug=?", table, p.category))[0];
+        const cat0 = (await rows(env, "SELECT * FROM categories WHERE kind=? AND slug=?", table, p.category))[0];
+        const cat = trm && table === "packages" && cat0 ? catLabelEs(cat0) : cat0;
         const isPost = table === "posts";
         if (isPost) Object.assign(p, await peopleFor(env.DB, p));
         // En inglés no se muestran paquetes ni notas relacionadas: solo existen en portugués y español, y quedarían títulos en otro idioma dentro de la página.
         const noExtras = reqLang === EN;
-        const blogPkgs = isPost && !noExtras ? await rows(env, "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC LIMIT 3") : [];
+        const blogPkgs = loc(isPost && !noExtras ? await rows(env, "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC LIMIT 3") : []);
         let extra;
         if (!isPost) {
           // Paquete → sus servicios (en el orden elegido). Servicio → los paquetes que lo incluyen.
@@ -773,7 +830,9 @@ async function handlePt(ctx) {
           const fotosCli = await rows(env, PHOTOS_SQL + " LIMIT 8");
           extra = { parts: slugs.map((x) => bySlug.get(x)).filter(Boolean), inBundles, sub, items, quote: items.length ? bundleQuote(p, items) : null, g, gBlock, fotosCli };
         } else if (reqLang === PT) extra = { adj: await adjacentFor(env, p) }; // anterior / siguiente (los títulos están en portugués: no se muestran en /es/ ni /en/)
-        return itemResponse(env, reqLang, hit, table, html(render(env, stubShell(env), p, isPost ? (noExtras ? [] : await relatedFor(env, p)) : await relatedPkgsFor(env, p, [...extra.parts, ...extra.inBundles].map((x) => x.slug)), cat, blogPkgs, catMap, extra), 200, env));
+        const relPk = isPost ? null : loc(await relatedPkgsFor(env, p, [...extra.parts, ...extra.inBundles].map((x) => x.slug)));
+        if (!isPost && trm) { extra.parts = loc(extra.parts); extra.inBundles = loc(extra.inBundles); if (extra.sub) extra.sub = catLabelEs(extra.sub); }
+        return itemResponse(env, reqLang, hit, table, html(render(env, stubShell(env), p, isPost ? (noExtras ? [] : await relatedFor(env, p)) : relPk, cat, blogPkgs, catMap, extra), 200, env));
       }
       const rd = (await rows(env, "SELECT to_path FROM redirects WHERE from_path=?", path))[0];
       if (rd) return Response.redirect(url.origin + rd.to_path, 301);

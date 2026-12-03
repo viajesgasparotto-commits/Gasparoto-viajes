@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { ensureSchema } from "../functions/lib/schema.js";
 import { createBooking, addDays, todayBA, bookingConfig } from "../functions/lib/booking.js";
-import { createPix, syncPayment, verifyWebhook, canPayPix, PIX_MINUTES } from "../functions/lib/pix.js";
+import { createPix, syncPayment, verifyWebhook, canPayPix, PIX_MINUTES, pixProvider, wooviRefOf, cancelPix } from "../functions/lib/pix.js";
 
 function d1() {
   const db = new DatabaseSync(":memory:");
@@ -114,4 +114,62 @@ assert.equal(bookingConfig({ booking_enabled: 1 }).pay, "whatsapp");
 assert.equal(bookingConfig({ booking_enabled: 1, pay_mode: "otro" }).pay, "whatsapp");
 assert.equal((await db.prepare("SELECT pay_mode FROM packages WHERE slug='tango'").first()).pay_mode, "whatsapp");
 console.log("✓ modo de reserva: por defecto WhatsApp; Pix solo si el paquete lo elige");
+
+// 9) Woovi: con WOOVI_APP_ID el cobro va por Woovi; el aviso solo dispara la consulta y se confirma con estado, referencia y monto
+{
+  const charges = new Map(), mpFetch = globalThis.fetch;
+  let imgOk = true;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url), m = init.method || "GET";
+    const res = (o, st = 200) => ({ ok: st < 300, status: st, json: async () => o, arrayBuffer: async () => new TextEncoder().encode("PNG").buffer });
+    if (!u.startsWith("https://api.woovi.com")) return mpFetch(url, init);
+    if (u.includes("/brcode/image/")) return imgOk ? res({}) : res({}, 500); // imagen pública del QR
+    assert.equal(init.headers?.authorization, "WOOVI-APP"); // el AppID va tal cual, sin "Bearer"
+    if (u.endsWith("/api/v1/charge") && m === "POST") {
+      const b = JSON.parse(init.body);
+      assert.ok(Number.isInteger(b.value)); assert.equal(b.expiresIn, PIX_MINUTES * 60);
+      charges.set(b.correlationID, { correlationID: b.correlationID, value: b.value, status: "ACTIVE" });
+      return res({ brCode: "00020126WOOVI" + b.correlationID, charge: { correlationID: b.correlationID, status: "ACTIVE", value: b.value, qrCodeImage: "https://api.woovi.com/openpix/charge/brcode/image/x.png" } });
+    }
+    const g = u.match(/\/api\/v1\/charge\/([^/?]+)$/);
+    if (g && m === "GET") return charges.has(decodeURIComponent(g[1])) ? res({ charge: charges.get(decodeURIComponent(g[1])) }) : res({ error: "not found" }, 404);
+    if (g && m === "DELETE") { charges.delete(decodeURIComponent(g[1])); return res({ status: "OK" }); }
+    return res({}, 500);
+  };
+  const ew = { WOOVI_APP_ID: "WOOVI-APP", MP_ACCESS_TOKEN: "TEST-TOKEN", SITE_URL: "https://gasparottoviajes.com" };
+  assert.equal(pixProvider(ew), "woovi"); assert.equal(pixProvider({ MP_ACCESS_TOKEN: "x" }), "mp"); assert.equal(pixProvider({}), "");
+  await db.prepare("UPDATE bookings SET status='cancelada'").run(); // libera cupo de las pruebas anteriores
+  const wb = await createBooking(db, ew, p, { ...who, pax: 2 });
+  const wx = await createPix(db, ew, await row(wb.id), p);
+  assert.ok(wx.ok); assert.match(wx.ref, /^gv-\d+-/); assert.match(wx.code, /^00020126WOOVI/); assert.ok(wx.qr_base64, "QR en base64 para la ficha");
+  assert.equal(charges.get(wx.ref).value, 50000, "monto en centavos");
+  assert.equal((await createPix(db, ew, await row(wb.id), p)).code, wx.code); assert.equal(charges.size, 1);
+  // pendiente: no confirma
+  assert.equal((await syncPayment(db, ew, wx.ref)).paid, false);
+  // aviso con monto distinto: no confirma
+  charges.get(wx.ref).status = "COMPLETED"; charges.get(wx.ref).value = 1;
+  assert.equal((await syncPayment(db, ew, wx.ref)).status, "amount_mismatch");
+  // referencia inventada para otra reserva: no confirma
+  assert.equal((await syncPayment(db, ew, `gv-${wb.id}-otrotoke`)).paid, false);
+  // el aviso del webhook: solo eventos de cobro pagado con nuestra referencia
+  assert.equal(wooviRefOf({ event: "OPENPIX:CHARGE_COMPLETED", charge: { correlationID: wx.ref } }), wx.ref);
+  assert.equal(wooviRefOf({ event: "OPENPIX:CHARGE_EXPIRED", charge: { correlationID: wx.ref } }), "");
+  assert.equal(wooviRefOf({ evento: "teste_webhook" }), "");
+  assert.equal(wooviRefOf({ event: "OPENPIX:CHARGE_COMPLETED", charge: { correlationID: "x; DROP" } }), "");
+  // pagado y correcto: pagada
+  charges.get(wx.ref).value = 50000;
+  assert.equal((await syncPayment(db, ew, wx.ref)).paid, true);
+  const wr = await db.prepare("SELECT status, paid_at FROM bookings WHERE id=?").bind(wb.id).first();
+  assert.equal(wr.status, "pagada"); assert.ok(wr.paid_at);
+  assert.equal((await syncPayment(db, ew, wx.ref)).paid, true, "repetir el aviso no rompe nada");
+  // sin QR de Woovi igual hay copia e cola; cancelar borra el cobro en Woovi
+  imgOk = false;
+  const wb2 = await createBooking(db, ew, p, { ...who, pax: 1 });
+  const wx2 = await createPix(db, ew, await row(wb2.id), p);
+  assert.ok(wx2.ok && wx2.code && wx2.qr_base64 === "");
+  await cancelPix(ew, wx2.ref); assert.equal(charges.has(wx2.ref), false);
+  globalThis.fetch = mpFetch;
+  console.log("✓ Woovi: cobro en centavos con QR y copia e cola; solo confirma COMPLETED, con la referencia y el monto de la reserva");
+}
+
 console.log("\nTodo OK");

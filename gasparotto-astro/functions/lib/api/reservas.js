@@ -4,7 +4,7 @@ import { voucherPage } from "../voucher.js";
 import { BOOKING_STATUS, addDays, bookingConfig, createBooking, expireHolds, holdMinutes, isDay, isMonth, monthState, parseWeekdays, setBookingStatus, moveBooking, todayBA } from "../booking.js";
 import { timesOf, baseTimes, optionsOf, normTime, normTimes, parseMeta } from "../ficha.js";
 import { bookingItin, bundleItems, bundleMonth, bundleStart, createBundleBooking, isBundle, loadParts } from "../bundle.js";
-import { canPayPix, cancelPix, createPix, syncPayment, verifyWebhook } from "../pix.js";
+import { canPayPix, cancelPix, createPix, syncPayment, verifyWebhook, wooviRefOf } from "../pix.js";
 import { ensureSchema } from "../schema.js";
 import { leadLimited, lockedOut, noteFail } from "./guard.js";
 import { cleanTxt, json, sameOrigin } from "./http.js";
@@ -167,7 +167,18 @@ async function payWebhook(request, url, env) {
   return json({ ok: true });
 }
 
-// Rutas públicas de reservas: /api/avail, /api/book[/cancel|/pay|/status] y /api/pay/webhook.
+// POST /api/pay/woovi: aviso de Woovi (OPENPIX:CHARGE_COMPLETED). No se cree el contenido: syncPayment vuelve a pedir el cobro
+// a Woovi con el AppID del servidor y compara referencia, estado y monto. Cualquier otro aviso (incluida la prueba al registrar
+// el webhook en Woovi) responde 200 y no hace nada.
+async function wooviWebhook(request, env) {
+  if (!env.DB) return json({ ok: false }, 503);
+  const ref = wooviRefOf(await request.json().catch(() => ({})));
+  if (!ref) return json({ ok: true, ignored: true });
+  try { await ensureSchema(env.DB); await syncPayment(env.DB, env, ref); } catch { return json({ ok: false }, 500); }
+  return json({ ok: true });
+}
+
+// Rutas públicas de reservas: /api/avail, /api/book[/cancel|/pay|/status], /api/pay/webhook (Mercado Pago) y /api/pay/woovi.
 export async function manejarReservasPublicas({ request, env, url, res, id, method }) {
   if (res === "avail" && method === "GET") return publicAvail(url, env);
   if (res === "book" && method === "POST") {
@@ -177,6 +188,7 @@ export async function manejarReservasPublicas({ request, env, url, res, id, meth
   }
   if (res === "book" && id === "status" && method === "GET") return publicBookStatus(url, request, env);
   if (res === "book" && id === "voucher" && method === "GET") return publicVoucher(url, env);
+  if (res === "pay" && id === "woovi" && method === "POST") return wooviWebhook(request, env); // lo llama Woovi; se valida consultando su API
   if (res === "pay" && id === "webhook" && method === "POST") return payWebhook(request, url, env); // lo llama Mercado Pago: sin origen ni sesión; se valida por firma + consulta a su API
   return null;
 }

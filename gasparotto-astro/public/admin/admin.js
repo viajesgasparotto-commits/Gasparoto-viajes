@@ -475,7 +475,7 @@ async function avail(){
       <label class="av-f">Cómo reserva el cliente<select id="av-mode">${modeOpts.map(([k,l,on])=>`<option value="${k}" ${on?'selected':''}>${l}</option>`).join('')}</select></label>
     </div>
     <small class="muted av-mh" id="av-mode-h"></small>
-    <div id="av-pixwarn" class="notice" hidden>${ic('alert')}<span>Falta conectar Mercado Pago (secret MP_ACCESS_TOKEN): hasta entonces los clientes confirman por WhatsApp. Ver ADMIN.md › Cobro con Pix.</span></div>
+    <div id="av-pixwarn" class="notice" hidden>${ic('alert')}<span>Falta conectar el cobro Pix (Woovi: secret WOOVI_APP_ID): hasta entonces los clientes confirman por WhatsApp. Ver ADMIN.md › Cobro con Pix.</span></div>
   </section>
   ${c.enabled?'':`<div class="notice">${ic('alert')}<span>Este paquete está en modo <b>WhatsApp directo</b>: los clientes no ven calendario ni cupos. Elegí otro modo arriba para usarlos.</span></div>`}
   <div class="av-kpis">${stat(sell.filter(x=>x.st==='open').length,'días con lugar',`${sell.length} a la venta`,'ok')}${stat(paid.length,'reservas pagadas',`${paid.reduce((a,r)=>a+r.pax,0)} personas`)}${stat(pend.length,'pendientes',pend.length?'retienen cupo':'sin pendientes','warn')}${stat(occ+'%','ocupación del mes',`${bkT} de ${capT} lugares`)}</div>

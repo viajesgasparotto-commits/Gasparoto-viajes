@@ -4,13 +4,22 @@
 // la reserva pasa a "pagada". El webhook NUNCA confía en lo que recibe: vuelve a pedir el pago a Mercado Pago con el token del servidor
 // y compara referencia, estado y monto contra la reserva.
 // Configuración (secrets de Cloudflare, no van en wrangler.jsonc): MP_ACCESS_TOKEN (obligatorio para activar Pix) y MP_WEBHOOK_SECRET (firma del webhook).
+//
+// Woovi (OpenPix): si está el secret WOOVI_APP_ID, el Pix se cobra con Woovi en vez de Mercado Pago (la plata queda en la cuenta Woovi
+// y se retira a la cuenta del banco). Mismo circuito: POST /api/book/pay crea el cobro → Woovi avisa a /api/pay/woovi (evento
+// OPENPIX:CHARGE_COMPLETED) y la ficha consulta /api/book/status → la reserva pasa a "pagada". Igual que con Mercado Pago, el aviso
+// no se cree: se vuelve a pedir el cobro a Woovi con el AppID del servidor y se compara referencia, estado y monto.
+// WOOVI_API (opcional): https://api.woovi-sandbox.com para probar en el ambiente de pruebas de Woovi.
 import { setBookingStatus } from "./booking.js";
 
 const MP = "https://api.mercadopago.com";
 const enc = new TextEncoder();
 export const PIX_MINUTES = 35; // vigencia del código Pix y retención de cupo mientras se paga (Mercado Pago pide al menos 30 min)
 
-export const pixEnabled = (env) => !!String((env && env.MP_ACCESS_TOKEN) || "").trim();
+const wooviId = (env) => String((env && env.WOOVI_APP_ID) || "").trim();
+const WOOVI = (env) => String((env && env.WOOVI_API) || "https://api.woovi.com").replace(/\/+$/, "");
+export const pixProvider = (env) => (wooviId(env) ? "woovi" : String((env && env.MP_ACCESS_TOKEN) || "").trim() ? "mp" : "");
+export const pixEnabled = (env) => !!pixProvider(env);
 // Pix solo cobra en reales y necesita un monto: si el paquete está en otra moneda o sin precio numérico, la reserva se confirma por WhatsApp como en la fase 2.
 export const canPayPix = (env, b) => pixEnabled(env) && String(b.currency || "").toUpperCase() === "BRL" && Number(b.total) >= 100;
 
@@ -37,6 +46,7 @@ const host = (env) => { try { return new URL(env.SITE_URL).hostname.replace(/^ww
 // Devuelve { ok, code, qr, qr_base64, expires_in } o { error, status }.
 export async function createPix(db, env, b, p) {
   if (b.payment_ref && b.pix_code) return { ok: true, code: b.pix_code, qr_base64: b.pix_qr || "", ref: b.payment_ref, expires_in: Math.max(0, Number(b.hold_left) || 0) };
+  if (pixProvider(env) === "woovi") return createWoovi(db, env, b, p);
   const expiry = Date.now() + PIX_MINUTES * 60e3;
   const body = {
     transaction_amount: Math.round(Number(b.total)) / 100,
@@ -63,12 +73,14 @@ export async function createPix(db, env, b, p) {
 // Cancela el cobro en Mercado Pago (cliente liberó la reserva): evita que pague un código que ya no sirve. Mejor esfuerzo.
 export async function cancelPix(env, ref) {
   if (!pixEnabled(env) || !ref) return;
+  if (WOOVI_REF.test(String(ref))) { if (wooviId(env)) { try { await fetch(`${WOOVI(env)}/api/v1/charge/${encodeURIComponent(ref)}`, { method: "DELETE", headers: wauth(env) }); } catch {} } return; }
   try { await fetch(`${MP}/v1/payments/${encodeURIComponent(ref)}`, { method: "PUT", headers: auth(env), body: JSON.stringify({ status: "cancelled" }) }); } catch {}
 }
 
 // Consulta un pago y, si está aprobado y coincide con la reserva, la deja "pagada". Lo usan el webhook y la consulta de estado.
 // Devuelve { paid:boolean, status?:string, id? }.
 export async function syncPayment(db, env, paymentId) {
+  if (WOOVI_REF.test(String(paymentId))) return syncWoovi(db, env, String(paymentId));
   if (!pixEnabled(env) || !/^\d{3,20}$/.test(String(paymentId))) return { paid: false };
   let pay;
   try {
@@ -82,12 +94,74 @@ export async function syncPayment(db, env, paymentId) {
   if (!b || String(b.payment_ref) !== String(pay.id)) return { paid: false }; // el pago no es el que creó este servidor para esa reserva
   if (pay.status !== "approved") return { paid: false, status: pay.status, id: bid };
   if (Math.round(Number(pay.transaction_amount) * 100) !== Number(b.total) || String(pay.currency_id || "BRL") !== "BRL") return { paid: false, status: "amount_mismatch", id: bid };
+  return markPaid(db, env, b);
+}
+
+// La reserva pasa a pagada comprobando el cupo; si el día se llenó mientras tanto (pago tardío) igual se registra: el dinero ya entró.
+async function markPaid(db, env, b) {
+  const bid = b.id;
   if (b.status === "pagada") return { paid: true, id: bid };
-  // Pasa a pagada comprobando el cupo; si el día se llenó mientras tanto (pago tardío) igual se registra: el dinero ya entró.
   const r = await setBookingStatus(db, env, bid, "pagada");
   if (!r.ok) await db.prepare("UPDATE bookings SET status='pagada', hold_until='', message=TRIM(COALESCE(message,'') || ' [Pago Pix recibido sin cupo: revisar o reembolsar]'), updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(bid).run();
   await db.prepare("UPDATE bookings SET paid_at=CURRENT_TIMESTAMP WHERE id=? AND (paid_at IS NULL OR paid_at='')").bind(bid).run();
   // Paquete que combina servicios: si no hubo cupo para alguno, la plata ya entró igual; los servicios quedan pagados para que el equipo lo resuelva.
   if (!r.ok) await db.prepare("UPDATE bookings SET status='pagada', hold_until='', updated_at=CURRENT_TIMESTAMP WHERE parent_id=?").bind(bid).run();
   return { paid: true, id: bid };
+}
+
+// ---------- Woovi ----------
+// Referencia del cobro = correlationID que elige este servidor: "gv-<id de la reserva>-<8 letras del token>".
+const WOOVI_REF = /^gv-(\d{1,12})-[A-Za-z0-9_-]{4,16}$/;
+const wauth = (env) => ({ authorization: wooviId(env), "content-type": "application/json" });
+const b64 = (buf) => { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); };
+
+async function createWoovi(db, env, b, p) {
+  const ref = `gv-${b.id}-${String(b.token || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 8) || "r"}`;
+  const body = {
+    correlationID: ref,
+    value: Math.round(Number(b.total)), // centavos
+    comment: `${p.title} · ${b.day}${b.time ? " " + b.time : ""} · ${b.pax} p.`.slice(0, 140),
+    expiresIn: PIX_MINUTES * 60,
+  };
+  let r, j;
+  try {
+    r = await fetch(`${WOOVI(env)}/api/v1/charge`, { method: "POST", headers: wauth(env), body: JSON.stringify(body) });
+    j = await r.json().catch(() => ({}));
+  } catch { return { error: "No pudimos conectar con el medio de pago.", status: 502 }; }
+  const c = (j && j.charge) || {};
+  const code = String(j.brCode || c.brCode || (c.paymentMethods && c.paymentMethods.pix && c.paymentMethods.pix.brCode) || "");
+  if (!r.ok || !code) return { error: "No pudimos generar el código Pix.", status: 502, detail: j && (j.error || j.message) };
+  // La ficha muestra el QR como imagen en base64: se baja una vez la que arma Woovi (si falla, queda el copia e cola).
+  let qr = "";
+  if (c.qrCodeImage && /^https:\/\//.test(c.qrCodeImage)) {
+    try { const q = await fetch(c.qrCodeImage); if (q.ok) qr = b64(await q.arrayBuffer()); } catch { qr = ""; }
+  }
+  await db.prepare("UPDATE bookings SET payment_ref=?, pix_code=?, pix_qr=?, hold_until=datetime('now', ?), updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pendiente'")
+    .bind(ref, code, qr, `+${PIX_MINUTES} minutes`, b.id).run();
+  return { ok: true, code, qr_base64: qr, ref, expires_in: PIX_MINUTES * 60 };
+}
+
+async function syncWoovi(db, env, ref) {
+  const m = ref.match(WOOVI_REF);
+  if (!m || !wooviId(env)) return { paid: false };
+  const b = await db.prepare("SELECT id, status, total, currency, payment_ref FROM bookings WHERE id=?").bind(Number(m[1])).first();
+  if (!b || String(b.payment_ref) !== ref) return { paid: false }; // no es un cobro que este servidor creó para esa reserva
+  let c;
+  try {
+    const r = await fetch(`${WOOVI(env)}/api/v1/charge/${encodeURIComponent(ref)}`, { headers: wauth(env) });
+    if (!r.ok) return { paid: false };
+    c = ((await r.json()) || {}).charge || {};
+  } catch { return { paid: false }; }
+  if (String(c.correlationID || "") !== ref) return { paid: false };
+  if (c.status !== "COMPLETED") return { paid: false, status: String(c.status || "").toLowerCase(), id: b.id };
+  if (Math.round(Number(c.value)) !== Number(b.total) || String(b.currency || "BRL").toUpperCase() !== "BRL") return { paid: false, status: "amount_mismatch", id: b.id };
+  return markPaid(db, env, b);
+}
+
+// Aviso de Woovi (webhook): solo dice "mirá este cobro". Devuelve la referencia a revisar, o "" si el aviso no es de un cobro pagado.
+export function wooviRefOf(body) {
+  const ev = String((body && body.event) || "");
+  const c = (body && (body.charge || (body.pix && body.pix.charge))) || {};
+  const ref = String(c.correlationID || "");
+  return /CHARGE_COMPLETED/.test(ev) && WOOVI_REF.test(ref) ? ref : "";
 }

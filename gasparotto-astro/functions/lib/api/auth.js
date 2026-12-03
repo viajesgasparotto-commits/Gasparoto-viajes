@@ -2,7 +2,7 @@
 
 import { logActivity } from "../activity.js";
 import { brandColors } from "../brand.js";
-import { pixEnabled } from "../pix.js";
+import { pixEnabled, pixProvider } from "../pix.js";
 import { ensureSchema } from "../schema.js";
 import { BRAND, LOGO, siteUrl } from "../seo.js";
 import { fakeVerify, passFingerprint, verifyPassword } from "../users.js";
@@ -68,6 +68,6 @@ export async function resolverSesion({ ctx, request, env, PW, SK }) {
 export async function manejarSesion({ res, env, user, PW, secure }) {
   if (res === "logout") return json({ ok: true }, 200, { "set-cookie": `gv_admin=; Path=/; HttpOnly;${secure} SameSite=Strict; Max-Age=0` });
   if (res === "me") return json({ ok: true, user, brand: BRAND, logo: LOGO, colors: brandColors(env), db: !!env.DB, r2: !!env.IMAGES, whatsapp: !!env.WHATSAPP_NUMBER, pix: pixEnabled(env), site: siteUrl(env),
-    security: user.role === "admin" ? [PW.length < 12 && "La clave general (ADMIN_PASSWORD) es corta: usá una de 12 caracteres o más, larga y aleatoria.", pixEnabled(env) && !String(env.MP_WEBHOOK_SECRET || "").trim() && "Falta MP_WEBHOOK_SECRET: los avisos de pago de Mercado Pago no se verifican por firma."].filter(Boolean) : [] });
+    security: user.role === "admin" ? [PW.length < 12 && "La clave general (ADMIN_PASSWORD) es corta: usá una de 12 caracteres o más, larga y aleatoria.", pixProvider(env) === "mp" && !String(env.MP_WEBHOOK_SECRET || "").trim() && "Falta MP_WEBHOOK_SECRET: los avisos de pago de Mercado Pago no se verifican por firma."].filter(Boolean) : [] });
   return null;
 }

@@ -103,7 +103,16 @@ Cada paquete elige **cómo reserva el cliente** en **Disponibilidad → Cómo re
 3. Cuando el cliente paga, Mercado Pago avisa a `/api/pay/webhook` y la ficha consulta `/api/book/status` cada 5 s: la reserva pasa sola a **Pagada** y el cliente ve "¡Pago recibido!". En el panel figura "💚 Pagó con Pix".
 4. Si el cliente cancela la reserva, el cobro Pix también se cancela en Mercado Pago.
 
-**Cómo activarlo** (los secrets no van en `wrangler.jsonc`):
+**Cómo activarlo con Woovi** (proveedor elegido; tiene prioridad sobre Mercado Pago si están los dos):
+1. Crear la cuenta en Woovi (woovi.com) con el CNPJ de la empresa y completar la verificación. La plata de cada Pix queda en la cuenta Woovi y se retira a la cuenta Nubank PJ.
+2. En Woovi → API/Plugins → crear una **aplicación** y copiar su **AppID**.
+3. Cargarlo como secret: `npx wrangler pages secret put WOOVI_APP_ID --project-name <proyecto>` (pegar el AppID cuando lo pida) y desplegar.
+4. En Woovi → Webhooks → nuevo webhook: URL `https://TU-DOMINIO/api/pay/woovi`, evento **OPENPIX:CHARGE_COMPLETED** (cobro pagado).
+5. En el panel, Disponibilidad → en cada paquete, "Calendario + Pix".
+- El cobro usa como referencia `gv-<reserva>-<token>`; el aviso de Woovi solo dispara una consulta: el servidor vuelve a pedir el cobro a Woovi con el AppID y confirma solo si está COMPLETED, es de esa reserva y el monto coincide.
+- Para probar con el ambiente de pruebas de Woovi: secret `WOOVI_API=https://api.woovi-sandbox.com` y el AppID de pruebas.
+
+**Cómo activarlo con Mercado Pago** (los secrets no van en `wrangler.jsonc`):
 - `npx wrangler pages secret put MP_ACCESS_TOKEN --project-name <proyecto>` → *Access Token* de producción de la cuenta de Mercado Pago (Tus integraciones → Credenciales).
 - `npx wrangler pages secret put MP_WEBHOOK_SECRET --project-name <proyecto>` → clave secreta del webhook.
 - En Mercado Pago → Tus integraciones → Webhooks, URL de producción `https://TU-DOMINIO/api/pay/webhook`, evento **Pagos**. `SITE_URL` tiene que estar bien puesto (el cobro lleva esa URL de notificación).
@@ -114,9 +123,9 @@ Cada paquete elige **cómo reserva el cliente** en **Disponibilidad → Cómo re
 **Casos a tener en cuenta**
 - **Pix cobra solo en reales.** Paquetes en otra moneda, o sin precio numérico, no muestran el botón y se confirman por WhatsApp.
 - **Pago tardío con el día ya lleno:** la reserva queda *Pagada* igual (la plata ya entró) y con la nota "Pago Pix recibido sin cupo: revisar o reembolsar" en la columna de cliente.
-- **Reembolsos:** se hacen desde Mercado Pago; después cancelá la reserva en el panel para liberar el cupo.
+- **Reembolsos:** se hacen desde Woovi (o Mercado Pago); después cancelá la reserva en el panel para liberar el cupo.
 - Marcar "Pagada" a mano en el panel (cobro por transferencia, efectivo, etc.) sigue funcionando.
-- API: `POST /api/book/pay` `{id, token}` · `GET /api/book/status?id=&token=` · `POST /api/pay/webhook` (solo Mercado Pago).
+- API: `POST /api/book/pay` `{id, token}` · `GET /api/book/status?id=&token=` · `POST /api/pay/webhook` (Mercado Pago) · `POST /api/pay/woovi` (Woovi).
 - Migración: `bookings` suma `pix_code`, `pix_qr` y `paid_at` solas. Prueba: `npm run test:pix` (SQLite real y Mercado Pago simulado).
 - Cambió `conv.js` (`ASSET_V` = 9): hay que desplegar con `npm run deploy`.
 - **Requisito de la cuenta:** Pix lo habilita Mercado Pago solo para cuentas **de Brasil** (con CPF/CNPJ y clave Pix). Una cuenta argentina no puede cobrar Pix; en ese caso conviene otro proveedor (Asaas, EBANX) y habría que cambiar `functions/lib/pix.js`, que es el único archivo que habla con el proveedor.

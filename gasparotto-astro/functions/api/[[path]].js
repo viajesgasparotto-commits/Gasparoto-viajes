@@ -6,7 +6,7 @@ import { purge } from "../lib/edge.js";
 
 // ---------- Historial: cada cambio hecho desde el panel queda registrado con quién lo hizo ----------
 const LOG_ENT = { posts: "entrada", packages: "paquete", categories: "categoría", subcategories: "subcategoría", prices: "precio", leads: "consulta", bookings: "reserva", slots: "disponibilidad", "booking-config": "disponibilidad", users: "usuario", tasks: "actividad", favorites: "favoritos", "claude-keys": "conexión de Claude", clientes: "foto de cliente" };
-const PURGE = new Set(["posts", "packages", "categories", "subcategories", "prices", "favorites", "booking-config", "clientes"]);
+const PURGE = new Set(["posts", "packages", "categories", "subcategories", "prices", "favorites", "booking-config", "clientes", "translations"]);
 export async function onRequest(ctx) {
   const m = ctx.request.method, [res0, id0] = ctx.params.path || [];
   const loggable = !!LOG_ENT[res0] && m !== "GET" && m !== "HEAD";

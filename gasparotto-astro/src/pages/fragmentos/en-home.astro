@@ -1,0 +1,7 @@
+---
+// Home in English (/en/): same body as the Portuguese one, with the texts from data/home.en.ts.
+export const partial = true;
+import HomeBody from "../../components/home/HomeBody.astro";
+import * as en from "../../data/home.en";
+---
+<HomeBody d={en} />

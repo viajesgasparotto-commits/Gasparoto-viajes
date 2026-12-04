@@ -1,4 +1,4 @@
-// Panel: traducciones (español e inglés) de paquetes y artículos (GET/PUT/DELETE /api/translations). Parámetro `lang`: es (por defecto) | en (solo artículos).
+// Panel: traducciones (español e inglés) de paquetes y artículos (GET/PUT/DELETE /api/translations). Parámetro `lang`: es (por defecto) | en.
 // Cada traducción tiene un estado editorial: borrador → revisión → publicada. Solo las publicadas salen en el sitio.
 // Para publicar una traducción hace falta ser administrador; un editor puede guardarla como borrador o enviarla a revisión
 // (y seguir editando una que ya está publicada sin cambiarle el estado).
@@ -6,7 +6,7 @@ import { logActivity } from "../activity.js";
 import { ES, TRANSLATED } from "../i18n.js";
 import { ensureSchema } from "../schema.js";
 import { sanitizeHtml } from "../seo.js";
-import { cleanTranslation, KINDS, langAllowed, LIVE_STATUS, SLUG_RE, STATUSES, translationByRef } from "../translations.js";
+import { cleanTranslation, KINDS, langAllowed, LIVE_STATUS, metaKey, SLUG_RE, STATUSES, translationByRef } from "../translations.js";
 import { json } from "./http.js";
 
 const validRef = (kind, ref) => KINDS.includes(kind) && Number.isInteger(ref) && ref > 0;
@@ -53,8 +53,11 @@ export async function manejarTraducciones({ request, env, url, res, method, user
     if (clash) return json({ error: "Ese slug ya lo usa otra traducción" }, 409);
 
     const prev = await translationByRef(env.DB, kind, ref, false, lang);
-    // El panel no edita las listas de la ficha (meta_es): si no vienen, se conservan las que ya tenía.
-    if (b.data && b.data.meta_es === undefined && prev?.data?.meta_es) data.meta_es = prev.data.meta_es;
+    // El panel no edita las listas de la ficha (meta_es / meta_en): si no vienen, se conservan las que ya tenía.
+    // Solo se guarda la del idioma de la traducción (una traducción al inglés no lleva listas en español, ni al revés).
+    const mk = metaKey(lang);
+    for (const k of ["meta_es", "meta_en"]) if (k !== mk) delete data[k];
+    if (kind === "packages" && (!b.data || b.data[mk] === undefined) && prev?.data?.[mk]) data[mk] = prev.data[mk];
     // Sin "status": se conserva el que tenía; una traducción nueva sin estado queda publicada (compatibilidad con la versión anterior de la API).
     const status = b.status === undefined || b.status === null || b.status === "" ? (prev ? prev.status : LIVE_STATUS) : String(b.status);
     if (!STATUSES.includes(status)) return json({ error: "Estado inválido" }, 400);

@@ -2,9 +2,10 @@
 // El JS de conversión (/assets/conv.js) y los estilos (/assets/tw.css) son los mismos para todas; se tiñen con las variables CSS de abajo.
 import { esc } from "./html.js";
 import { BRAND } from "./seo.js";
+import { pick } from "./i18n.js";
 
 // Subir este número cuando cambie conv.js (los /assets/* se cachean un año).
-export const ASSET_V = "27";
+export const ASSET_V = "28";
 
 const hex = (v, fallback) => (/^#[0-9a-f]{3,8}$/i.test(String(v || "").trim()) ? String(v).trim() : fallback);
 
@@ -27,9 +28,9 @@ export function themeVars(env) {
 export function perks(env, L) {
   const custom = String(env.BRAND_PERKS || "").split("|").map((s) => s.trim()).filter(Boolean).slice(0, 4);
   if (custom.length) return custom;
-  return L.lang === "es"
-    ? ["Atención 100% personalizada", "Reservá fácil y rápido por WhatsApp", "Te armamos el plan a tu medida"]
-    : ["Atendimento 100% personalizado", "Reserve fácil e rápido pelo WhatsApp", "Montamos o roteiro sob medida"];
+  return pick(L.lang, ["Atendimento 100% personalizado", "Reserve fácil e rápido pelo WhatsApp", "Montamos o roteiro sob medida"],
+    ["Atención 100% personalizada", "Reservá fácil y rápido por WhatsApp", "Te armamos el plan a tu medida"],
+    ["100% personal service", "Book quickly and easily on WhatsApp", "We tailor the plan to you"]);
 }
 
 // <head>: variables de marca (las usa tw.css: --color-primary, --color-accent, --color-cta).
@@ -38,7 +39,7 @@ export const headInject = (env) =>
 
 // Banner de cookies + carga condicional de medición. Solo aparece si hay GTM_ID o META_PIXEL_ID válidos.
 // Los IDs se validan con formato estricto antes de llegar al HTML.
-export const CONSENT_V = "2";
+export const CONSENT_V = "3";
 const GTM_RE = /^GTM-[A-Z0-9]{4,12}$/, META_RE = /^\d{5,20}$/;
 export function consentTag(env) {
   const gtm = String(env.GTM_ID || "").trim(), meta = String(env.META_PIXEL_ID || "").trim(), priv = String(env.PRIVACY_URL || "").trim();
@@ -55,7 +56,7 @@ export function bodyInject(env, L) {
     brand: BRAND,
     lang: L.lang,
     waPrefix: L.waTitle,
-    waGeneric: L.lang === "es" ? "Hola, quiero consultar por sus experiencias" : "Olá, quero consultar sobre as experiências",
+    waGeneric: pick(L.lang, "Olá, quero consultar sobre as experiências", "Hola, quiero consultar por sus experiencias", "Hi, I'd like to ask about your experiences"),
     waAria: L.waBook,
     leads: !!env.DB,
   };

@@ -17,9 +17,9 @@ import { memoize, edgeGet, edgePut, EDGE_RE, purge } from "./lib/edge.js";
 import { restoreExpired } from "./lib/ofertas.js";
 import { CLIENTES_PATH, PHOTOS_SQL, clientesBody, clientesStrip, clientesText } from "./lib/clientes.js";
 import { ensureSchema } from "./lib/schema.js";
-import { PT, ES, EN, splitLang, langPathOf, itemPath, alternateLinks, addToHead, localizeUrls } from "./lib/i18n.js";
+import { PT, ES, EN, TRANSLATED, pick, splitLang, langPathOf, itemPath, alternateLinks, addToHead, localizeUrls } from "./lib/i18n.js";
 import { itemForLang, liveTranslations } from "./lib/translations.js";
-import { esFixedPage, translationMap, overlayPkgs, catLabelEs, esLinks, altsFor, langSwitch, LANG_CSS } from "./lib/sitio-es.js";
+import { fixedPage as trFixedPage, translationMap, overlayPkgs, catLabel, langLinks, altsFor, langSwitch, LANG_CSS } from "./lib/sitio-es.js";
 
 // Traducción de los ítems rápidos de "Qué incluye" del panel (admin.js · DET).
 const INCL_PT = { "traslado incluido": "Traslado incluído", "desayuno": "Café da manhã", "almuerzo": "Almoço", "cena": "Jantar", "open bar": "Open bar", "guía en portugués": "Guia em português", "guía en español": "Guia em espanhol", "entradas incluidas": "Ingressos incluídos", "impuestos incluidos": "Impostos incluídos" };
@@ -29,7 +29,7 @@ const INCL_EN = { "traslado incluido": "Hotel transfer included", "desayuno": "B
 const NO_CACHE = "no-cache, must-revalidate";
 // Texto del botón principal de la portada por variante (sin urgencia falsa: solo cambia la invitación).
 const AB_CTA = { a: "Consultar pelo WhatsApp", b: "Montar a minha viagem pelo WhatsApp" };
-const AB_CTA_ES = { a: "Consultar por WhatsApp", b: "Armar mi viaje por WhatsApp" };
+const AB_CTA_TR = { es: { a: "Consultar por WhatsApp", b: "Armar mi viaje por WhatsApp" }, en: { a: "Ask on WhatsApp", b: "Plan my trip on WhatsApp" } };
 // Notas por página en el índice del blog (la primera página muestra 1 destacada + 9 en grilla).
 const BLOG_PER_PAGE = 10;
 // /blog/buscar/ es el buscador, no una nota: no cuenta como visita a una ficha.
@@ -196,15 +196,19 @@ function packagePage(env, shellHtml, p, related = [], c = null, _blogPkgs = [], 
   const opts = optionsOf(p), best = cheapestOption(opts);
   const unitNum = best ? best.cents / 100 : Number(parsePrice(p.price)), unitC = Number.isFinite(unitNum) && unitNum > 0 ? Math.round(unitNum * 100) : 0; // precio por persona en centavos (mismo cálculo que createBooking)
   const payPix = bk.pay === "pix" && pixEnabled(env); // el paquete cobra con Pix y el servidor tiene Mercado Pago configurado
-  const BT = L.lang === "es"
-    ? { send: "Reservar mi lugar", legal: payPix ? "Tu lugar queda retenido unos minutos. En este paso no se cobra nada: después podés pagar con Pix o confirmar por WhatsApp." : "Tu lugar queda retenido unos minutos mientras confirmás. En este paso no se cobra nada." }
-    : { send: "Reservar minha vaga", legal: payPix ? "Sua vaga fica reservada por alguns minutos. Nenhuma cobrança neste passo: depois você paga com Pix ou confirma pelo WhatsApp." : "Sua vaga fica reservada por alguns minutos enquanto você confirma. Nenhuma cobrança neste passo." };
+  const BT = pick(L.lang,
+    { send: "Reservar minha vaga", legal: payPix ? "Sua vaga fica reservada por alguns minutos. Nenhuma cobrança neste passo: depois você paga com Pix ou confirma pelo WhatsApp." : "Sua vaga fica reservada por alguns minutos enquanto você confirma. Nenhuma cobrança neste passo." },
+    { send: "Reservar mi lugar", legal: payPix ? "Tu lugar queda retenido unos minutos. En este paso no se cobra nada: después podés pagar con Pix o confirmar por WhatsApp." : "Tu lugar queda retenido unos minutos mientras confirmás. En este paso no se cobra nada." },
+    { send: "Hold my spot", legal: payPix ? "Your spot is held for a few minutes. Nothing is charged at this step: then you can pay with Pix or confirm on WhatsApp." : "Your spot is held for a few minutes while you confirm. Nothing is charged at this step." });
   // Reserva con fecha: el botón no abre WhatsApp (crea la reserva con retención), así que lleva ícono de calendario y color primario.
   const BOOK_ICON = '<svg class="size-5 shrink-0" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
-  const PT = L.lang === "es" ? { scan: "Escaneá el QR con la app de tu banco o copiá el código Pix.", copy: "Copiar código Pix", steps: "Abrí tu banco → Pix → Pagar con QR o copia e cola → confirmá." } : { scan: "Escaneie o QR no app do seu banco ou copie o código Pix.", copy: "Copiar código Pix", steps: "Abra seu banco → Pix → Pagar com QR ou copia e cola → confirme." };
-  const ST = L.lang === "es"
-    ? { aria: "Pasos de la reserva", s1: "Tu viaje", s2: "Tus datos", h1: "Fecha y personas", h2: "Datos de contacto", next: "Continuar", back: "Volver", change: "Cambiar", rcDate: "Fecha", rcPax: "Personas", rcTotal: "Total" }
-    : { aria: "Etapas da reserva", s1: "Sua viagem", s2: "Seus dados", h1: "Data e pessoas", h2: "Dados de contato", next: "Continuar", back: "Voltar", change: "Alterar", rcDate: "Data", rcPax: "Pessoas", rcTotal: "Total" };
+  const PXT = pick(L.lang, { scan: "Escaneie o QR no app do seu banco ou copie o código Pix.", copy: "Copiar código Pix", steps: "Abra seu banco → Pix → Pagar com QR ou copia e cola → confirme." },
+    { scan: "Escaneá el QR con la app de tu banco o copiá el código Pix.", copy: "Copiar código Pix", steps: "Abrí tu banco → Pix → Pagar con QR o copia e cola → confirmá." },
+    { scan: "Scan the QR code with your bank app or copy the Pix code.", copy: "Copy Pix code", steps: "Open your bank → Pix → Pay with QR or copy and paste → confirm." });
+  const ST = pick(L.lang,
+    { aria: "Etapas da reserva", s1: "Sua viagem", s2: "Seus dados", h1: "Data e pessoas", h2: "Dados de contato", next: "Continuar", back: "Voltar", change: "Alterar", rcDate: "Data", rcPax: "Pessoas", rcTotal: "Total" },
+    { aria: "Pasos de la reserva", s1: "Tu viaje", s2: "Tus datos", h1: "Fecha y personas", h2: "Datos de contacto", next: "Continuar", back: "Volver", change: "Cambiar", rcDate: "Fecha", rcPax: "Personas", rcTotal: "Total" },
+    { aria: "Booking steps", s1: "Your trip", s2: "Your details", h1: "Date and people", h2: "Contact details", next: "Continue", back: "Back", change: "Change", rcDate: "Date", rcPax: "People", rcTotal: "Total" });
   const NEXT_ICON = '<svg class="size-5 shrink-0" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   const BACK_ICON = '<svg class="size-4 shrink-0" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';
   const stepH = "m-0 font-display text-lg font-semibold leading-tight text-ink";
@@ -223,9 +227,10 @@ function packagePage(env, shellHtml, p, related = [], c = null, _blogPkgs = [], 
   // El campo "pax" pasa a ser oculto y conv.js lo mantiene como adultos + niños, así el cupo, el mínimo/máximo y el total siguen igual.
   // Un paquete que combina servicios acepta niños si los acepta él o alguno de sus servicios.
   const kids = Number(p.accepts_children) === 1 || bItems.some((i) => Number(i.svc.accepts_children) === 1);
-  const KT = L.lang === "es"
-    ? { ad: "Adultos", ch: "Niños", chHint: "Menores de edad que viajan con vos", adLess: "Menos adultos", adMore: "Más adultos", chLess: "Menos niños", chMore: "Más niños" }
-    : { ad: "Adultos", ch: "Crianças", chHint: "Menores que viajam com você", adLess: "Menos adultos", adMore: "Mais adultos", chLess: "Menos crianças", chMore: "Mais crianças" };
+  const KT = pick(L.lang,
+    { ad: "Adultos", ch: "Crianças", chHint: "Menores que viajam com você", adLess: "Menos adultos", adMore: "Mais adultos", chLess: "Menos crianças", chMore: "Mais crianças" },
+    { ad: "Adultos", ch: "Niños", chHint: "Menores de edad que viajan con vos", adLess: "Menos adultos", adMore: "Más adultos", chLess: "Menos niños", chMore: "Más niños" },
+    { ad: "Adults", ch: "Children", chHint: "Under 18, traveling with you", adLess: "Fewer adults", adMore: "More adults", chLess: "Fewer children", chMore: "More children" });
   // Precio de niños por edad (se configura en el panel al crear el paquete/servicio): conv.js pide la edad de cada niño y calcula el total con estos tramos.
   // Paquete que combina servicios: cada niño paga según la política de cada servicio (tabla por edad, ver bundleKidTable).
   const kidTab = kids && bItems.length && !opts.length ? bundleKidTable(bItems) : null;
@@ -240,10 +245,11 @@ function packagePage(env, shellHtml, p, related = [], c = null, _blogPkgs = [], 
   const optTimesAttr = Object.keys(optT).length ? ` data-opt-times="${esc(JSON.stringify(Object.fromEntries(opts.map((o) => [String(o.i), optionTimes(p, o.name)]))))}"` : "";
   const qtyAttr = Object.keys(qtMap).length ? ` data-qty-table="${esc(JSON.stringify(qtMap))}"` : "";
   const scopeAttr = kidScope.length ? ` data-kid-scope="${esc(JSON.stringify(kidScope))}"` : "";
-  const KP = L.lang === "es"
-    ? { full: "En esta opción, los niños pagan tarifa de adulto.", title: "Tarifa para niños", free: "gratis", pays: "pagan", yrs: (a, b) => (a === b ? `${a} ${a === 1 ? "año" : "años"}` : `${a} a ${b} años`), adult: (n) => `Desde ${n} años: tarifa de adulto`, ages: "Edad de cada niño" }
-    : { full: "Nesta opção, as crianças pagam tarifa de adulto.", title: "Tarifa para crianças", free: "grátis", pays: "pagam", yrs: (a, b) => (a === b ? `${a} ${a === 1 ? "ano" : "anos"}` : `${a} a ${b} anos`), adult: (n) => `A partir de ${n} anos: tarifa de adulto`, ages: "Idade de cada criança" };
-  const kidLines = kidTab ? bItems.filter((i) => Number(i.svc.accepts_children) === 1 && kidsTiersFor(i.svc, i.option).length).map((i) => `${i.title}: ${kidsText(kidsTiersFor(i.svc, i.option), L.lang, curOf(i.txt || i.svc.price))}`) : kidTiers.map((t) => `${KP.yrs(t.from, t.to)}: ${t.amt != null && t.amt > 0 ? `${KP.pays} ${fmtMoney(curOf((cheapestOption(opts) || {}).price || p.price), t.amt)}` : t.pct === 0 ? KP.free : t.pct === 100 ? (L.lang === "es" ? "precio completo" : "preço cheio") : `${KP.pays} ${t.pct}%`}`);
+  const KP = pick(L.lang,
+    { full: "Nesta opção, as crianças pagam tarifa de adulto.", title: "Tarifa para crianças", free: "grátis", pays: "pagam", yrs: (a, b) => (a === b ? `${a} ${a === 1 ? "ano" : "anos"}` : `${a} a ${b} anos`), adult: (n) => `A partir de ${n} anos: tarifa de adulto`, ages: "Idade de cada criança", fullP: "preço cheio" },
+    { full: "En esta opción, los niños pagan tarifa de adulto.", title: "Tarifa para niños", free: "gratis", pays: "pagan", yrs: (a, b) => (a === b ? `${a} ${a === 1 ? "año" : "años"}` : `${a} a ${b} años`), adult: (n) => `Desde ${n} años: tarifa de adulto`, ages: "Edad de cada niño", fullP: "precio completo" },
+    { full: "With this option, children pay the adult rate.", title: "Children's rates", free: "free", pays: "pay", yrs: (a, b) => (a === b ? `${a} ${a === 1 ? "year" : "years"}` : `${a} to ${b} years`), adult: (n) => `${n} years and older: adult rate`, ages: "Age of each child", fullP: "full price" });
+  const kidLines = kidTab ? bItems.filter((i) => Number(i.svc.accepts_children) === 1 && kidsTiersFor(i.svc, i.option).length).map((i) => `${i.title}: ${kidsText(kidsTiersFor(i.svc, i.option), L.lang, curOf(i.txt || i.svc.price))}`) : kidTiers.map((t) => `${KP.yrs(t.from, t.to)}: ${t.amt != null && t.amt > 0 ? `${KP.pays} ${fmtMoney(curOf((cheapestOption(opts) || {}).price || p.price), t.amt)}` : t.pct === 0 ? KP.free : t.pct === 100 ? KP.fullP : `${KP.pays} ${t.pct}%`}`);
   if (!kidTab && kidTiers.length && kidTiers[kidTiers.length - 1].to < 17) kidLines.push(KP.adult(kidTiers[kidTiers.length - 1].to + 1));
   const kidInfo = kidLines.length
     ? `<div data-kid-info class="rounded-lg bg-mist px-4 py-3"><p class="m-0 text-sm font-semibold text-ink">${esc(KP.title)}</p><ul class="m-0 mt-1 grid list-none gap-0.5 p-0 text-sm leading-snug text-mute">${kidLines.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${kidScope.length ? `<p data-kid-full class="m-0 mt-1 text-sm leading-snug text-mute" hidden>${esc(KP.full)}</p>` : ""}</div>`
@@ -256,12 +262,14 @@ function packagePage(env, shellHtml, p, related = [], c = null, _blogPkgs = [], 
     ? `${qty("gv-adults", "adults", KT.ad, "", paxVal, 1, "adults", KT.adLess, KT.adMore)}${qty("gv-children", "children", KT.ch, KT.chHint, 0, 0, "children", KT.chLess, KT.chMore)}${kidInfo}${agesBlock}<input type="hidden" name="pax" value="${paxVal}">`
     : `<div class="flex items-center justify-between gap-3 rounded-lg border border-ink/25 py-1.5 pl-4 pr-1.5"><label for="gv-pax" class="text-[0.9375rem] font-semibold text-ink">${esc(L.fPax)}</label><div class="flex items-center gap-1"><button type="button" data-pax="-1" aria-label="${esc(L.fPaxLess)}" class="${stepBtn}">−</button><input id="gv-pax" name="pax" type="number" min="${bk.enabled ? bk.min_pax : 1}" max="${bk.enabled ? bk.max_pax : 99}" value="${paxVal}" inputmode="numeric" class="h-11 w-12 border-0 bg-transparent p-0 text-center font-display text-xl font-semibold text-ink focus:outline-3 focus:outline-primary/20"><button type="button" data-pax="1" aria-label="${esc(L.fPaxMore)}" class="${stepBtn}">+</button></div></div>`;
   // Reserva por horario (el panel la prende y el paquete tiene horarios): al elegir el día, conv.js muestra un botón por horario; el horario viaja en el campo oculto "time".
-  const TT = L.lang === "es" ? { label: "Horario de salida", hint: "Elegí un horario", rc: "Horario" } : { label: "Horário de saída", hint: "Escolha um horário", rc: "Horário" };
+  const TT = pick(L.lang, { label: "Horário de saída", hint: "Escolha um horário", rc: "Horário" }, { label: "Horario de salida", hint: "Elegí un horario", rc: "Horario" }, { label: "Departure time", hint: "Choose a time", rc: "Time" });
   const timeBlock = bk.enabled && bk.byTime ? `<div data-times hidden><span class="${label}">${esc(TT.label)}</span><small class="mt-0.5 block text-xs leading-tight text-mute">${esc(TT.hint)}</small><div data-time-list class="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-3"></div><input type="hidden" name="time"><p data-err="time" id="gv-time-err" class="${err}" hidden></p></div>` : "";
-  const OT = L.lang === "es" ? { pick: "Elegir", picked: "Elegida", rc: "Opción", list: "Opciones y precios", listP: "Mismo día, horario y cupo: solo cambia lo que incluye cada opción.", per: "por persona" } : { pick: "Escolher", picked: "Escolhida", rc: "Opção", list: "Opções e preços", listP: "Mesmo dia, horário e vagas: só muda o que cada opção inclui.", per: "por pessoa" };
+  const OT = pick(L.lang, { pick: "Escolher", picked: "Escolhida", rc: "Opção", list: "Opções e preços", listP: "Mesmo dia, horário e vagas: só muda o que cada opção inclui.", per: "por pessoa" },
+    { pick: "Elegir", picked: "Elegida", rc: "Opción", list: "Opciones y precios", listP: "Mismo día, horario y cupo: solo cambia lo que incluye cada opción.", per: "por persona" },
+    { pick: "Choose", picked: "Chosen", rc: "Option", list: "Options and prices", listP: "Same day, time and availability: only what each option includes changes.", per: "per person" });
   // Políticas (menores, cancelación, etc.): la sección va en la ficha (F.pl, #politicas). Acá: aviso en cada opción que tiene una propia y un enlace en el formulario.
   const pols = bPols || policiesOf(p, L);
-  const PO = L.lang === "es" ? { see: "Ver política", form: "Antes de reservar, revisá las políticas" } : { see: "Ver política", form: "Antes de reservar, confira as políticas" };
+  const PO = pick(L.lang, { see: "Ver política", form: "Antes de reservar, confira as políticas" }, { see: "Ver política", form: "Antes de reservar, revisá las políticas" }, { see: "See policy", form: "Before booking, check the policies" });
   const polFor = (o) => pols.filter((x) => x.option === o.name).map((x) => x.title);
   const polLink = (o) => (polFor(o).length ? `<a href="#politicas" class="gvo-pol">${esc(PO.see)}: ${esc(polFor(o).join(", "))}</a>` : "");
   // Cada política con la opción a la que aplica (data-pol-opt = índice; vacío = todas): ficha.js muestra solo las de la opción elegida.
@@ -278,7 +286,7 @@ function packagePage(env, shellHtml, p, related = [], c = null, _blogPkgs = [], 
   // Paquete que combina servicios y se reserva por fecha: después de elegir el inicio, conv.js pide el itinerario (/api/avail?start=) y muestra
   // un renglón por servicio (día y horario). En modo "libre" el cliente puede mover cada servicio de día; si la agencia no fijó el horario, lo elige él.
   const bundleOn = bk.enabled && bItems.length > 0;
-  const IT = L.lang === "es" ? { h: "Itinerario", hint: "Elegí la fecha de inicio para ver qué día va cada servicio.", rc: "Itinerario" } : { h: "Roteiro", hint: "Escolha a data de início para ver em que dia é cada serviço.", rc: "Roteiro" };
+  const IT = pick(L.lang, { h: "Roteiro", hint: "Escolha a data de início para ver em que dia é cada serviço.", rc: "Roteiro" }, { h: "Itinerario", hint: "Elegí la fecha de inicio para ver qué día va cada servicio.", rc: "Itinerario" }, { h: "Itinerary", hint: "Choose the start date to see which day each service is on.", rc: "Itinerary" });
   const bundleData = bundleOn ? JSON.stringify({ mode: bMeta.pmode === "libre" ? "libre" : "fijo", span: bMeta.pmode === "libre" ? winOf(p, bItems) : spanOf(bItems), disc: bAuto ? extra.quote.disc : 0, sum: bAuto ? extra.quote.sum : 0,
     comp: bAuto ? bItems.map((i) => ({ t: i.title, o: i.option, u: i.unit })) : null }) : "";
   const itinBlock = bundleOn ? `<div data-itin class="gvi"><span class="${label}">${esc(IT.h)}</span><p data-itin-hint class="m-0 mt-0.5 text-xs leading-tight text-mute">${esc(IT.hint)}</p><ol data-itin-list class="gvi-list" hidden></ol><p data-err="plan" id="gv-plan-err" class="${err}" hidden></p><input type="hidden" name="plan" value=""></div>` : "";
@@ -288,10 +296,10 @@ function packagePage(env, shellHtml, p, related = [], c = null, _blogPkgs = [], 
   const lead = `${opts.length || pols.length || bItems.length || bk.enabled ? '<link rel="stylesheet" href="/assets/options.css?v=5">' : ""}<form id="pedir" class="tw-lead relative scroll-mt-24" data-gv-lead data-package="${esc(p.title)}" data-slug="${esc(p.slug)}"${kids ? ' data-kids="1"' : ""}${kidTiers.length ? ` data-kid-tiers="${esc(JSON.stringify(kidTiers))}"` : ""}${scopeAttr}${qtyAttr}${optTimesAttr}${kidTab ? ' data-kid-mode="tab"' : ""}${bk.enabled ? ` data-min-pax="${bk.min_pax}" data-max-pax="${bk.max_pax}" data-hold-min="${holdMinutes(env)}"${unitC ? ` data-unit="${unitC}" data-cur="${priceCurrency(env, best ? best.price : p.price)}"` : ""}${payPix ? ' data-paymode="pix"' : ""}` : ""}${bundleOn ? ` data-bundle="${esc(bundleData)}"` : ""} novalidate>
 <div data-fields>
 <h3 class="m-0 font-display text-[1.65rem] font-semibold leading-tight text-ink">${esc(L.formTitle)}</h3>
-<p class="m-0 mt-1.5 text-[0.95rem] leading-snug text-mute">${esc(bk.enabled ? (L.lang === "es" ? "Elegí la opción, la fecha y cuántos viajan. Ves el total antes de confirmar." : "Escolha a opção, a data e quantas pessoas viajam. Você vê o total antes de confirmar.") : L.formSub)}</p>
+<p class="m-0 mt-1.5 text-[0.95rem] leading-snug text-mute">${esc(bk.enabled ? pick(L.lang, "Escolha a opção, a data e quantas pessoas viajam. Você vê o total antes de confirmar.", "Elegí la opción, la fecha y cuántos viajan. Ves el total antes de confirmar.", "Choose the option, the date and how many people are traveling. You see the total before confirming.") : L.formSub)}</p>
 <ol data-steps aria-label="${esc(ST.aria)}" class="tw-steps"><li data-stepi="1" data-s="now" aria-current="step"><span data-sdot class="tw-steps-dot">1</span><span>${esc(ST.s1)}</span></li><li data-stepi="2" data-s="todo"><span data-sdot class="tw-steps-dot">2</span><span>${esc(ST.s2)}</span></li></ol>
 <div data-step="1" tabindex="-1" aria-labelledby="gv-st1" class="mt-6 outline-none">
-<h4 id="gv-st1" class="${stepH}">${esc(bundleOn ? (L.lang === "es" ? "Inicio, itinerario y personas" : "Início, roteiro e pessoas") : opts.length ? (L.lang === "es" ? "Opción, fecha y personas" : "Opção, data e pessoas") : ST.h1)}</h4>
+<h4 id="gv-st1" class="${stepH}">${esc(bundleOn ? pick(L.lang, "Início, roteiro e pessoas", "Inicio, itinerario y personas", "Start, itinerary and people") : opts.length ? pick(L.lang, "Opção, data e pessoas", "Opción, fecha y personas", "Option, date and people") : ST.h1)}</h4>
 <div class="mt-4 grid gap-5">
 ${optBlock}
 ${dateBlock}
@@ -306,7 +314,7 @@ ${polForm}
 </div>
 <div data-step="2" hidden tabindex="-1" aria-labelledby="gv-st2" class="mt-6 outline-none">
 <h4 id="gv-st2" class="${stepH}">${esc(ST.h2)}</h4>
-<div data-recap class="mt-4 flex items-start justify-between gap-4 rounded-lg bg-mist p-4"><dl class="m-0 grid min-w-0 flex-1 gap-1.5 text-sm">${opts.length ? rcRow("option", OT.rc) : ""}${rcRow("date", bundleOn ? (L.lang === "es" ? "Inicio" : "Início") : ST.rcDate)}${rcRow("time", TT.rc, true)}${bundleOn ? rcRow("itin", IT.rc, true) : ""}${rcRow("pax", ST.rcPax)}${rcRow("total", ST.rcTotal, true)}</dl><button type="button" data-edit-step class="tw-link min-h-11 shrink-0 cursor-pointer border-0 bg-transparent p-0 text-sm font-semibold text-primary">${esc(ST.change)}</button></div>
+<div data-recap class="mt-4 flex items-start justify-between gap-4 rounded-lg bg-mist p-4"><dl class="m-0 grid min-w-0 flex-1 gap-1.5 text-sm">${opts.length ? rcRow("option", OT.rc) : ""}${rcRow("date", bundleOn ? pick(L.lang, "Início", "Inicio", "Start") : ST.rcDate)}${rcRow("time", TT.rc, true)}${bundleOn ? rcRow("itin", IT.rc, true) : ""}${rcRow("pax", ST.rcPax)}${rcRow("total", ST.rcTotal, true)}</dl><button type="button" data-edit-step class="tw-link min-h-11 shrink-0 cursor-pointer border-0 bg-transparent p-0 text-sm font-semibold text-primary">${esc(ST.change)}</button></div>
 <div class="mt-5 grid gap-5">
 <div><label for="gv-name" class="${label}">${esc(L.fName)}</label><input id="gv-name" name="name" autocomplete="name" maxlength="80" class="${field}"><p data-err="name" id="gv-name-err" class="${err}" hidden></p></div>
 ${phoneField}
@@ -326,7 +334,7 @@ ${phoneField}
 <p data-sent-body class="m-0 mt-2 text-[0.95rem] leading-relaxed text-mute"></p>
 <div data-booking hidden class="mt-4 rounded-lg bg-mist p-4 text-left"><p data-ref class="m-0 text-sm font-semibold leading-snug text-ink"></p><p data-hold class="m-0 mt-1 font-display text-3xl font-semibold text-primary" role="timer"></p><p data-hold-note class="m-0 mt-1 text-sm leading-snug text-mute"></p></div>
 <dl data-detail hidden class="m-0 mt-4 grid gap-2.5 rounded-lg bg-mist p-4 text-left text-sm"><div class="flex justify-between gap-4"><dt data-dl="pkg" class="text-mute"></dt><dd data-dv="pkg" class="m-0 text-right font-semibold text-ink"></dd></div><div class="flex justify-between gap-4"><dt data-dl="date" class="text-mute"></dt><dd data-dv="date" class="m-0 text-right font-semibold text-ink"></dd></div><div class="flex justify-between gap-4" data-time-row hidden><dt data-dl="time" class="text-mute"></dt><dd data-dv="time" class="m-0 text-right font-semibold text-ink"></dd></div><div class="gvd-it" hidden><dt data-dl="itin" class="text-mute"></dt><dd data-dv="itin" class="m-0 font-semibold text-ink"></dd></div><div class="flex justify-between gap-4"><dt data-dl="pax" class="text-mute"></dt><dd data-dv="pax" class="m-0 text-right font-semibold text-ink"></dd></div><div class="flex justify-between gap-4"><dt data-dl="total" class="text-mute"></dt><dd data-dv="total" class="m-0 text-right font-semibold text-ink"></dd></div><div class="flex justify-between gap-4"><dt data-dl="ref" class="text-mute"></dt><dd data-dv="ref" class="m-0 text-right font-semibold text-ink"></dd></div></dl><p data-next hidden class="m-0 mt-4 text-center text-sm font-semibold leading-snug text-primary"></p>
-<div data-pay hidden class="mt-4 text-left"><button type="button" data-pay-btn class="tw-btn tw-btn--primary min-h-14 w-full text-base"><span></span></button><div data-pix hidden class="rounded-lg border border-ink/20 p-4 text-center"><p data-pix-amount class="m-0 font-display text-2xl font-semibold text-primary"></p><p class="m-0 mt-1 text-sm leading-snug text-mute">${esc(PT.scan)}</p><p class="m-0 mt-1 text-xs leading-snug text-mute">${esc(PT.steps)}</p><img data-pix-qr alt="Pix QR" width="192" height="192" class="mx-auto mt-3 size-48 rounded bg-white"><input data-pix-code readonly aria-label="${esc(PT.copy)}" class="tw-field mt-3 text-xs" value=""><button type="button" data-pix-copy class="tw-btn tw-btn--line mt-2 min-h-12 w-full"><span>${esc(PT.copy)}</span></button><p data-pix-wait role="status" aria-live="polite" class="m-0 mt-3 text-sm font-semibold leading-snug text-primary"></p></div></div>
+<div data-pay hidden class="mt-4 text-left"><button type="button" data-pay-btn class="tw-btn tw-btn--primary min-h-14 w-full text-base"><span></span></button><div data-pix hidden class="rounded-lg border border-ink/20 p-4 text-center"><p data-pix-amount class="m-0 font-display text-2xl font-semibold text-primary"></p><p class="m-0 mt-1 text-sm leading-snug text-mute">${esc(PXT.scan)}</p><p class="m-0 mt-1 text-xs leading-snug text-mute">${esc(PXT.steps)}</p><img data-pix-qr alt="Pix QR" width="192" height="192" class="mx-auto mt-3 size-48 rounded bg-white"><input data-pix-code readonly aria-label="${esc(PXT.copy)}" class="tw-field mt-3 text-xs" value=""><button type="button" data-pix-copy class="tw-btn tw-btn--line mt-2 min-h-12 w-full"><span>${esc(PXT.copy)}</span></button><p data-pix-wait role="status" aria-live="polite" class="m-0 mt-3 text-sm font-semibold leading-snug text-primary"></p></div></div>
 <a data-wa-again data-gv-nolog href="#" target="_blank" rel="noopener" class="tw-btn tw-btn--wa mt-5 min-h-14 w-full">${WA_ICON}<span>${esc(L.sentOpen)}</span></a>
 <a data-ics hidden href="#" class="tw-btn tw-btn--line mt-3 min-h-12 w-full"><span></span></a>
 <button type="button" data-release hidden class="tw-link mt-1 min-h-11 cursor-pointer border-0 bg-transparent px-4 text-sm font-semibold text-mute"></button>
@@ -350,7 +358,7 @@ ${phoneField}
     : "";
 
   // Cabecera: título, resumen y una línea con lo clave (horario, duración, lugar). Debajo, la galería en mosaico (la foto principal primero).
-  const es = L.lang === "es";
+  const lg = L.lang;
   const FX = parseMetaSafe(p.meta).facts || [], tms = timesOf(p);
   const quick = [
     tms.length ? [L.timesShort || "Horários", tms.slice(0, 3).map((r) => r[0]).join(" · ")] : null,
@@ -361,11 +369,13 @@ ${phoneField}
   const quickRow = quick.length ? `<ul class="gvh-q">${quick.map(([k, v]) => `<li>${/ubica|locali|regi/i.test(k) ? PIN : CLK}<span>${esc(v)}</span></li>`).join("")}</ul>` : "";
   // Tarjeta de la derecha (fija al bajar): precio, botón que abre la reserva y lo que da confianza. El formulario va en una ventana aparte.
   const MB = parseMetaSafe(p.meta), isBest = MB.best === 1 || MB.best === true, boxP = String(MB.box || "").trim();
-  const TR = es
-    ? { book: bk.enabled ? "Ver fechas disponibles" : "Consultar disponibilidad", pix: "Pago seguro con Pix", inst: "Reserva al instante", nopay: "Elegís la fecha y recién después pagás", lang: "Atención en español y portugués", ask: "¿Dudas? Escribinos por WhatsApp", close: "Cerrar",
-        best: "Mejor precio del mercado", bestP: "Más barato que comprar directo en el lugar", box: "En la boletería", save: "Ahorrás", per: "por persona", pax: "Personas", adults: "Adultos", total: "Total", choose: "Elegí tu opción", proof: "Más de 100.000 viajeros desde 2006", less: "Menos personas", more: "Más personas", kids: "Niños", kidsH: "Hasta 17 años", kLess: "Menos niños", kMore: "Más niños", age: "Edad", child: "Niño {n}", less1: "Menos de 1 año", one: "1 año", yrs: "{n} años", askAge: "Indicá la edad: los niños pagan menos", kidsTab: "Hasta 17 años · el precio depende de la edad" }
-    : { book: bk.enabled ? "Ver datas disponíveis" : "Consultar disponibilidade", pix: "Pagamento seguro com Pix", inst: "Reserva na hora", nopay: "Você escolhe a data e só depois paga", lang: "Atendimento em português", ask: "Dúvidas? Fale no WhatsApp", close: "Fechar",
-        best: "Melhor preço do mercado", bestP: "Mais barato que comprar direto no local", box: "Na bilheteria", save: "Você economiza", per: "por pessoa", pax: "Pessoas", adults: "Adultos", total: "Total", choose: "Escolha sua opção", proof: "Mais de 100.000 viajantes desde 2006", less: "Menos pessoas", more: "Mais pessoas", kids: "Crianças", kidsH: "Até 17 anos", kLess: "Menos crianças", kMore: "Mais crianças", age: "Idade", child: "Criança {n}", less1: "Menos de 1 ano", one: "1 ano", yrs: "{n} anos", askAge: "Informe a idade: crianças pagam menos", kidsTab: "Até 17 anos · o preço depende da idade" };
+  const TR = pick(lg,
+    { book: bk.enabled ? "Ver datas disponíveis" : "Consultar disponibilidade", pix: "Pagamento seguro com Pix", inst: "Reserva na hora", nopay: "Você escolhe a data e só depois paga", lang: "Atendimento em português", ask: "Dúvidas? Fale no WhatsApp", close: "Fechar",
+        best: "Melhor preço do mercado", bestP: "Mais barato que comprar direto no local", box: "Na bilheteria", save: "Você economiza", per: "por pessoa", pax: "Pessoas", adults: "Adultos", total: "Total", choose: "Escolha sua opção", proof: "Mais de 100.000 viajantes desde 2006", less: "Menos pessoas", more: "Mais pessoas", kids: "Crianças", kidsH: "Até 17 anos", kLess: "Menos crianças", kMore: "Mais crianças", age: "Idade", child: "Criança {n}", less1: "Menos de 1 ano", one: "1 ano", yrs: "{n} anos", askAge: "Informe a idade: crianças pagam menos", kidsTab: "Até 17 anos · o preço depende da idade" },
+    { book: bk.enabled ? "Ver fechas disponibles" : "Consultar disponibilidad", pix: "Pago seguro con Pix", inst: "Reserva al instante", nopay: "Elegís la fecha y recién después pagás", lang: "Atención en español y portugués", ask: "¿Dudas? Escribinos por WhatsApp", close: "Cerrar",
+        best: "Mejor precio del mercado", bestP: "Más barato que comprar directo en el lugar", box: "En la boletería", save: "Ahorrás", per: "por persona", pax: "Personas", adults: "Adultos", total: "Total", choose: "Elegí tu opción", proof: "Más de 100.000 viajeros desde 2006", less: "Menos personas", more: "Más personas", kids: "Niños", kidsH: "Hasta 17 años", kLess: "Menos niños", kMore: "Más niños", age: "Edad", child: "Niño {n}", less1: "Menos de 1 año", one: "1 año", yrs: "{n} años", askAge: "Indicá la edad: los niños pagan menos", kidsTab: "Hasta 17 años · el precio depende de la edad" },
+    { book: bk.enabled ? "See available dates" : "Check availability", pix: "Secure payment with Pix", inst: "Instant booking", nopay: "Pick the date first, pay afterwards", lang: "Support in English, Spanish and Portuguese", ask: "Questions? Message us on WhatsApp", close: "Close",
+        best: "Best price on the market", bestP: "Cheaper than buying at the venue", box: "At the box office", save: "You save", per: "per person", pax: "People", adults: "Adults", total: "Total", choose: "Choose your option", proof: "Over 100,000 travelers since 2006", less: "Fewer people", more: "More people", kids: "Children", kidsH: "Up to 17 years old", kLess: "Fewer children", kMore: "More children", age: "Age", child: "Child {n}", less1: "Under 1 year", one: "1 year", yrs: "{n} years", askAge: "Enter the age: children pay less", kidsTab: "Up to 17 years old · price depends on age" });
   const TICK = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const ticks = [payPix && TR.pix, bk.enabled && TR.inst, bk.enabled && TR.nopay, TR.lang].filter(Boolean);
   // Ahorro: contra el precio anterior y, si el panel lo tiene, contra la boletería del lugar (misma moneda).
@@ -391,20 +401,20 @@ ${phoneField}
   const qTotal = unitC ? `<p class="gvs-tot" data-q-total${qtyAttr}${kidsForm ? ` data-kid-tiers="${esc(JSON.stringify(kidTiers))}"${scopeAttr}` : ""} data-cur="${esc(curP(baseP))}" data-unit="${unitC}" data-min="${bk.enabled ? bk.min_pax : 1}" data-max="${bk.enabled ? bk.max_pax : 20}"><span>${esc(TR.total)}</span><b></b></p>` : "";
   // Calificación de Google (solo si hay al menos 5 opiniones): junto al título, en la tarjeta de reserva y con los comentarios al final.
   const gR = Number(extra.g?.rating) || 0, gN = Number(extra.g?.count) || 0, gOk = gR >= 1 && gN >= 5;
-  const gTxt = gOk ? { n: gR.toFixed(1).replace(".", ","), c: es ? `${gN} opiniones en Google` : `${gN} avaliações no Google` } : null;
+  const gTxt = gOk ? { n: gR.toFixed(1).replace(".", ","), c: pick(lg, `${gN} avaliações no Google`, `${gN} opiniones en Google`, `${gN} Google reviews`) } : null;
   const STAR5 = `<span class="gvg-st" aria-hidden="true">★★★★★</span>`;
   const gLine = gOk ? `<a data-fx="hero" href="#avaliacoes" class="gvg-l">${STAR5}<b>${esc(gTxt.n)}</b><span>· ${esc(gTxt.c)}</span></a>` : "";
   const gCard = gOk ? `<a href="#avaliacoes" class="gvg-c">${STAR5}<span><b>${esc(gTxt.n)}</b> · ${esc(gTxt.c)}</span></a>` : "";
   // Fotos reales de clientes (panel → Nuestros clientes), desde 4 fotos.
-  const cli = (extra.fotosCli || []).length >= 4 ? `<ul class="gvcl">${extra.fotosCli.slice(0, 8).map((f, i) => `<li${i >= 4 ? ' class="hidden md:block"' : ""}><img src="${esc(f.image)}" alt="${esc(f.caption || (es ? "Cliente de Gasparotto Viajes" : "Cliente da Gasparotto Viajes"))}" loading="lazy" decoding="async"></li>`).join("")}</ul><a class="gvcl-more" href="/clientes/">${esc(es ? "Ver todas las fotos de clientes" : "Ver todas as fotos de clientes")}</a>` : "";
-  const gSec = extra.gBlock || cli ? `<section id="avaliacoes" data-fx="up" class="tw-wrap mt-16 scroll-mt-24"><h2 class="m-0 mb-6 font-display text-h3 font-semibold text-ink">${esc(es ? "Quienes viajaron con nosotros" : "Quem viajou com a gente")}</h2>${extra.gBlock || ""}${cli}</section>` : "";
+  const cli = (extra.fotosCli || []).length >= 4 ? `<ul class="gvcl">${extra.fotosCli.slice(0, 8).map((f, i) => `<li${i >= 4 ? ' class="hidden md:block"' : ""}><img src="${esc(f.image)}" alt="${esc(f.caption || pick(lg, "Cliente da Gasparotto Viajes", "Cliente de Gasparotto Viajes", "Gasparotto Viajes customer"))}" loading="lazy" decoding="async"></li>`).join("")}</ul><a class="gvcl-more" href="/clientes/">${esc(pick(lg, "Ver todas as fotos de clientes", "Ver todas las fotos de clientes", "See all customer photos"))}</a>` : "";
+  const gSec = extra.gBlock || cli ? `<section id="avaliacoes" data-fx="up" class="tw-wrap mt-16 scroll-mt-24"><h2 class="m-0 mb-6 font-display text-h3 font-semibold text-ink">${esc(pick(lg, "Quem viajou com a gente", "Quienes viajaron con nosotros", "Travelers who went with us"))}</h2>${extra.gBlock || ""}${cli}</section>` : "";
   const card = `<div class="gvs" data-q>${ribbon}<div class="gvs-in"><div class="gvs-p">${priceHtml(p, L, true)}${pct ? `<span class="gvs-off">-${pct}%</span>` : ""}</div>${saveLine}${qOpts}${qPax}${qKids}${qTotal}<a href="#pedir" data-bk-open class="tw-btn tw-btn--primary gvs-cta"><span>${esc(TR.book)}</span><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><ul class="gvs-t">${ticks.map((t) => `<li>${TICK}<span>${esc(t)}</span></li>`).join("")}</ul><p class="gvs-proof">${esc(TR.proof)}</p>${gCard}<a href="${esc(waFor(p))}" data-gv-wa="${esc(p.title)}" target="_blank" rel="noopener" class="gvs-wa">${esc(TR.ask)}</a></div></div>`;
   // Franja de beneficios debajo de la galería: lo que nos diferencia, bien visible antes de leer la ficha.
   const BI = { star: '<path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z"/>', shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>' };
   const benef = [
     isBest && ["star", TR.best, saveBox ? `${TR.box}: ${boxP} · ${TR.save} ${money(saveBox)}` : TR.bestP, true],
-    payPix && ["shield", TR.pix, es ? "Pagás en reales, sin sorpresas" : "Você paga em reais, sem surpresas"],
-    bk.enabled && ["bolt", TR.inst, es ? `Te guardamos el lugar ${holdMinutes(env)} minutos, sin cobrar nada` : `Seguramos sua vaga por ${holdMinutes(env)} minutos, sem cobrar nada`],
+    payPix && ["shield", TR.pix, pick(lg, "Você paga em reais, sem surpresas", "Pagás en reales, sin sorpresas", "You pay in Brazilian reais, no surprises")],
+    bk.enabled && ["bolt", TR.inst, pick(lg, `Seguramos sua vaga por ${holdMinutes(env)} minutos, sem cobrar nada`, `Te guardamos el lugar ${holdMinutes(env)} minutos, sin cobrar nada`, `We hold your spot for ${holdMinutes(env)} minutes, free of charge`)],
     ["chat", TR.lang, TR.proof],
   ].filter(Boolean);
   const benefits = `<ul class="gvben">${benef.map(([ic, t, d, hi]) => `<li${hi ? ' class="is-hi"' : ""}><span class="gvben-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="${ic === "star" ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${BI[ic]}</svg></span><span><b>${esc(t)}</b><small>${esc(d)}</small></span></li>`).join("")}</ul>`;
@@ -431,7 +441,7 @@ ${F.top}
 ${videoBlock(p, "mt-10")}
 ${optSection}
 ${F.inc}
-${p.content ? `<section data-fx="up" class="mt-16"><h2 class="m-0 mb-6 font-display text-h3 font-semibold text-ink">${esc(L.about)}</h2><div data-more data-more-l="${es ? "Leer más" : "Ler mais"}" data-less-l="${es ? "Leer menos" : "Ler menos"}" class="tw-prose">${sanitizeHtml(p.content)}</div></section>` : ""}
+${p.content ? `<section data-fx="up" class="mt-16"><h2 class="m-0 mb-6 font-display text-h3 font-semibold text-ink">${esc(L.about)}</h2><div data-more data-more-l="${pick(lg, "Ler mais", "Leer más", "Read more")}" data-less-l="${pick(lg, "Ler menos", "Leer menos", "Read less")}" class="tw-prose">${sanitizeHtml(p.content)}</div></section>` : ""}
 ${F.st}${bundle}${opts.length ? "" : F.tb}${F.pl}${F.fq}${inB}
 </article>
 <aside class="gv-aside lg:sticky lg:top-24">${card}${modal}</aside>
@@ -526,11 +536,11 @@ async function sitemap(env) {
   }
   const entries = [...lastmod].map(([path, d]) => ({ path, lastmod: d })).sort((a, b) => (a.path === "/" ? -1 : b.path === "/" ? 1 : 0));
   await addAlternates(env, dynamic);
-  // Páginas fijas y listados que existen también en español (/es/…): las dos versiones, con sus alternativas.
+  // Páginas fijas y listados que existen también en español e inglés (/es/…, /en/…): todas las versiones, con sus alternativas.
   for (const e of [...entries, ...dynamic]) {
-    if (e.alts || !esFixedPage(e.path)) continue;
-    e.alts = [{ lang: PT, path: e.path }, { lang: ES, path: "/es" + e.path }];
-    dynamic.push({ path: "/es" + e.path, lastmod: e.lastmod, alts: e.alts });
+    if (e.alts || !trFixedPage(e.path)) continue;
+    e.alts = [{ lang: PT, path: e.path }, ...TRANSLATED.map((l) => ({ lang: l, path: `/${l}${e.path}` }))];
+    for (const l of TRANSLATED) dynamic.push({ path: `/${l}${e.path}`, lastmod: e.lastmod, alts: e.alts });
   }
   return new Response(buildSitemap(env, [...entries, ...dynamic]), {
     headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" },
@@ -546,8 +556,9 @@ const rows = async (env, sql, ...b) => (env.DB ? await env.DB.prepare(sql).bind(
 // Página fija: src/pages/fragmentos/<nombre>.astro (Astro) o public/_pages/<nombre>/index.html (1ª línea: <!--{"title","description"}-->)
 async function staticPage(env, url, name, status = 200, extra = (b) => b) {
   // Primero el fragmento generado por Astro (src/pages/fragmentos → dist/fragmentos); si no existe, el HTML de public/_pages.
-  // En español, primero la versión es-<nombre> (src/pages/fragmentos/es-*.astro); si no existe, la portuguesa.
-  let r = langOf(env) === "es" ? await env.ASSETS.fetch(new URL(`/fragmentos/es-${name}/`, url)) : null;
+  // En español o inglés, primero la versión es-<nombre> / en-<nombre> (src/pages/fragmentos/es-*.astro, en-*.astro); si no existe, la portuguesa.
+  const lg = langOf(env);
+  let r = TRANSLATED.includes(lg) ? await env.ASSETS.fetch(new URL(`/fragmentos/${lg}-${name}/`, url)) : null;
   if (!r || !r.ok) r = await env.ASSETS.fetch(new URL(`/fragmentos/${name}/`, url));
   if (!r.ok) r = await env.ASSETS.fetch(new URL(`/_pages/${name}/`, url));
   if (!r.ok) return null;
@@ -560,7 +571,7 @@ async function staticPage(env, url, name, status = 200, extra = (b) => b) {
   const path = new URL(url).pathname;
   const home = path === "/";
   const crumbName = String(meta.title || "").split("|")[0].trim();
-  const inicio = langOf(env) === "es" ? "Inicio" : "Início";
+  const inicio = pick(lg, "Início", "Inicio", "Home");
   const ld = home
     ? ldScript({ "@context": "https://schema.org", "@graph": [orgLd(env), websiteLd(env)] })
     : status === 200 && crumbName
@@ -584,9 +595,9 @@ async function feed(env) {
   return new Response(rssXml(env, list, new Map(cats.map((c) => [c.slug, c]))), { headers: { "content-type": "application/rss+xml; charset=utf-8", "cache-control": "public, max-age=900" } });
 }
 
-// Enrutado por idioma. Portugués = raíz. Español (/es/): páginas fijas y listados (esFixedPage) más las fichas y notas traducidas.
-// Inglés (/en/): solo las notas del blog traducidas. Lo que no existe en un idioma responde 404 (no se mezcla portugués en una URL de otro idioma);
-// una ficha sin traducción al español lleva a su versión portuguesa.
+// Enrutado por idioma. Portugués = raíz. Español (/es/) e inglés (/en/): páginas fijas y listados (trFixedPage) más las fichas y notas traducidas.
+// Lo que no existe en un idioma responde 404 (no se mezcla portugués en una URL de otro idioma);
+// una ficha sin traducción a ese idioma lleva a su versión portuguesa.
 const ITEM_RE = /^\/(paquetes|blog)\/([^/]+)\/$/;
 const NOT_FOUND_TXT = { es: ["No encontrado", "Esta página no está disponible en español."], en: ["Not found", "This page is not available in English."] };
 const langNotFound = (lang) => new Response(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${NOT_FOUND_TXT[lang][0]}</title></head><body><h1>${NOT_FOUND_TXT[lang][0]}</h1><p>${NOT_FOUND_TXT[lang][1]}</p><p><a href="/">Gasparotto Viajes</a></p></body></html>`, { status: 404, headers: { "content-type": "text/html; charset=utf-8" } });
@@ -597,49 +608,46 @@ async function handle(ctx) {
   const { lang, path: relPath } = splitLang(url0.pathname);
   if (lang === PT) return finishLang(ctx.env, PT, relPath, url0.search, await handlePt({ ...ctx, lang: PT }));
   const m = relPath.match(ITEM_RE);
-  const fixedEs = lang === ES && esFixedPage(relPath);
-  if (!fixedEs) {
-    if (!m || m[1] === "categoria" || m[2] === "categoria") return langNotFound(lang);
-    if (lang === EN && m[1] !== "blog") return langNotFound(lang); // el inglés es solo para el blog
-  }
+  const fixedTr = trFixedPage(relPath);
+  if (!fixedTr && (!m || m[1] === "categoria" || m[2] === "categoria")) return langNotFound(lang);
   const env = { ...ctx.env, SITE_LANG: lang };
   const request = new Request(new URL(relPath + url0.search, url0.origin), ctx.request);
   const res = await handlePt({ ...ctx, request, lang, env });
   // Redirección interna (p. ej. categoría renombrada): se queda en el mismo idioma.
-  if (res.status >= 300 && res.status < 400 && lang === ES) {
+  if (res.status >= 300 && res.status < 400) {
     const to = new URL(res.headers.get("location") || "/", url0.origin);
-    if (to.origin === url0.origin && esFixedPage(to.pathname)) return Response.redirect(url0.origin + "/es" + to.pathname + to.search, res.status);
+    if (to.origin === url0.origin && trFixedPage(to.pathname)) return Response.redirect(`${url0.origin}/${lang}${to.pathname}${to.search}`, res.status);
     return res;
   }
   if (res.status !== 200) {
-    // /es/ con el slug portugués de una ficha: a su traducción si la tiene (301) o a la versión portuguesa mientras no esté traducida (302).
-    if (lang === ES && m && m[1] === "paquetes" && !fixedEs && ctx.env.DB) {
+    // /es/ o /en/ con el slug portugués de una ficha: a su traducción si la tiene (301) o a la versión portuguesa mientras no esté traducida (302).
+    if (m && m[1] === "paquetes" && !fixedTr && ctx.env.DB) {
       const ok = await ctx.env.DB.prepare("SELECT 1 x FROM packages WHERE slug=? AND published=1").bind(m[2]).first().catch(() => null);
       if (ok) {
-        const es = (await translationMap(env)).pkgToEs.get(m[2]);
-        return Response.redirect(url0.origin + (es ? `/es/paquetes/${es}/` : relPath), es ? 301 : 302);
+        const t = (await translationMap(env)).pkgTo[lang]?.get(m[2]);
+        return Response.redirect(url0.origin + (t ? `/${lang}/paquetes/${t}/` : relPath), t ? 301 : 302);
       }
     }
-    return lang === ES && fixedEs ? res : langNotFound(lang);
+    return fixedTr ? res : langNotFound(lang);
   }
   return finishLang(env, lang, relPath, url0.search, res);
 }
 
-// Último paso de toda página HTML: en español, los enlaces internos pasan a /es/ (y el canonical de las páginas fijas);
-// en las páginas que existen en los dos idiomas se agregan las etiquetas hreflang; y se pone la banderita con la misma página en cada idioma.
+// Último paso de toda página HTML: en español e inglés, los enlaces internos pasan a /es/ o /en/ (y el canonical de las páginas fijas);
+// en las páginas que existen en todos los idiomas se agregan las etiquetas hreflang; y se pone la banderita con la misma página en cada idioma.
 async function finishLang(env, lang, path, search, res) {
   if (res.status !== 200 || !/text\/html/i.test(res.headers.get("content-type") || "")) return res;
   let body = await res.text();
   if (!body.includes("<!--LANG_SWITCH")) return new Response(body, res);
   const map = await translationMap(env);
   const base = siteUrl(env);
-  if (esFixedPage(path)) {
-    if (lang === ES) {
-      body = esLinks(body, map);
-      body = body.replace(`rel="canonical" href="${base}${path}"`, `rel="canonical" href="${base}/es${path}"`).replace(`property="og:url" content="${base}${path}"`, `property="og:url" content="${base}/es${path}"`);
+  if (trFixedPage(path)) {
+    if (lang !== PT) {
+      body = langLinks(body, map, lang);
+      body = body.replace(`rel="canonical" href="${base}${path}"`, `rel="canonical" href="${base}/${lang}${path}"`).replace(`property="og:url" content="${base}${path}"`, `property="og:url" content="${base}/${lang}${path}"`);
     }
-    if (!/hreflang=/.test(body.slice(0, body.indexOf("</head>")))) body = addToHead(body, alternateLinks(base, [{ lang: PT, path }, { lang: ES, path: "/es" + path }]));
-  } else if (lang === ES) body = esLinks(body, map);
+    if (!/hreflang=/.test(body.slice(0, body.indexOf("</head>")))) body = addToHead(body, alternateLinks(base, [{ lang: PT, path }, ...TRANSLATED.map((l) => ({ lang: l, path: `/${l}${path}` }))]));
+  } else if (lang !== PT) body = langLinks(body, map, lang);
   const alts = altsFor(lang, path, search, map);
   body = body.replace("<!--LANG_SWITCH-->", () => LANG_CSS + langSwitch(lang, alts)).replace("<!--LANG_SWITCH_M-->", () => langSwitch(lang, alts, true));
   return new Response(body, res);
@@ -695,10 +703,11 @@ async function handlePt(ctx) {
 
   const L = labels(stubShell(env));
   const wa = (p) => waLink(env, p.title, L.waTitle);
-  // En español: tarjetas con los textos de la traducción (si la hay) y categorías con nombre en español.
-  const trm = reqLang === ES ? await translationMap(env) : null;
-  const loc = (list) => (trm ? overlayPkgs(list, trm) : list);
-  const cats = (await listCategories(env.DB).catch(() => [])).map((c) => (trm ? catLabelEs(c) : c));
+  // En español e inglés: tarjetas con los textos de la traducción (si la hay) y categorías con nombre en ese idioma.
+  const trm = reqLang !== PT ? await translationMap(env) : null;
+  const loc = (list) => (trm ? overlayPkgs(list, trm, reqLang) : list);
+  const catL = (c) => (trm ? catLabel(c, reqLang) : c);
+  const cats = (await listCategories(env.DB).catch(() => [])).map(catL);
   // Conteo por categoría: se guarda 60 s (recorre toda la tabla de notas; sin esto se repetía en cada visita).
   const counts = env.DB ? await memoize("counts", 60e3, () => liveCounts(env.DB), (v) => v.size > 0) : new Map();
   const catMap = new Map(cats.filter((x) => x.kind === "posts").map((x) => [x.slug, x]));
@@ -722,11 +731,11 @@ async function handlePt(ctx) {
     const cur = (request.headers.get("cookie") || "").match(/gv_ab=([ab])/)?.[1];
     const v = cur || (Math.random() < 0.5 ? "a" : "b");
     ctx.ab = v;
-    const blogHead = `<div data-fx="up" class="mb-12 flex flex-wrap items-end justify-between gap-x-8 gap-y-3"><h2 class="m-0 font-display text-h2 font-semibold text-ink">${esc(tr(env).blog)}</h2><a href="/blog/" class="tw-link font-semibold text-primary">${esc(L.lang === "es" ? "Ver todo el blog" : "Ver todo o blog")}</a></div>`;
+    const blogHead = `<div data-fx="up" class="mb-12 flex flex-wrap items-end justify-between gap-x-8 gap-y-3"><h2 class="m-0 font-display text-h2 font-semibold text-ink">${esc(tr(env).blog)}</h2><a href="/blog/" class="tw-link font-semibold text-primary">${esc(pick(L.lang, "Ver todo o blog", "Ver todo el blog", "See the whole blog"))}</a></div>`;
     // Fotos de clientes (franja "Nossos clientes"): también se guardan 60 s; al subir o borrar una foto se limpia la caché.
     const fotos = await memoize("clientes", 60e3, () => rows(env, PHOTOS_SQL + " LIMIT 8"), () => true);
     const r = await staticPage(env, url, "home", 200, (b) => putPanel(putPanel(putPanel(b, "clientes", clientesStrip(fotos, L.lang)), "featured", pk.length ? pkgSection(loc(pk), "", wa, L, "") : `<p class="m-0 text-lg text-mute">${esc(L.empty)}</p>`), "posts", ps.length && !trm ? `<section class="tw tw-section bg-white"><div class="tw-wrap">${blogHead}<div class="${CARD_GRID}">${ps.map((p) => postCardHtml(p, catMap.get(p.category))).join("")}</div></div></section>` : "")
-      .replaceAll("{{AB_CTA}}", (trm ? AB_CTA_ES : AB_CTA)[v]).replaceAll("{{AB}}", v));
+      .replaceAll("{{AB_CTA}}", (AB_CTA_TR[reqLang] || AB_CTA)[v]).replaceAll("{{AB}}", v));
     if (!r) return next();
     if (!cur) r.headers.append("set-cookie", `gv_ab=${v}; Path=/; Max-Age=2592000; SameSite=Lax`);
     r.headers.append("vary", "Cookie");
@@ -736,7 +745,7 @@ async function handlePt(ctx) {
   if (path === CLIENTES_PATH) {
     const fotos = await rows(env, PHOTOS_SQL + " LIMIT 600");
     const t = clientesText(L.lang), canonical = siteUrl(env) + CLIENTES_PATH;
-    const ld = ldScript({ "@context": "https://schema.org", ...breadcrumbLd(env, [{ name: L.lang === "es" ? "Inicio" : "Início", path: "/" }, { name: t.title, path: CLIENTES_PATH }]) });
+    const ld = ldScript({ "@context": "https://schema.org", ...breadcrumbLd(env, [{ name: pick(L.lang, "Início", "Inicio", "Home"), path: "/" }, { name: t.title, path: CLIENTES_PATH }]) });
     return html(renderPage("", { env, title: pageTitle(t.title), desc: t.desc, body: clientesBody(fotos, L.lang), canonical, ld, ...(fotos.length ? {} : { robots: "noindex,follow" }) }), 200, env);
   }
   // Páginas fijas
@@ -745,7 +754,7 @@ async function handlePt(ctx) {
   if (fixedPage && fixedPage[1] === "traslados") {
     const isTransfer = (x) => /trasl|transfer/i.test(`${x.title} ${x.category} ${x.subcategory || ""}`);
     const list = loc((await rows(env, "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC")).filter(isTransfer));
-    const block = list.length ? `<section class="tw tw-section bg-white"><div class="tw-wrap"><h2 data-fx="up" class="m-0 mb-12 font-display text-h2 font-semibold text-ink">${esc(L.lang === "es" ? "Traslados disponibles" : "Traslados disponíveis")}</h2>${pkgSection(list, "", wa, L, "")}</div></section>` : "";
+    const block = list.length ? `<section class="tw tw-section bg-white"><div class="tw-wrap"><h2 data-fx="up" class="m-0 mb-12 font-display text-h2 font-semibold text-ink">${esc(pick(L.lang, "Traslados disponíveis", "Traslados disponibles", "Available transfers"))}</h2>${pkgSection(list, "", wa, L, "")}</div></section>` : "";
     return (await staticPage(env, url, "traslados", 200, (b) => putPanel(b, "traslados", block))) || next();
   }
   if (fixedPage) return (await staticPage(env, url, fixedPage[1])) || next();
@@ -755,14 +764,14 @@ async function handlePt(ctx) {
     if (path === "/servicios/") {
       const every = loc(await rows(env, "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC"));
       const all = every.filter((x) => kindOf(x) !== "paquete"), hasBundles = every.some((x) => kindOf(x) === "paquete");
-      const es = L.lang === "es", T = tr(env);
+      const T = tr(env);
       const svcCats = [...new Set(all.map((x) => x.category))].map((sl) => cats.find((c) => c.kind === "packages" && c.slug === sl)).filter(Boolean);
       const want = url.searchParams.get("categoria") || "", active = svcCats.some((c) => c.slug === want) ? want : "";
       const list = active ? all.filter((x) => x.category === active) : all;
       const chips = chipsRow([{ label: L.all, path: "/servicios/" }, ...svcCats.map((c) => ({ label: c.label, path: `/servicios/?categoria=${c.slug}` }))], active ? `/servicios/?categoria=${active}` : "/servicios/");
-      const lead = es ? "Cada servicio se reserva por separado, con su propio precio. ¿Preferís todo resuelto? Mirá los paquetes." : "Cada serviço é reservado separadamente, com preço próprio. Prefere tudo resolvido? Veja os pacotes.";
+      const lead = pick(L.lang, "Cada serviço é reservado separadamente, com preço próprio. Prefere tudo resolvido? Veja os pacotes.", "Cada servicio se reserva por separado, con su propio precio. ¿Preferís todo resuelto? Mirá los paquetes.", "Each service is booked separately, with its own price. Prefer everything sorted? See the packages.");
       const banner = hasBundles
-        ? `<aside class="mt-16 flex flex-wrap items-center justify-between gap-5 rounded-xl bg-mist p-6 sm:p-8"><div><p class="m-0 font-display text-xl font-semibold text-ink">${es ? "¿Preferís todo resuelto?" : "Prefere tudo resolvido?"}</p><p class="m-0 mt-1 text-mute">${es ? "Los paquetes combinan varios servicios en una sola reserva." : "Os pacotes combinam vários serviços em uma só reserva."}</p></div><a href="/paquetes/?tipo=paquete" class="tw-btn tw-btn--primary"><span>${esc(es ? "Ver paquetes" : "Ver pacotes")}</span></a></aside>`
+        ? `<aside class="mt-16 flex flex-wrap items-center justify-between gap-5 rounded-xl bg-mist p-6 sm:p-8"><div><p class="m-0 font-display text-xl font-semibold text-ink">${pick(L.lang, "Prefere tudo resolvido?", "¿Preferís todo resuelto?", "Prefer everything sorted?")}</p><p class="m-0 mt-1 text-mute">${pick(L.lang, "Os pacotes combinam vários serviços em uma só reserva.", "Los paquetes combinan varios servicios en una sola reserva.", "Packages combine several services in a single booking.")}</p></div><a href="/paquetes/?tipo=paquete" class="tw-btn tw-btn--primary"><span>${esc(pick(L.lang, "Ver pacotes", "Ver paquetes", "See packages"))}</span></a></aside>`
         : "";
       const canonical = siteUrl(env) + path;
       const ld = { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: T.sv, item: canonical }] };
@@ -782,7 +791,7 @@ async function handlePt(ctx) {
       // ?tipo=paquete | servicio filtra el listado (los paquetes combinan varios servicios; los servicios se venden solos).
       const tipo = ["paquete", "servicio"].includes(url.searchParams.get("tipo")) ? url.searchParams.get("tipo") : "";
       // Subcategorías de la categoría (solo las que tienen algo publicado): segunda fila de botones y filtro ?sub=.
-      const subs = c ? (await rows(env, "SELECT * FROM subcategories WHERE parent=? ORDER BY sort_order, id", c.slug)).filter((sc) => every.some((x) => x.subcategory === sc.slug)).map((sc) => (trm ? catLabelEs(sc) : sc)) : [];
+      const subs = c ? (await rows(env, "SELECT * FROM subcategories WHERE parent=? ORDER BY sort_order, id", c.slug)).filter((sc) => every.some((x) => x.subcategory === sc.slug)).map(catL) : [];
       const subWant = url.searchParams.get("sub") || "", subOn = subs.some((sc) => sc.slug === subWant) ? subWant : "";
       const subChips = subs.length ? chipsRow([{ label: L.all, path }, ...subs.map((sc) => ({ label: sc.label, path: `${path}?sub=${encodeURIComponent(sc.slug)}` }))], subOn ? `${path}?sub=${encodeURIComponent(subOn)}` : path).replace('aria-label="Categorías"', `aria-label="${esc(c.label)}" data-subcats`) : "";
       const byKind = tipo ? every.filter((x) => (tipo === "paquete" ? kindOf(x) === "paquete" : kindOf(x) !== "paquete")) : every;
@@ -807,12 +816,12 @@ async function handlePt(ctx) {
       const p = hit?.p;
       if (p) {
         const cat0 = (await rows(env, "SELECT * FROM categories WHERE kind=? AND slug=?", table, p.category))[0];
-        const cat = trm && table === "packages" && cat0 ? catLabelEs(cat0) : cat0;
+        const cat = table === "packages" && cat0 ? catL(cat0) : cat0;
         const isPost = table === "posts";
         if (isPost) Object.assign(p, await peopleFor(env.DB, p));
-        // En inglés no se muestran paquetes ni notas relacionadas: solo existen en portugués y español, y quedarían títulos en otro idioma dentro de la página.
+        // En inglés no se muestran notas relacionadas: el blog está en portugués y quedarían títulos en otro idioma dentro de la página.
         const noExtras = reqLang === EN;
-        const blogPkgs = loc(isPost && !noExtras ? await rows(env, "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC LIMIT 3") : []);
+        const blogPkgs = loc(isPost ? await rows(env, "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC LIMIT 3") : []);
         let extra;
         if (!isPost) {
           // Paquete → sus servicios (en el orden elegido). Servicio → los paquetes que lo incluyen.
@@ -831,7 +840,7 @@ async function handlePt(ctx) {
           extra = { parts: slugs.map((x) => bySlug.get(x)).filter(Boolean), inBundles, sub, items, quote: items.length ? bundleQuote(p, items) : null, g, gBlock, fotosCli };
         } else if (reqLang === PT) extra = { adj: await adjacentFor(env, p) }; // anterior / siguiente (los títulos están en portugués: no se muestran en /es/ ni /en/)
         const relPk = isPost ? null : loc(await relatedPkgsFor(env, p, [...extra.parts, ...extra.inBundles].map((x) => x.slug)));
-        if (!isPost && trm) { extra.parts = loc(extra.parts); extra.inBundles = loc(extra.inBundles); if (extra.sub) extra.sub = catLabelEs(extra.sub); }
+        if (!isPost && trm) { extra.parts = loc(extra.parts); extra.inBundles = loc(extra.inBundles); if (extra.sub) extra.sub = catL(extra.sub); }
         return itemResponse(env, reqLang, hit, table, html(render(env, stubShell(env), p, isPost ? (noExtras ? [] : await relatedFor(env, p)) : relPk, cat, blogPkgs, catMap, extra), 200, env));
       }
       const rd = (await rows(env, "SELECT to_path FROM redirects WHERE from_path=?", path))[0];
@@ -906,7 +915,6 @@ async function addAlternates(env, dynamic) {
     "SELECT 'packages' AS kind, p.id AS id, p.slug AS pt, t.slug AS slug, t.lang AS lang FROM translations t JOIN packages p ON p.id = t.ref_id WHERE t.kind='packages' AND t.status='publicada' AND p.published=1 UNION ALL SELECT 'posts', p.id, p.slug, t.slug, t.lang FROM translations t JOIN posts p ON p.id = t.ref_id WHERE t.kind='posts' AND t.status='publicada' AND p.published=1");
   const groups = new Map();
   for (const x of trs) {
-    if (x.lang === EN && x.kind !== "posts") continue; // el inglés es solo del blog
     const k = x.kind + ":" + x.id;
     if (!groups.has(k)) groups.set(k, { kind: x.kind, pt: x.pt, list: [] });
     groups.get(k).list.push({ lang: x.lang, path: langPathOf(x.lang, itemPath(x.kind, x.slug)) });

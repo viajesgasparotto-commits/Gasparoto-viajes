@@ -210,7 +210,7 @@ export function blogIndexLd(env, { url, title, desc, lang = "es", posts = [], cr
 // Título y descripción de la ficha de paquete o servicio. Lo que la agencia escribió para Google (seo_title / seo_description) manda;
 // si falta, se arma con el nombre, la categoría, el tipo y el precio, así ninguna ficha queda sin descripción ni con un título genérico.
 export function packageSeo(p, { kindLabel = "", catLabel = "", priceTxt = "", lang = "es" } = {}) {
-  const pt = lang !== "es";
+  const L3 = (p_, e_, n_) => (/^en/i.test(lang) ? n_ : lang === "es" ? e_ : p_);
   let title = String(p.seo_title || "").trim();
   if (!title) {
     title = String(p.title || "").trim();
@@ -223,9 +223,9 @@ export function packageSeo(p, { kindLabel = "", catLabel = "", priceTxt = "", la
     if (excerpt.length >= 100) desc = clip(excerpt);
     else {
       const kind = kindLabel ? `${kindLabel} ` : "";
-      const price = priceTxt ? (pt ? ` a partir de ${priceTxt}` : ` desde ${priceTxt}`) : "";
+      const price = priceTxt ? L3(` a partir de ${priceTxt}`, ` desde ${priceTxt}`, ` from ${priceTxt}`) : "";
       const head = `${kind}${p.title}${price}.`;
-      const cta = pt ? "Consulte disponibilidade pelo WhatsApp." : "Consultá disponibilidad por WhatsApp.";
+      const cta = L3("Consulte disponibilidade pelo WhatsApp.", "Consultá disponibilidad por WhatsApp.", "Check availability on WhatsApp.");
       const room = 155 - head.length - cta.length - 2;
       const extra = room > 40 && excerpt ? clip(excerpt, room) : "";
       desc = clip([head, extra, cta].filter(Boolean).join(" "));
@@ -254,7 +254,7 @@ export function packageLd(env, p, { url, desc, image, listing, lang, times = [],
         ...(image ? { image: [image] } : {}),
         ...(isService ? { provider: orgRef(env) } : { brand: { "@type": "Brand", name: BRAND } }),
         ...(listing ? { category: listing.label } : {}),
-        ...(times.length ? { additionalProperty: [{ "@type": "PropertyValue", name: lang === "es" ? "Horarios de salida" : "Horários de saída", value: times.join(", ") }] } : {}),
+        ...(times.length ? { additionalProperty: [{ "@type": "PropertyValue", name: /^en/i.test(lang) ? "Departure times" : lang === "es" ? "Horarios de salida" : "Horários de saída", value: times.join(", ") }] } : {}),
         url,
         ...(agg ? { offers: agg } : price
           ? { offers: { "@type": "Offer", url, priceCurrency: priceCurrency(env, p.price), price, availability: "https://schema.org/InStock", seller: orgRef(env) } }

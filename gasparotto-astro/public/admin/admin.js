@@ -699,14 +699,14 @@ const trUrl=(kind,slug,lang='es')=>'/'+lang+'/'+(kind==='posts'?'blog':'paquetes
 async function translations(){
   const v=$('#v');v.innerHTML=SK;let d,po,pk;
   try{[d,po,pk]=await Promise.all([api('translations'),load('posts',true),load('packages',true)])}catch{return}
-  const L=TR_L,LT=TR_LANG[L];if(L==='en'&&TR_K==='packages')TR_K='';if(L==='en')pk=[];
+  const L=TR_L,LT=TR_LANG[L];
   const by=new Map(d.items.filter(i=>(i.lang||'es')===L).map(i=>[i.kind+':'+i.ref_id,i]));
   const all=[...po.map(r=>['posts',r]),...pk.map(r=>['packages',r])].map(([kind,r])=>({kind,r,t:by.get(kind+':'+r.id)||null}));
   const stOf=x=>x.t?x.t.status:'none',cnt=s=>all.filter(x=>stOf(x)===s).length;
   const seg=segCtl([['all','Todos',all.length],['none','Sin traducir',cnt('none')],['borrador','Borrador',cnt('borrador')],['revision','En revisión',cnt('revision')],['publicada','Publicadas',cnt('publicada')]],TR_F,'trf','Estado de la traducción');
-  const idioma=segCtl([['es','Español'],['en','Inglés (blog)']],TR_L,'trl','Idioma de la traducción');
-  const tipo=L==='en'?'':segCtl([['','Todo',all.length],['posts','Blog',po.length],['packages','Paquetes y servicios',pk.length]],TR_K,'trk','Tipo de contenido');
-  v.innerHTML=`<div class="pagehead"><div><h2>Traducciones</h2><p class="muted">Versión ${LT.of} de ${L==='en'?'cada nota del blog':'cada nota, paquete y servicio'}. Solo las traducciones <b>publicadas</b> aparecen en el sitio (<code>/${L}/…</code>), en el hreflang y en el sitemap.${L==='en'?' El inglés es solo para el blog.':''}</p></div></div>
+  const idioma=segCtl([['es','Español'],['en','Inglés']],TR_L,'trl','Idioma de la traducción');
+  const tipo=segCtl([['','Todo',all.length],['posts','Blog',po.length],['packages','Paquetes y servicios',pk.length]],TR_K,'trk','Tipo de contenido');
+  v.innerHTML=`<div class="pagehead"><div><h2>Traducciones</h2><p class="muted">Versión ${LT.of} de cada nota, paquete y servicio. Solo las traducciones <b>publicadas</b> aparecen en el sitio (<code>/${L}/…</code>), en el hreflang y en el sitemap.</p></div></div>
   ${kpRow([[cnt('none'),'sin traducir','',cnt('none')?'warn':'ok'],[cnt('borrador'),'en borrador'],[cnt('revision'),'en revisión'],[cnt('publicada'),'publicadas','','ok']])}
   <div class="toolbar lt-bar">${idioma}${tipo}${seg}</div>
   <div class="toolbar lt-bar lt-bar2"><div class="bk-search">${ic('search')}<input id="q" type="search" placeholder="Buscar por título…" aria-label="Buscar"></div><span class="grow"></span><small class="muted" id="ct"></small></div><div id="rows"></div>`;

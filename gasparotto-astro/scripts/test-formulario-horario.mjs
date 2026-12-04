@@ -26,17 +26,20 @@ for (const hook of ['name="time"', "data-times", "data-time-list", 'data-err="ti
 assert.ok(conv.includes('q("time")') && conv.includes("slotMap"), "conv.js no lee el horario elegido");
 console.log("✓ campos de horario en el formulario y en conv.js");
 
-// 3) Textos de conv.js en ES y PT: mismas claves y mismos marcadores ({n}, {t}) en las dos lenguas.
+// 3) Textos de conv.js en ES, EN y PT: mismas claves y mismos marcadores ({n}, {t}) en las tres lenguas.
 const start = conv.indexOf("var L = G.lang");
 const esAt = conv.indexOf("? {", start) + 2;
-const ptAt = conv.indexOf(": { voucher", esAt);
+const enSep = conv.indexOf(': G.lang === "en"', esAt);
+const enAt = conv.indexOf("? {", enSep) + 2;
+const ptAt = conv.indexOf(": { voucher", enAt);
 const endAt = conv.indexOf("};", ptAt);
-assert.ok(start >= 0 && esAt > 2 && ptAt > esAt && endAt > ptAt, "no encuentro el objeto de textos L");
+assert.ok(start >= 0 && esAt > 2 && enSep > esAt && enAt > enSep && ptAt > enAt && endAt > ptAt, "no encuentro el objeto de textos L");
 const keysOf = (s) => new Map([...s.matchAll(/[{,]\s*([A-Za-z]\w*):\s*"((?:[^"\\]|\\.)*)"/g)].map((m) => [m[1], m[2]]));
-const ES = keysOf(conv.slice(esAt, ptAt)), PT = keysOf(conv.slice(ptAt, endAt));
+const ES = keysOf(conv.slice(esAt, enSep)), EN_ = keysOf(conv.slice(enAt, ptAt)), PT = keysOf(conv.slice(ptAt, endAt));
 const marks = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
 assert.deepEqual([...ES.keys()].sort(), [...PT.keys()].sort(), "ES y PT tienen claves distintas");
-for (const [k, es] of ES) assert.equal(marks(es), marks(PT.get(k)), `marcadores distintos en ${k}`);
+assert.deepEqual([...ES.keys()].sort(), [...EN_.keys()].sort(), "ES y EN tienen claves distintas");
+for (const [k, es] of ES) { assert.equal(marks(es), marks(PT.get(k)), `marcadores distintos en ${k}`); assert.equal(marks(es), marks(EN_.get(k)), `marcadores distintos en ${k} (inglés)`); }
 const used = [...new Set([...conv.matchAll(/\bL\.(\w+)/g)].map((m) => m[1]))];
 for (const k of used) {
   assert.ok(ES.has(k), `falta el texto ES: L.${k}`);
@@ -78,9 +81,9 @@ for (const s of ['data-slot-ac="${s.st===\'closed\'?\'open_time\':\'close_time\'
 console.log("✓ panel: cerrar y abrir un horario, y notas de horarios en la traducción");
 
 // 8) Mensajes de WhatsApp: lo que recibe la agencia (después de codificar la URL y decodificarla) tiene saltos de línea reales, sin "\\n" literal, y con emojis.
-const LES = eval("(" + conv.slice(esAt, ptAt).trim() + ")"), LPT = eval("(" + conv.slice(ptAt + 1, endAt + 1).trim() + ")");
+const LES = eval("(" + conv.slice(esAt, enSep).trim() + ")"), LEN = eval("(" + conv.slice(enAt, ptAt).trim() + ")"), LPT = eval("(" + conv.slice(ptAt + 1, endAt + 1).trim() + ")");
 assert.ok(!conv.includes("\\\\n"), "conv.js tiene \\\\n escrito dos veces: se vería como texto literal en WhatsApp");
-for (const [lang, L] of [["es", LES], ["pt", LPT]]) {
+for (const [lang, L] of [["es", LES], ["en", LEN], ["pt", LPT]]) {
   const bk = L.bkWa.replace("{id}", "12").replace("{pkg}", "Tigre").replace("{date}", "03/11/2026 · 09:00 h").replace("{n}", "2").replace("{name}", "Ana");
   const paid = L.paidWa.replace("{id}", "12").replace("{pkg}", "Tigre").replace("{date}", "03/11/2026 · 09:00 h").replace("{n}", "2").replace("{name}", "Ana");
   for (const msg of [bk, paid]) {

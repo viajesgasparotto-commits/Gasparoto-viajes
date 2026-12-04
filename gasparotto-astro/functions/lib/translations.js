@@ -2,13 +2,13 @@
 // (/es/paquetes/<slug-es>/, /en/blog/<slug-en>/) y los textos traducidos se guardan como JSON en la tabla translations.
 import { ES, EN, TRANSLATED } from "./i18n.js";
 
-// Idiomas disponibles por tipo de contenido. El inglés es solo para el blog: las fichas de paquetes (reserva, precios, formularios) siguen en portugués y español.
-export const LANGS_BY_KIND = { packages: [ES], posts: [ES, EN] };
+// Idiomas disponibles por tipo de contenido (paquetes y notas: español e inglés).
+export const LANGS_BY_KIND = { packages: [ES, EN], posts: [ES, EN] };
 export const langAllowed = (kind, lang) => (LANGS_BY_KIND[kind] || []).includes(lang);
 
 // Campos traducibles y su largo máximo. Lo que no está acá sigue siendo el contenido portugués (fechas, imágenes, categorías, paquetes incluidos).
 export const TRANS_FIELDS = {
-  packages: { title: 200, excerpt: 600, content: 200000, details: 20000, times: 2000, seo_title: 120, seo_description: 320, image_alt: 200, price: 60, price_old: 60, meta_es: 60000 },
+  packages: { title: 200, excerpt: 600, content: 200000, details: 20000, times: 2000, seo_title: 120, seo_description: 320, image_alt: 200, price: 60, price_old: 60, meta_es: 60000, meta_en: 60000 },
   posts: { title: 200, excerpt: 600, content: 200000, seo_title: 120, seo_description: 320, image_alt: 200 },
 };
 export const KINDS = Object.keys(TRANS_FIELDS);
@@ -44,7 +44,9 @@ export async function liveTranslations(db, kind, refId) {
   return (r.results || []).filter((x) => TRANSLATED.includes(x.lang) && langAllowed(kind, x.lang));
 }
 
-// Listas de la ficha traducidas (meta_es): JSON con la misma forma que el meta de la ficha, solo los textos.
+// Campo con las listas de la ficha traducidas de cada idioma: meta_es (español), meta_en (inglés).
+export const metaKey = (lang) => `meta_${lang}`;
+// Listas de la ficha traducidas (meta_es / meta_en): JSON con la misma forma que el meta de la ficha, solo los textos.
 // Se toman SOLO los textos de las celdas permitidas; precios, nombres de opción (los usa la reserva) y todo lo demás siguen siendo los del original.
 // Celdas: facts [dato, valor] · exc y stops (texto) · faq [pregunta, respuesta] · table (comparativa) · options [nombre, precio, antes, descripción → solo 3]
 // · policies [tipo, texto, opción, título → 1 y 3] · unit_lbl.
@@ -98,8 +100,9 @@ export async function itemForLang(db, table, kind, slug, lang) {
   if (!t) return null;
   const base = await one(db, `SELECT * FROM ${table} WHERE id=? AND published=1${live}`, t.ref_id);
   if (!base) return null;
-  const { times, meta_es, ...rest } = t.data;
-  let meta = meta_es ? withMetaText(base.meta, meta_es) : base.meta;
+  const { times, meta_es, meta_en, ...rest } = t.data;
+  const metaTr = lang === EN ? meta_en : meta_es;
+  let meta = metaTr ? withMetaText(base.meta, metaTr) : base.meta;
   if (times) meta = withTimeNotes(meta, times);
   return { p: { ...base, ...rest, meta, id: base.id, slug: base.slug }, base, es: t };
 }

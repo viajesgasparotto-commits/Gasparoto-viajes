@@ -72,12 +72,17 @@ export function bundleKidTable(items) {
     Math.round((priced.reduce((a, i, k) => a + i.unit * kidPct(pols[k], age), 0) / sum) * 1e4) / 1e4);
 }
 // Texto de la política de niños de cada servicio (para la ficha del paquete): "0 a 2 años: gratis · 3 a 5 años: 50% · desde 6 años: precio de adulto".
+const KIDS_TXT = {
+  es: { y1: "año", yN: "años", to: "a", pay: "pagan", free: "gratis", adult: "precio de adulto", from: (n) => `desde ${n} años: precio de adulto` },
+  en: { y1: "year", yN: "years", to: "to", pay: "pay", free: "free", adult: "adult rate", from: (n) => `${n} years and older: adult rate` },
+  pt: { y1: "ano", yN: "anos", to: "a", pay: "pagam", free: "grátis", adult: "tarifa de adulto", from: (n) => `a partir de ${n} anos: tarifa de adulto` },
+};
 export function kidsText(tiers, lang = "pt", cur = "") {
-  const es = /^es/i.test(lang);
-  const yrs = (a, b) => (a === b ? `${a} ${es ? (a === 1 ? "año" : "años") : a === 1 ? "ano" : "anos"}` : `${a} a ${b} ${es ? "años" : "anos"}`);
-  const out = tiers.map((t) => `${yrs(t.from, t.to)}: ${t.amt != null && t.amt > 0 ? `${es ? "pagan" : "pagam"} ${fmtMoney(cur, t.amt)}` : t.pct === 0 ? (es ? "gratis" : "grátis") : t.pct === 100 ? (es ? "precio de adulto" : "tarifa de adulto") : `${es ? "pagan" : "pagam"} ${t.pct}%`}`);
+  const K = KIDS_TXT[/^es/i.test(lang) ? "es" : /^en/i.test(lang) ? "en" : "pt"];
+  const yrs = (a, b) => (a === b ? `${a} ${a === 1 ? K.y1 : K.yN}` : `${a} ${K.to} ${b} ${K.yN}`);
+  const out = tiers.map((t) => `${yrs(t.from, t.to)}: ${t.amt != null && t.amt > 0 ? `${K.pay} ${fmtMoney(cur, t.amt)}` : t.pct === 0 ? K.free : t.pct === 100 ? K.adult : `${K.pay} ${t.pct}%`}`);
   const last = tiers.length ? tiers[tiers.length - 1].to : -1;
-  if (last < KID_MAX_AGE) out.push(es ? `desde ${last + 1} años: precio de adulto` : `a partir de ${last + 1} anos: tarifa de adulto`);
+  if (last < KID_MAX_AGE) out.push(K.from(last + 1));
   return out.join(" · ");
 }
 // Políticas del paquete armadas solas con las de sus servicios: por cada tipo (menores, cancelación…) que el paquete no tenga escrito a mano,

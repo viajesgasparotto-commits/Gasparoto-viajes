@@ -37,3 +37,7 @@ export function addToHead(html, tags) {
 export function localizeUrls(html, base, fromPath, toPath) {
   return html.split(base + fromPath).join(base + toPath);
 }
+
+// Texto según el idioma: pick(lang, portugués, español, inglés). lang puede ser "pt-BR", "es", "en" (o "es-AR", "en-US"…).
+// Sin texto en inglés, usa el español.
+export const pick = (lang, pt, es, en) => (/^en/i.test(String(lang || "")) ? (en === undefined ? es : en) : /^es/i.test(String(lang || "")) ? es : pt);

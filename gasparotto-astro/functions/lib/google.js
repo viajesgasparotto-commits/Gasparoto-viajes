@@ -15,14 +15,16 @@ const MIN_COUNT = 5; // por debajo de este número de opiniones no se muestra la
 
 const MESES = {
   es: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"],
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
   pt: ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"],
 };
 const GT = {
   es: { all: "Ver todas en Google", some: "Ver opiniones en Google", write: "Dejar una reseña", head: "Opiniones en Google", of: (c, b) => `${c} opiniones sobre ${b}`, prev: "Comentarios anteriores", next: "Comentarios siguientes", list: "Comentarios de clientes en Google", more: "Leer más", src: "Reseña publicada en Google", open: "Ver reseña en Google", map: (b) => `Mapa de ${b} en Google Maps`, stars: (n) => `${n} de 5 estrellas`, loc: "es-AR", photos: "Fotos en Google", kick: "Opiniones en Google", title: "Quienes viajaron con nosotros, nos recomiendan", by: (a) => `Foto de ${a} en Google`, alt: (b) => `Foto de ${b} publicada en Google` },
+  en: { all: "See all on Google", some: "See reviews on Google", write: "Write a review", head: "Google reviews", of: (c, b) => `${c} reviews of ${b}`, prev: "Previous reviews", next: "Next reviews", list: "Customer reviews on Google", more: "Read more", src: "Review posted on Google", open: "See review on Google", map: (b) => `Map of ${b} on Google Maps`, stars: (n) => `${n} out of 5 stars`, loc: "en-US", photos: "Photos on Google", kick: "Google reviews", title: "Travelers who went with us recommend us", by: (a) => `Photo by ${a} on Google`, alt: (b) => `Photo of ${b} posted on Google` },
   pt: { all: "Ver todas no Google", some: "Ver avaliações no Google", write: "Deixar uma avaliação", head: "Avaliações no Google", of: (c, b) => `${c} avaliações sobre ${b}`, prev: "Comentários anteriores", next: "Próximos comentários", list: "Comentários de clientes no Google", more: "Ler mais", src: "Avaliação publicada no Google", open: "Ver avaliação no Google", map: (b) => `Mapa da ${b} no Google Maps`, stars: (n) => `${n} de 5 estrelas`, loc: "pt-BR", photos: "Fotos no Google", kick: "Avaliações no Google", title: "Quem viajou com a gente, recomenda", by: (a) => `Foto de ${a} no Google`, alt: (b) => `Foto de ${b} publicada no Google` },
 };
-const gl = (env) => (/^es/i.test(String((env && env.SITE_LANG) || "es")) ? "es" : "pt");
-const mesAnio = (w, l = "es") => (w ? `${MESES[l][Number(w.slice(5, 7)) - 1]} de ${w.slice(0, 4)}` : "");
+const gl = (env) => { const s = String((env && env.SITE_LANG) || "es"); return /^en/i.test(s) ? "en" : /^es/i.test(s) ? "es" : "pt"; };
+const mesAnio = (w, l = "es") => (w ? (l === "en" ? `${MESES.en[Number(w.slice(5, 7)) - 1]} ${w.slice(0, 4)}` : `${MESES[l][Number(w.slice(5, 7)) - 1]} de ${w.slice(0, 4)}`) : "");
 const AVATARS = ["#0066a9", "#0f5b63", "#7a3b8f", "#b4531a", "#2f6b2f", "#8a2f4a", "#35506b"];
 const avatarColor = (n) => AVATARS[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATARS.length];
 const starsHtml = (n, G = GT.es) => `<span class="gvr-stars" role="img" aria-label="${G.stars(n)}">${"★".repeat(n)}<i>${"★".repeat(5 - n)}</i></span>`;
@@ -31,7 +33,9 @@ const starsHtml = (n, G = GT.es) => `<span class="gvr-stars" role="img" aria-lab
 // ---------- Places API (New) ----------
 async function fetchPlace(env) {
   const key = String(env.GOOGLE_PLACES_API_KEY).trim(), pid = String(env.GOOGLE_PLACE_ID).trim();
-  const lang = gl(env) === "es" ? "es" : "pt-BR";
+  // Siempre en portugués (idioma principal): la respuesta se guarda una sola vez para todo el sitio; antes, si la renovaba una visita
+  // en /es/, todas las páginas pasaban a mostrar los comentarios traducidos al español hasta el día siguiente.
+  const lang = "pt-BR";
   const r = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(pid)}?languageCode=${lang}`, {
     headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELDS },
   });

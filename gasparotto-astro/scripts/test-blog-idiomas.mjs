@@ -195,7 +195,7 @@ assert.equal((await ask("/en/blog/itinerary-in-buenos-aires/")).status, 404);
 env.DB._raw.exec("UPDATE posts SET published=1 WHERE id=1");
 
 // ---- API del panel con lang ----
-assert.equal((await apiCall("PUT", "translations", { kind: "packages", ref_id: 1, lang: "en", slug: "x", data: { title: "x" } }, cookie)).status, 400, "inglés no está disponible para paquetes");
+assert.equal((await apiCall("PUT", "translations", { kind: "packages", ref_id: 1, lang: "fr", slug: "x", data: { title: "x" } }, cookie)).status, 400, "francés no está disponible");
 assert.equal((await apiCall("PUT", "translations", { kind: "posts", ref_id: 1, lang: "fr", slug: "x", data: { title: "x" } }, cookie)).status, 400, "idioma inválido");
 assert.equal((await apiCall("GET", "translations?kind=posts&ref=1&lang=fr", null, cookie)).status, 400);
 const sum = await apiCall("GET", "translations", null, cookie);

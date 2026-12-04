@@ -181,6 +181,7 @@ console.log("✓ borrar la traducción quita la versión española, el hreflang 
 // ---- Sitio en español: páginas fijas en /es/, enlaces internos, tarjetas traducidas y banderita ----
 const FRAG = {
   "/fragmentos/es-home/": '<!--{"title":"Portada ES","description":"d"}-->\n<h1>Portada en español</h1><a href="/paquetes/categoria/delta/">Delta</a><a href="/nosotros/">Nosotros</a><a href="/blog/">Blog</a><div data-panel="featured" hidden></div>',
+  "/fragmentos/en-home/": '<!--{"title":"Home EN","description":"d"}-->\n<h1>Home in English</h1><a href="/paquetes/categoria/delta/">Delta</a><a href="/nosotros/">About</a><div data-panel="featured" hidden></div>',
   "/fragmentos/home/": '<!--{"title":"Portada PT","description":"d"}-->\n<h1>Portada</h1><div data-panel="featured" hidden></div>',
 };
 env.ASSETS = { fetch: async (u) => (FRAG[new URL(u).pathname] ? new Response(FRAG[new URL(u).pathname]) : new Response("", { status: 404 })) };
@@ -209,5 +210,33 @@ assert.ok(/href="\/es\/paquetes\/tigre-en-un-dia\/" lang="es"/.test(ptFicha), "b
 const smEs = await (await ask("/sitemap.xml")).text();
 assert.ok(smEs.includes("https://gasparottoviajes.com/es/</loc>") && smEs.includes("https://gasparottoviajes.com/es/paquetes/</loc>"), "las páginas en español entran al sitemap");
 console.log("✓ sitio en español: portada y listados en /es/, enlaces internos, tarjetas traducidas, banderita, hreflang y sitemap");
+
+// ---- Sitio en inglés: mismas páginas fijas en /en/, fichas traducidas al inglés con sus propias listas (meta_en) ----
+r = await apiCall("PUT", "translations", { kind: "packages", ref_id: 1, lang: "en", slug: "tigre-in-one-day", data: { title: "Tigre in one day", excerpt: "Summary EN", meta_en: "{}", meta_es: "{}" }, status: "publicada" }, cookie);
+assert.equal(r.status, 200, JSON.stringify(r.data));
+assert.ok(!("meta_es" in r.data.tr.data), "una traducción al inglés no guarda listas en español");
+await new Promise((ok) => setTimeout(ok, 0));
+const enHome = await ask("/en/");
+assert.equal(enHome.status, 200, "la portada en inglés existe");
+const nh = await enHome.text();
+assert.ok(nh.includes("Home in English") && nh.includes('lang="en"'), "fragmento y documento en inglés");
+assert.ok(nh.includes('href="/en/paquetes/categoria/delta/"') && nh.includes('href="/en/nosotros/"'), "enlaces internos a /en/");
+assert.equal(nh.match(/rel="canonical" href="([^"]+)"/)[1], "https://gasparottoviajes.com/en/", "canonical inglesa");
+assert.ok(nh.includes('hreflang="en-US" href="https://gasparottoviajes.com/en/"') && nh.includes('hreflang="es-AR" href="https://gasparottoviajes.com/es/"'));
+assert.ok(/lang="en" aria-current="true"/.test(nh) && /href="\/es\/" lang="es"/.test(nh), "banderita con los tres idiomas, inglés marcado");
+const enList = await (await ask("/en/paquetes/")).text();
+assert.ok(enList.includes("Tigre in one day") && enList.includes('href="/en/paquetes/tigre-in-one-day/"'), "tarjeta en inglés");
+const enF = await ask("/en/paquetes/tigre-in-one-day/");
+assert.equal(enF.status, 200, "ficha en inglés");
+const ef = await enF.text();
+assert.ok(ef.includes("Tigre in one day") && ef.includes("Booking steps"), "ficha y formulario de reserva en inglés");
+const toEn = await ask("/en/paquetes/tigre-dia/");
+assert.equal(toEn.status, 301);
+assert.ok(toEn.headers.get("location").endsWith("/en/paquetes/tigre-in-one-day/"), "slug portugués bajo /en/ → su traducción");
+const ptF2 = await (await ask("/paquetes/tigre-dia/")).text();
+assert.ok(/href="\/en\/paquetes\/tigre-in-one-day\/" lang="en"/.test(ptF2) && ptF2.includes('hreflang="en-US"'), "la ficha portuguesa ofrece la inglesa");
+const smEn = await (await ask("/sitemap.xml")).text();
+assert.ok(smEn.includes("https://gasparottoviajes.com/en/</loc>") && smEn.includes("https://gasparottoviajes.com/en/paquetes/tigre-in-one-day/</loc>"), "páginas y fichas en inglés en el sitemap");
+console.log("✓ sitio en inglés: portada, listados y fichas en /en/, formulario en inglés, banderita, hreflang y sitemap");
 
 console.log("\nTodo OK");

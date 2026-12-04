@@ -7,8 +7,10 @@
   var META = (me && me.getAttribute("data-meta")) || "";
   var PRIV = (me && me.getAttribute("data-privacy")) || "";
   var KEY = "gv_consent";
-  var es = /^es/i.test(document.documentElement.lang || "");
-  var T = es
+  var lg = document.documentElement.lang || "";
+  var T = /^en/i.test(lg)
+    ? { text: "We use cookies to measure visits and improve our ads. We only turn them on if you accept.", accept: "Accept", reject: "Decline", policy: "Privacy policy", label: "Cookies" }
+    : /^es/i.test(lg)
     ? { text: "Usamos cookies para medir las visitas y mejorar nuestros anuncios. Solo las activamos si aceptás.", accept: "Aceptar", reject: "Rechazar", policy: "Política de privacidad", label: "Cookies" }
     : { text: "Usamos cookies para medir as visitas e melhorar nossos anúncios. Só as ativamos se você aceitar.", accept: "Aceitar", reject: "Recusar", policy: "Política de privacidade", label: "Cookies" };
 

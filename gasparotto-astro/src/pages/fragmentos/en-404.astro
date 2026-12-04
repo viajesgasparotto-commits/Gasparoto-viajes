@@ -1,0 +1,17 @@
+---
+// Página de error en inglés (/en/…). Versión portuguesa: 404.astro.
+export const partial = true;
+import Btn from "../../components/Btn.astro";
+import { metaComment } from "../../lib/meta";
+
+const meta = { title: "Page not found | {{BRAND}}", description: "The page you are looking for does not exist." };
+---
+<Fragment set:html={metaComment(meta)} /><section class="tw-page bg-night px-5 py-28 text-center text-white sm:py-40">
+  <p data-fx="hero" class="m-0 font-display text-[8rem] font-semibold leading-none text-celeste sm:text-[11rem]">404</p>
+  <h1 data-fx="hero" class="m-0 mt-4 font-display text-h2 font-semibold">This page got lost on the trip</h1>
+  <p data-fx="hero" class="mx-auto mb-0 mt-4 max-w-md text-lg text-white/80">The page you are looking for does not exist or is no longer available.</p>
+  <div data-fx="hero" class="mt-9 flex flex-wrap justify-center gap-3">
+    <Btn variant="light" href="/">Back to home</Btn>
+    <Btn variant="ghost" href="/paquetes/">See packages</Btn>
+  </div>
+</section>

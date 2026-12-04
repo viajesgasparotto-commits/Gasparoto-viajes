@@ -5,7 +5,9 @@ import { esc } from "./html.js";
 export const CLIENTES_PATH = "/clientes/";
 export const HOME_MIN = 4;
 
-export const clientesText = (lang) => lang === "es"
+export const clientesText = (lang) => /^en/i.test(lang || "")
+  ? { title: "Our clients", eyebrow: "Travelers who went with us", lead: "Real photos of clients who experienced Buenos Aires with Gasparotto Viajes.", desc: "Real photos of Gasparotto Viajes clients in Buenos Aires: city tours, tango shows and day trips.", empty: "Photos of our clients will be here very soon.", all: "See all photos", next: "Want to be next?", nextLead: "Choose your tour and book in a few minutes.", cta: "See tours", contact: "Talk to us", photo: "Gasparotto Viajes client" }
+  : lang === "es"
   ? { title: "Nuestros clientes", eyebrow: "Quienes viajaron con nosotros", lead: "Fotos reales de clientes que vivieron Buenos Aires con Gasparotto Viajes.", desc: "Fotos reales de clientes de Gasparotto Viajes en Buenos Aires: city tour, shows de tango y paseos.", empty: "Muy pronto vas a ver acá las fotos de nuestros clientes.", all: "Ver todas las fotos", next: "¿Querés ser el próximo?", nextLead: "Elegí tu paseo y reservá en pocos minutos.", cta: "Ver paseos", contact: "Hablar con nosotros", photo: "Cliente de Gasparotto Viajes" }
   : { title: "Nossos clientes", eyebrow: "Quem viajou com a gente", lead: "Fotos reais de clientes que viveram Buenos Aires com a Gasparotto Viajes.", desc: "Fotos reais de clientes da Gasparotto Viajes em Buenos Aires: city tour, shows de tango e passeios.", empty: "Em breve você vai ver aqui as fotos dos nossos clientes.", all: "Ver todas as fotos", next: "Quer ser o próximo?", nextLead: "Escolha seu passeio e reserve em poucos minutos.", cta: "Ver passeios", contact: "Fale com a gente", photo: "Cliente da Gasparotto Viajes" };
 

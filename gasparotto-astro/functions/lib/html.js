@@ -1,5 +1,6 @@
 // Utilidades HTML compartidas.
 import { BRAND, LANG, parsePrice } from "./seo.js";
+import { pick } from "./i18n.js";
 
 import { hoursOf, cardFacts, kindOf, optionsOf, partsOf, parseMeta, timesOf } from "./ficha.js";
 export const esc = (s = "") =>
@@ -180,8 +181,13 @@ export function priceHtml(p, L, big = false, dark = false) {
   return `<p class="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span class="text-sm ${soft}">${esc(L.from)}</span>${p.price_old ? `<s class="${big ? "text-base" : "text-sm"} ${soft}">${esc(p.price_old)}</s>` : ""}<strong class="font-display ${big ? "text-4xl" : "text-[1.65rem]"} font-semibold leading-none ${main}">${esc(p.price)}</strong><span class="text-sm ${soft}">${esc(parseMeta(p.meta).unit_lbl || L.perPerson)}</span></p>`;
 }
 
-// Textos de paquetes / servicios (es · pt-BR).
-export const kindText = (lang) => (lang === "es"
+// Textos de paquetes / servicios (es · pt-BR · en).
+export const kindText = (lang) => (/^en/i.test(lang || "")
+  ? { paquete: "Package", servicio: "Service", includesN: (n) => (n === 1 ? "Includes 1 service" : `Includes ${n} services`),
+      bundleH: "What this package includes", bundleP: "You can book everything together or choose only what you need: each service is also sold separately.",
+      detail: "See details", ask: "Ask about this one only", apart: "Separately", together: "In the package", save: "You save", inH: "Also part of these packages", inP: "Combine it with other services for a better price.",
+      all: "All", kinds: "Product type", kindsP: "Packages", kindsS: "Services", book: "Book", pkgN: (n) => `Package · ${n} services` }
+  : lang === "es"
   ? { paquete: "Paquete", servicio: "Servicio", includesN: (n) => (n === 1 ? "Incluye 1 servicio" : `Incluye ${n} servicios`),
       bundleH: "Qué incluye este paquete", bundleP: "Podés reservar todo junto o elegir solo lo que necesitás: cada servicio también se vende por separado.",
       detail: "Ver detalle", ask: "Consultar solo este", apart: "Por separado", together: "En el paquete", save: "Ahorrás", inH: "También forma parte de estos paquetes", inP: "Si lo combinás con otros servicios, el precio mejora.",
@@ -205,7 +211,7 @@ export function pkgCard(p, wa, L, i = 0) {
   // Etiqueta solo en los paquetes ("Pacote · 3 serviços"): lo normal es el servicio suelto, y poner "Serviço" en todas confundía.
   const kindTag = kind === "paquete" ? `<span class="${pill}">${esc(n > 1 ? K.pkgN(n) : K.paquete)}</span>` : "";
   // Sello "Mejor precio" (se marca en el panel): va arriba a la izquierda, antes que el tipo.
-  const best = parseMeta(p.meta).best ? `<span class="inline-flex items-center gap-1 rounded-full bg-ok px-3 py-1.5 text-[0.75rem] font-bold uppercase leading-none tracking-[0.06em] text-white shadow-sm">★ ${esc(L.lang === "es" ? "Mejor precio" : "Melhor preço")}</span>` : "";
+  const best = parseMeta(p.meta).best ? `<span class="inline-flex items-center gap-1 rounded-full bg-ok px-3 py-1.5 text-[0.75rem] font-bold uppercase leading-none tracking-[0.06em] text-white shadow-sm">★ ${esc(pick(L.lang, "Melhor preço", "Mejor precio", "Best price"))}</span>` : "";
   const sale = pct ? `<span class="rounded-full bg-accent px-3 py-1.5 text-[0.8125rem] font-bold leading-none text-white shadow-sm">-${pct}%</span>` : "";
   const img = p.image
     ? `<div class="tw-pkg-img relative overflow-hidden rounded-xl bg-mist"><img loading="lazy" alt="${esc(p.image_alt || p.title)}" src="${esc(p.image)}" class="block aspect-[4/3] w-full object-cover transition duration-700 ease-soft group-hover:scale-[1.04]"><div class="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2"><span class="flex flex-wrap gap-1.5">${best}${kindTag}</span>${sale}</div></div>`
@@ -246,7 +252,7 @@ export function bundleSection(p, parts, L, waFor, plan = {}) {
   const sav = q ? (q.disc > 0 ? { sum: fmt(q.sum), price: fmt(q.unit), save: fmt(q.sum - q.unit), pct: q.disc } : null) : bundleSavings(p, parts);
   // Día y horario de cada servicio en el itinerario (solo si el paquete dura más de un día o algún servicio tiene hora u opción fija).
   const span = Math.max(1, ...items.map((i) => i.day)), byS = new Map(items.map((i) => [i.slug, i]));
-  const tag = (x) => { const i = byS.get(x.slug); if (!i || (span < 2 && !i.planTime && !i.option)) return ""; const d = (L.lang === "es" ? "Día " : "Dia ") + i.day; return `<span class="gvi-tag">${esc([span > 1 ? d : "", i.planTime, i.option].filter(Boolean).join(" · "))}</span>`; };
+  const tag = (x) => { const i = byS.get(x.slug); if (!i || (span < 2 && !i.planTime && !i.option)) return ""; const d = pick(L.lang, "Dia ", "Día ", "Day ") + i.day; return `<span class="gvi-tag">${esc([span > 1 ? d : "", i.planTime, i.option].filter(Boolean).join(" · "))}</span>`; };
   // Precio de cada servicio: el de la opción elegida en el itinerario (ej. Catulo "Cena Show" R$ 290), no el "a partir de" del servicio.
   const priced = (x) => { const i = byS.get(x.slug); if (!i || !i.option || !i.txt) return x; const o = optionsOf(x).find((y) => y.name === i.option); return { ...x, price: i.txt, price_old: o ? o.old || "" : "" }; };
   const row = (x) => {

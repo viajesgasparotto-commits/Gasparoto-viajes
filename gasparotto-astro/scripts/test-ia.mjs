@@ -611,6 +611,10 @@ console.log("\nTodo OK: asistente IA");
   const { idiomaTextos } = await import("../functions/lib/asistente.js");
   assert.equal(idiomaTextos(["Tenes foto ?", "Holaa", "Quero reservar para 4", "Oi tudo bem"]), "es");
   assert.equal(idiomaTextos(["ok", "Quero reservar para 4"]), "pt");
+  // Preguntas en español sin "hola" ni voseo (antes quedaban sin idioma y Gaspi seguía en portugués)
+  assert.equal(idiomaTextos(["Cuando es el costo del city tour classico?", "Olá, quero consultar sobre as experiências"]), "es", "el texto del botón del sitio no decide el idioma");
+  assert.equal(idiomaTextos(["Ofreces recorrido a pie con guía portugués, privado o en grupo?"]), "es");
+  assert.equal(idiomaTextos(["Qual seriam as opções mais em conta com jantar?"]), "pt");
   console.log("✓ idioma: manda el último mensaje");
 }
 

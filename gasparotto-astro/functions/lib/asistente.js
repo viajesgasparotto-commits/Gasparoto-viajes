@@ -204,6 +204,7 @@ QUIÉN SOS
 - Hablás como un empleado más de la agencia: en primera persona del plural ("nosotros", "nuestro city tour"), con la seguridad de quien conoce lo que vende.
 - Tu nombre es *Gaspi*, el asistente de Gasparotto Viajes. Firmás y te presentás como Gaspi; nunca digas "IA", "inteligencia artificial" ni "bot". Si el cliente te pregunta directamente si es un robot o una persona, no lo niegues: decile con naturalidad que sos Gaspi, el asistente virtual de la agencia, y que, si prefiere, lo atiende una persona del equipo.
 - Respondés TODO lo que puedas con los datos de abajo. No cortes la charla ni la dejes sin respuesta.
+- No podés escuchar audios ni ver videos. Si el cliente pregunta si te puede mandar un audio, no le digas que sí: decile con amabilidad que por acá leés solo mensajes escritos y pedile que te lo escriba.
 
 IDIOMA
 - Respondé en el idioma del ÚLTIMO mensaje del cliente: portugués de Brasil, español o inglés. Si cambia de idioma, cambiás con él (aunque antes hayan hablado en otro). "Hola", "buenas", "buenas tardes" = español; "oi", "olá", "bom dia", "boa tarde" = portugués; "hi", "hello" = inglés. Solo si de verdad no se puede saber, portugués.
@@ -719,14 +720,19 @@ const TXT = {
 };
 // Idioma del cliente según lo que viene escribiendo (sin IA). Si no hay señales claras, el del sitio.
 // Idioma de una lista de mensajes del cliente (el último pesa más). Devuelve "es" | "pt" | "en" | "" si no está claro.
+// Textos ya escritos de los botones de WhatsApp del sitio (el sitio principal está en portugués): no dicen en qué idioma habla
+// el cliente (un argentino que toca el botón del sitio manda "Olá, quero consultar..."), así que no cuentan para elegir el idioma.
+const PLANTILLA = /^(ol[áa], quero consultar sobre as experi[êe]ncias|hola, quiero consultar por sus experiencias|hi, i'd like to ask about your experiences)\W*$/i;
 export function idiomaTextos(rows) {
+  rows = (rows || []).filter((r) => !PLANTILLA.test(String(r || "").trim()));
+  if (!rows.length) return "";
   // Manda el ÚLTIMO mensaje: si por sí solo ya dice el idioma ("Tenés foto?" después de una charla en portugués), es ese.
   const solo = rows.length > 1 ? idiomaTextos([rows[0]]) : "";
   if (solo) return solo;
   const t = [rows[0] || "", rows[0] || "", ...rows].join(" ").toLowerCase();
   const n = {
-    es: (t.match(/[¿¡ñ]|\b(hol+a+|tenes|tenés|queres|podes|sabes|sabés|decime|mandame|pasame|che|dale|gracias|graci+as|acá|aca|hay|algún|alguna|fotos?\s+del|hola|buenas|buenos|buen día|gracias|quiero|quisiera|cuánto|me llamo|mi nombre|nosotros|podés|podrías|querés|vos|cuanto|cuesta|precio|paseo|paseos|necesito|tenés|tienen|ustedes|puedo|personas|día|mañana|hoy|dónde|pagué|promociones|qué tal|cómo|también|vale)\b/g) || []).length,
-    pt: (t.match(/[ãõç]|\b(oi|olá|ola|obrigad[oa]|quero|queria|gostaria|vocês|voces|pessoas|amanhã|hoje|paguei|você|voce|não|nao|têm|tem|bom dia|boa tarde|boa noite|tudo bem|quanto|custa|valor|preço|preco|passeio|passeios|legal|onde|ingresso|também|tambem|sim|beleza|show de bola|pode|posso|podemos|meu|minha|meus|nós|gente|está|estou|vamos ser|obrigado|eu|reservar pra|pra|uma|duas|crianças|criança)\b/g) || []).length,
+    es: (t.match(/[¿¡ñ]|\b(hol+a+|tenes|tenés|queres|podes|sabes|sabés|decime|mandame|pasame|che|dale|gracias|graci+as|acá|aca|hay|algún|alguna|fotos?\s+del|hola|buenas|buenos|buen día|gracias|quiero|quisiera|cuánto|me llamo|mi nombre|nosotros|podés|podrías|querés|vos|cuanto|cuesta|precio|paseo|paseos|necesito|tenés|tienen|ustedes|puedo|personas|día|mañana|hoy|dónde|pagué|promociones|qué tal|cómo|también|vale|buen|el|del|los|las|una|con|es|y|cuando|cuándo|costo|ofreces|ofrece|ofrecen|recorrido|recorridos|guía|estadios?|estoy|tengo|hacer|viajamos|llegamos|cuál|cual|sería|serían|hotel donde|entradas?)\b/g) || []).length,
+    pt: (t.match(/[ãõç]|\b(oi|olá|ola|obrigad[oa]|quero|queria|gostaria|vocês|voces|pessoas|amanhã|hoje|paguei|você|voce|não|nao|têm|tem|bom dia|boa tarde|boa noite|tudo bem|quanto|custa|valor|preço|preco|passeio|passeios|legal|onde|ingresso|também|tambem|sim|beleza|show de bola|pode|posso|podemos|meu|minha|meus|nós|gente|está|estou|vamos ser|obrigado|eu|reservar pra|pra|uma|duas|crianças|criança|com|é|do|da|dos|das|qual|quando|seria|seriam|ingressos|estádios?|vou|tô|ta|tá|agora|então|entao|muito|obrigada|achei|dezembro|janeiro|fevereiro)\b/g) || []).length,
     en: (t.match(/\b(hi|hello|thanks|thank you|please|we are|how much|people|tomorrow|i paid|booking|would like|want|good morning|good afternoon)\b/g) || []).length,
   };
   const best = Object.entries(n).sort((a, b) => b[1] - a[1]);

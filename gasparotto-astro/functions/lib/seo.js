@@ -293,7 +293,7 @@ export function orgLd(env) {
 
 export function websiteLd(env) {
   const site = siteUrl(env);
-  return { "@type": "WebSite", "@id": `${site}/#website`, url: site + "/", name: BRAND, inLanguage: "pt-BR", publisher: { "@id": `${site}/#organization` },
+  return { "@type": "WebSite", "@id": `${site}/#website`, url: site + "/", name: BRAND, inLanguage: ["pt-BR", "es", "en"], publisher: { "@id": `${site}/#organization` },
     // Caja de búsqueda del blog (habilita el buscador en los resultados de Google).
     potentialAction: { "@type": "SearchAction", target: { "@type": "EntryPoint", urlTemplate: `${site}/blog/buscar/?q={search_term_string}` }, "query-input": "required name=search_term_string" } };
 }

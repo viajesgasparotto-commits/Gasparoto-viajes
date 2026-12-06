@@ -4,7 +4,7 @@
 //   [[RESERVAR producto: slug | fecha: AAAA-MM-DD | hora: HH:MM | opcion: … | adultos: N | ninos: N | edades: 5,8 | nombre: …]]
 //      → crea la reserva pendiente (retiene el cupo, igual que la web) y, si el producto cobra con Pix, genera el código copia e cola.
 // asistente.js › pensar() corre las marcas, le devuelve los resultados a la IA y ella le escribe al cliente.
-import { addDays, bookingConfig, createBooking, isDay, kidsPolicy, kidsTiersFor, monthState, priceTotal, tiersFor, todayBA } from "./booking.js";
+import { addDays, bookingConfig, createBooking, isDay, kidsTiersFor, monthState, priceTotal, tiersFor, todayBA } from "./booking.js";
 import { optionsOf, optionTimes, normTime, qtyTable } from "./ficha.js";
 import { isBundle } from "./bundle.js";
 import { canPayPix, createPix } from "./pix.js";

@@ -1,6 +1,6 @@
 // Layout único del sitio público: cabecera, pie, SEO. Todas las páginas pasan por renderPage().
 import { esc } from "./html.js";
-import { BRAND, LOGO, siteUrl, absUrl, ldScript } from "./seo.js";
+import { BRAND, LOGO, siteUrl, absUrl } from "./seo.js";
 
 // Animaciones (Motion): se ocultan los [data-fx] solo si hay JS y el usuario no pidió "reducir movimiento".
 // Si fx.js no carga en 4 s, se muestra todo igual. Cuando cambie tw.css o fx.js, subir ?v= en renderPage() (tw.css ?v=19, fx.js ?v=8).

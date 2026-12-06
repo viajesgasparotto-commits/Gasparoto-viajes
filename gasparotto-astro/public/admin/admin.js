@@ -1519,12 +1519,14 @@ function iaEntregaRes(e){if(!e)return '';const tot=e.enviado+e.entregado+e.leido
 // Relevo por la app: si Meta no deja que la respuesta de Gaspi salga por la API (p. ej. clientes de Brasil, error 130497),
 // se muestra lo que Gaspi escribió y un botón que abre la charla del cliente en WhatsApp (app o WhatsApp Web de la agencia)
 // con el texto ya escrito: se toca Enviar y listo. Lo que sale desde la app sí le llega.
+// En el texto que se abre en WhatsApp van sin emojis: WhatsApp de escritorio los cambia por "�" al recibirlos por enlace (pasó con 😊).
+const sinEmoji=t=>String(t).replace(/(\p{Extended_Pictographic}|\p{Regional_Indicator})(\uFE0F|\u200D(\p{Extended_Pictographic}))*\s?/gu,'').replace(/[ \t]{2,}/g,' ').replace(/ +\n/g,'\n').trim();
 function iaRelevo(c,d){const E=d.entrega||[];if(!E.length||E[0].status!=='fallido')return '';
   const ult=[...(d.messages||[])].reverse().find(m=>m.role==='assistant'),txt=ult?ult.text.trim():'';
   const why=err130497(E[0].error)?'Meta todavía no deja que Gaspi le escriba a números de Brasil (falta verificar el negocio).':'Motivo: '+esc(errTxt(E[0].error));
   return `<div class="ia-relevo"><p class="ia-relh">${ic('alert')}<span><b>El último mensaje de Gaspi no le llegó.</b> ${why} Mandalo desde el WhatsApp de la agencia: así sí llega.</span></p>
     <textarea id="ia-relt" rows="4" aria-label="Mensaje para enviar desde WhatsApp">${esc(txt)}</textarea>
-    <div class="ia-relb"><a class="btn" id="ia-rela" target="_blank" rel="noopener" href="https://wa.me/${esc(c.contact)}?text=${encodeURIComponent(txt)}">${ic('chat')}Enviar desde mi WhatsApp</a><button type="button" class="s" id="ia-relc">${ic('copy')}Copiar</button></div></div>`}
+    <div class="ia-relb"><a class="btn" id="ia-rela" target="_blank" rel="noopener" href="https://wa.me/${esc(c.contact)}?text=${encodeURIComponent(sinEmoji(txt))}">${ic('chat')}Enviar desde mi WhatsApp</a><button type="button" class="s" id="ia-relc">${ic('copy')}Copiar</button></div></div>`}
 async function iaChat(id){const box=$('#ia-det');if(!box)return;let d;try{d=await api('ia/'+id)}catch{return}
   const c=d.chat;
   box.innerHTML=`<div class="ia-dh"><div><b>${esc(c.name||'+'+c.contact)}</b> <a href="https://wa.me/${esc(c.contact)}" target="_blank" rel="noopener">+${esc(c.contact)}</a> ${iaFlags(c)}
@@ -1537,7 +1539,7 @@ async function iaChat(id){const box=$('#ia-det');if(!box)return;let d;try{d=awai
     <form id="ia-r" class="ia-send"><input id="ia-rt" placeholder="Responder como ${esc(BR.brand||'la agencia')}…" autocomplete="off" aria-label="Respuesta"><button class="p">Enviar</button></form>
     <p class="muted ck-note">${c.paused?'La IA está detenida en esta charla: solo responde el equipo.':'La IA sigue respondiendo en esta charla. Para atenderla solo vos, tocá “Detener IA en esta charla”.'} WhatsApp deja escribir texto libre hasta 24 h después del último mensaje del cliente.</p>`;
   const m=$('#ia-m');m.scrollTop=m.scrollHeight;
-  const rt=$('#ia-relt');if(rt){const upd=()=>{$('#ia-rela').href=`https://wa.me/${c.contact}?text=${encodeURIComponent(rt.value)}`};rt.oninput=upd;
+  const rt=$('#ia-relt');if(rt){const upd=()=>{$('#ia-rela').href=`https://wa.me/${c.contact}?text=${encodeURIComponent(sinEmoji(rt.value))}`};rt.oninput=upd;
     $('#ia-relc').onclick=async()=>{try{await navigator.clipboard.writeText(rt.value);toast('Texto copiado')}catch{rt.select()}}}
   const put=async(body,msg)=>{try{await api('ia/'+id,'PUT',body);toast(msg);ia()}catch{}};
   if($('#ia-pv'))$('#ia-pv').onclick=()=>put({pay_check:false},'Pago verificado');

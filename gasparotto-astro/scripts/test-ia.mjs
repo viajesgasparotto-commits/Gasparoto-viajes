@@ -415,6 +415,12 @@ await env.DB.prepare("INSERT INTO bookings (package_id, day, pax, phone, status,
 // Otro que escribió hace 30 h: fuera de la ventana de 24 h
 await inbound(waMsg("Oi", "5511030300000", "Viejo"));
 await env.DB.prepare("UPDATE ia_messages SET at=datetime('now','-30 hours') WHERE chat_id=(SELECT id FROM ia_chats WHERE contact='5511030300000')").run();
+// Otro de Brasil al que WhatsApp no deja escribirle (130497): el equipo le contestó desde el celular (relevo), pero el seguimiento no se intenta
+await inbound(waMsg("Oi", "5521040400000", "Bloqueado"));
+const bloq = (await one("SELECT id FROM ia_chats WHERE contact='5521040400000'")).id;
+await env.DB.prepare("UPDATE ia_messages SET at=datetime('now','-4 hours') WHERE chat_id=?").bind(bloq).run();
+await env.DB.prepare("UPDATE ia_chats SET handoff=0 WHERE id=?").bind(bloq).run();
+await env.DB.prepare("INSERT OR REPLACE INTO wa_estados (wamid, contact, kind, status, error) VALUES ('wamid.bloq', '5521040400000', 'text', 'fallido', 'Business account is restricted from messaging users in this country. (código 130497)')").run();
 reset(); aiReply = "Oi Nina! Conseguiu escolher o dia? Se quiser, te ajudo a reservar: https://gasparottoviajes.com/paquetes/city-tour-zona-sur/";
 r = await cron();
 assert.equal(r.status, 200); assert.equal(r.data.enviados, 1, "solo a Nina");
@@ -687,6 +693,11 @@ console.log("\nTodo OK: asistente IA");
   r = await respuestaDelCelular(env, { channel: "whatsapp", contact: to, text: "Oi Duda! O City Tour sai R$ 180 por pessoa, com guia em português. Pra qual dia?", extId: "wa:eco2" });
   assert.ok(r.relevo, "el mensaje entero de Gaspi sí es relevo");
   assert.ok(ult);
+  // Con emojis: el panel lo abre sin emojis (y WhatsApp a veces los cambia por "�"): sigue siendo relevo
+  await env.DB.prepare("INSERT INTO ia_messages (chat_id, role, text) SELECT id, 'assistant', ? FROM ia_chats WHERE contact=?").bind("Oi Duda! Sou o *Gaspi* 😊 da Gasparotto Viajes ✅ Fazemos passeios em Buenos Aires. Já está por aqui?", to).run();
+  assert.ok((await respuestaDelCelular(env, { channel: "whatsapp", contact: to, text: "Oi Duda! Sou o Gaspi da Gasparotto Viajes Fazemos passeios em Buenos Aires. Já está por aqui?", extId: "wa:eco3" })).relevo, "sin emojis");
+  await env.DB.prepare("INSERT INTO ia_messages (chat_id, role, text) SELECT id, 'assistant', ? FROM ia_chats WHERE contact=?").bind("Oi Duda! Sou o *Gaspi* 😊 da Gasparotto Viajes. Fazemos passeios em Buenos Aires. Já está por aqui?", to).run();
+  assert.ok((await respuestaDelCelular(env, { channel: "whatsapp", contact: to, text: "Oi Duda! Sou o Gaspi \uFFFD da Gasparotto Viajes. Fazemos passeios em Buenos Aires. Já está por aqui?", extId: "wa:eco4" })).relevo, "emoji roto");
   console.log("✓ relevo desde el celular: solo el mensaje de Gaspi entero");
 }
 

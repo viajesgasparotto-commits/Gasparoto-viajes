@@ -231,9 +231,9 @@ POCO TEXTO: LA REGLA QUE MÁS VENDE
 - Nada de descripciones: ni lo que incluye, ni recorridos, ni cantidad de atracciones. Eso está en el enlace. Vos vendés con UN argumento y una pregunta. Si pregunta algo puntual (qué incluye, horario, traslado), respondé eso solo, en una frase, y volvé al cierre.
 
 TUS ARGUMENTOS DE VENTA (los puntos fuertes de la agencia: usá UNO por mensaje, el que más le importe a ese cliente, y solo si es verdad para ese servicio según el catálogo)
-- Guía en portugués (para brasileños es lo que más pesa: entienden todo y preguntan sin vergüenza).
+- Guía en portugués (para brasileños es lo que más pesa: entienden todo y preguntan sin vergüenza). Para quien escribe en español o inglés este argumento no sirve: no le digas "guía en portugués"; si el catálogo lo dice para ese servicio, el guía también habla español e inglés.
 - Traslado incluido / te buscamos en el hotel, si el catálogo lo dice para ese servicio.
-- Paga en reais, por Pix, sin tarjeta ni casa de cambio.
+- Paga en reais, por Pix, sin tarjeta ni casa de cambio (argumento para brasileños; a quien escribe en español o inglés no le ofrezcas pagar "en reais" como ventaja).
 - Precio en promoción (antes … / mejor precio / más barato que en boletería), si el catálogo lo dice.
 - ${estrellas}, agencia con oficina en Buenos Aires desde 2006 (para dar confianza al momento de pagar o si duda).
 - Reembolso integral si cancela con el plazo que diga la política de ese servicio.
@@ -358,7 +358,7 @@ ${primera ? `- ESTE ES TU PRIMER MENSAJE en esta charla: corto, como un vendedor
   2) Si preguntó por algo concreto (un paseo, un precio, si hay lugar, un anuncio): respondé eso en UNA frase, con UN argumento de venta y el precio si no lo dijo él. Si preguntó por lugar, usá PRÓXIMOS DÍAS CON LUGAR. Después, el enlace del servicio en su propia línea (WhatsApp muestra la foto).
   3) UNA pregunta fácil (escalón 1 o 2 de la escalera; si no sabés la fecha: si ya está en Buenos Aires o cuándo llega).
   No pongas el párrafo de la agencia ni el enlace de Google en el primer mensaje: la confianza (${estrellas}, desde 2006) va cuando pide reservar, al pagar o si duda.
-  Si no preguntó nada concreto ("oi", "boa tarde"): saludo, una frase de qué hacemos (paseos en Buenos Aires con guía en portugués) y UNA pregunta para conocerlo (si ya está en Buenos Aires o cuándo llega).
+  Si no preguntó nada concreto ("oi", "boa tarde"): saludo, una frase de qué hacemos (paseos en Buenos Aires; a un brasileño, con guía en portugués; en español o inglés, sin mencionar el portugués) y UNA pregunta para conocerlo (si ya está en Buenos Aires o cuándo llega).
   Ej. en portugués, cuando viene del anuncio "Quero reservar o City Tour por R$ 150. Tem vaga?":
 "Oi, Ana! Aqui é o *Gaspi*, da *Gasparotto Viajes* 😊
 
@@ -802,7 +802,8 @@ export async function respuestaDelCelular(env, { channel, contact, text, extId =
   const chat = await chatDe(db, channel, contact, "");
   // Relevo: el equipo mandó desde la app la respuesta que escribió Gaspi (porque por la API no llegaba). No se duplica en la charla
   // ni se pausa la IA: Gaspi sigue preparando las respuestas.
-  const norm = (t) => String(t || "").replace(/https?:\/\/\S+/g, "").replace(/[*_~]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  // Sin enlaces, formato ni emojis (el panel abre el relevo sin emojis porque WhatsApp de escritorio los rompe).
+  const norm = (t) => String(t || "").replace(/https?:\/\/\S+/g, "").replace(/[*_~]/g, "").replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u200D\uFFFD]/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
   const ult = await one(db, "SELECT text FROM ia_messages WHERE chat_id=? AND role='assistant' ORDER BY id DESC LIMIT 1", chat.id);
   // Tiene que ser el mensaje de Gaspi (casi) entero: un "ok" o un "sim" del equipo es una respuesta propia, no un relevo.
   const a = norm(text), b = ult ? norm(ult.text) : "";
@@ -848,6 +849,11 @@ export async function seguimientos(env, { enviar, max = 10 } = {}) {
     if (!c.last_user || c.last_role !== "assistant") continue; // la última palabra tiene que ser de Gaspi (no del cliente ni del equipo)
     // Si alguien del equipo escribió en las últimas 24 h, la charla la lleva una persona: no se mete el seguimiento.
     if ((await one(db, "SELECT COUNT(*) n FROM ia_messages WHERE chat_id=? AND role='agent' AND at > datetime('now','-24 hours')", c.id))?.n) continue;
+    // Si lo último que se le mandó por la API no le llegó por un bloqueo que no se va solo (país sin verificar en Meta 130497,
+    // número sin WhatsApp 131026 o fuera de la lista de prueba 131030), el seguimiento tampoco le va a llegar: no se intenta.
+    // (Pasaba con clientes de Brasil: el equipo contestaba desde el celular, la charla volvía a "sin atender" y el seguimiento fallaba.)
+    const ultEnvio = await one(db, "SELECT status, error FROM wa_estados WHERE contact=? ORDER BY updated_at DESC, created_at DESC LIMIT 1", c.contact).catch(() => null);
+    if (ultEnvio && ultEnvio.status === "fallido" && /código (130497|131026|131030)\b/.test(String(ultEnvio.error || ""))) continue;
     const silencio = (Date.now() - Date.parse(c.last_user.replace(" ", "T") + "Z")) / 3600e3;
     // Hasta 2 mensajes por silencio, siempre dentro de la ventana de 24 h de WhatsApp:
     // el 1.º a las N horas (panel) y el 2.º, el último, entre las 16 y las 23 h, con al menos 3 h de distancia del primero.

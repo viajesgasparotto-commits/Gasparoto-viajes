@@ -1,6 +1,6 @@
 import { privacyPage } from "./lib/privacy.js";
 import { videoBlock, esc, labels, pkgSection, chipsRow, listShell, CARD_GRID, waLink, pkgCard, priceHtml, discountPct, WA_ICON, bundleSection, kindSwitch, kindText } from "./lib/html.js";
-import { injectTheme, perks } from "./lib/brand.js";
+import { injectTheme } from "./lib/brand.js";
 import { listCategories, catPath } from "./lib/categories.js";
 import { googleBlock, googlePhoto, placesData } from "./lib/google.js";
 import { parsePrice, priceCurrency, siteUrl, isProdHost, absUrl, clip, pageTitle, sanitizeHtml, ldScript, postLd, blogIndexLd, packageLd, packageSeo, personLd, buildSitemap, buildRobots, breadcrumbLd, orgLd, websiteLd, ymd, BRAND, LOGO, initBrand } from "./lib/seo.js";

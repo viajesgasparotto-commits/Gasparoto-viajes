@@ -50,14 +50,19 @@ export const metaKey = (lang) => `meta_${lang}`;
 // Se toman SOLO los textos de las celdas permitidas; precios, nombres de opción (los usa la reserva) y todo lo demás siguen siendo los del original.
 // Celdas: facts [dato, valor] · exc y stops (texto) · faq [pregunta, respuesta] · table (comparativa) · options [nombre, precio, antes, descripción → solo 3]
 // · policies [tipo, texto, opción, título → 1 y 3] · unit_lbl.
-const META_TEXT = { facts: null, exc: null, stops: null, faq: null, table: null, options: [3], policies: [1, 3] };
+// options: nombre (0) y descripción (3). El formulario reserva por número de opción, así que traducir el nombre no rompe la reserva;
+// las referencias a una opción por su nombre (política "Menores" por opción y cantidades por opción, columna 2) se pasan al nombre traducido.
+const META_TEXT = { facts: null, exc: null, stops: null, faq: null, table: null, options: [0, 3], policies: [1, 3] };
 const PRICE_RE = /^\s*(R\$|US\$|\$|€|ARS|USD)?\s*[\d.,]+\s*$/;
 export function withMetaText(metaText, esText) {
   let m, t;
-  try { m = typeof metaText === "string" ? JSON.parse(metaText || "{}") : (metaText || {}); } catch { m = {}; }
+  try { m = JSON.parse(typeof metaText === "string" ? metaText || "{}" : JSON.stringify(metaText || {})); } catch { m = {}; }
   try { t = typeof esText === "string" ? JSON.parse(esText || "{}") : (esText || {}); } catch { t = {}; }
   if (!t || typeof t !== "object") return typeof metaText === "string" ? metaText : JSON.stringify(m);
   const cell = (b, x) => (typeof b === "string" && typeof x === "string" && x.trim() && !PRICE_RE.test(b) ? x : b);
+  // Nombres de opciones originales → traducidos (para las referencias por nombre).
+  const ren = new Map();
+  if (Array.isArray(m.options) && Array.isArray(t.options)) m.options.forEach((r, i) => { const x = Array.isArray(r) && Array.isArray(t.options[i]) ? cell(r[0], t.options[i][0]) : null; if (x && x !== r[0]) ren.set(String(r[0]).trim().toLowerCase(), x); });
   for (const [k, cols] of Object.entries(META_TEXT)) {
     if (!Array.isArray(m[k]) || !Array.isArray(t[k])) continue;
     m[k] = m[k].map((row, i) => {
@@ -67,6 +72,7 @@ export function withMetaText(metaText, esText) {
     });
   }
   if (typeof m.unit_lbl === "string" && typeof t.unit_lbl === "string" && t.unit_lbl.trim()) m.unit_lbl = t.unit_lbl;
+  if (ren.size) for (const k of ["policies", "qty"]) if (Array.isArray(m[k])) m[k] = m[k].map((r) => (Array.isArray(r) && typeof r[2] === "string" && ren.has(r[2].trim().toLowerCase()) ? Object.assign([...r], { 2: ren.get(r[2].trim().toLowerCase()) }) : r));
   return JSON.stringify(m);
 }
 

@@ -56,6 +56,8 @@ async function publicBook(request, env) {
     ? await createBundleBooking(env.DB, env, p, { ...args, plan: Array.isArray(b.plan) ? b.plan.slice(0, 12).map((x) => ({ slug: cleanTxt(x && x.slug, 120), day: cleanTxt(x && x.day, 10), time: cleanTxt(x && x.time, 10) })) : [] })
     : await createBooking(env.DB, env, p, args);
   if (!r.ok) return json({ error: r.error, code: r.code, left: r.left, item: r.item, day: r.day, time: r.time }, r.status || 400);
+  const bLang = b.lang === "es" || b.lang === "en" ? b.lang : "pt-BR";
+  await env.DB.prepare("UPDATE bookings SET lang=? WHERE id=? OR parent_id=?").bind(bLang, r.id, r.id).run().catch(() => {});
   const itinTxt = (r.itin || []).map((x) => `${x.day.slice(8, 10)}/${x.day.slice(5, 7)}${x.time ? " " + x.time : ""} ${x.title}${x.option ? " (" + x.option + ")" : ""}`).join(" · ");
   // También queda como consulta (formulario) para que Medición y Consultas sigan contando las ventas en curso.
   try {
@@ -163,7 +165,13 @@ function thanksPage(st, id, token) {
 const htmlRes = (h) => new Response(h, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } });
 async function withPkgTitle(env, row) {
   const p = await env.DB.prepare("SELECT title FROM packages WHERE id=?").bind(row.package_id).first();
-  return { ...row, package_title: p?.title || "", itin: await bookingItin(env.DB, row).catch(() => []) };
+  // Reserva hecha desde /es/ o /en/: el título de la ficha traducida (si está publicada).
+  let title = p?.title || "";
+  if (row.lang === "es" || row.lang === "en") {
+    const t = await env.DB.prepare("SELECT data FROM translations WHERE kind='packages' AND ref_id=? AND lang=? AND status='publicada'").bind(row.package_id, row.lang).first().catch(() => null);
+    try { title = (t && JSON.parse(t.data || "{}").title) || title; } catch { /* sin traducción */ }
+  }
+  return { ...row, package_title: title, itin: await bookingItin(env.DB, row).catch(() => []) };
 }
 // Cliente: GET /api/book/voucher?id=&token= (solo reservas pagadas)
 async function publicVoucher(url, env) {

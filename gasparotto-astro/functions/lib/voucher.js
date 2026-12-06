@@ -6,6 +6,7 @@ import { langOf } from "./render.js";
 
 const T = {
   es: { loc: "es-AR", title: "Voucher de reserva", status: "Pagada · confirmada", exp: "Experiencia", date: "Fecha de la salida", pax: "Personas", adults: "adultos", kids: "niños", adult1: "adulto", kid1: "niño", holder: "Titular", total: "Total pagado", paid: "Fecha de pago", booking: "Reserva", note: "Presentá este voucher el día de la salida, en pantalla o impreso. Ante cualquier cambio, escribinos por WhatsApp.", wa: "Escribir por WhatsApp", foot: "Comprobante generado automáticamente. Conservalo hasta completar la experiencia.", na: "A confirmar", itin: "Itinerario", start: "Inicio del paquete" },
+  en: { loc: "en-US", title: "Booking voucher", status: "Paid · confirmed", exp: "Experience", date: "Departure date", pax: "People", adults: "adults", kids: "children", adult1: "adult", kid1: "child", holder: "Lead traveler", total: "Total paid", paid: "Payment date", booking: "Booking", note: "Show this voucher on the day of the tour, on screen or printed. For any change, message us on WhatsApp.", wa: "Message us on WhatsApp", foot: "Automatically generated receipt. Keep it until you complete the experience.", na: "To be confirmed", itin: "Itinerary", start: "Package start", person: "person", people: "people" },
   "pt-BR": { loc: "pt-BR", title: "Voucher de reserva", status: "Paga · confirmada", exp: "Experiência", date: "Data da saída", pax: "Pessoas", adults: "adultos", kids: "crianças", adult1: "adulto", kid1: "criança", holder: "Titular", total: "Total pago", paid: "Data do pagamento", booking: "Reserva", note: "Apresente este voucher no dia da saída, na tela ou impresso. Para qualquer alteração, fale conosco pelo WhatsApp.", wa: "Falar no WhatsApp", foot: "Comprovante gerado automaticamente. Guarde-o até concluir a experiência.", na: "A confirmar", itin: "Roteiro", start: "Início do pacote" },
 };
 
@@ -29,16 +30,16 @@ const shortDate = (day, L) => {
 };
 // row: fila de bookings + package_title (+ itin: [{ title, option, day, time }] si es un paquete que combina servicios). Devuelve el HTML completo del voucher.
 export function voucherPage(env, row) {
-  const L = T[langOf(env)] || T.es;
+  const lg = row.lang && T[row.lang] ? row.lang : langOf(env), L = T[lg] || T.es;
   const digits = String(env.WHATSAPP_NUMBER || "").replace(/\D/g, "");
   const wa = digits ? `https://wa.me/${digits}` : "";
   const people = Number(row.children) > 0
     ? `${row.adults} ${Number(row.adults) === 1 ? L.adult1 : L.adults} · ${row.children} ${Number(row.children) === 1 ? L.kid1 : L.kids}`
-    : `${row.pax} ${langOf(env) === "pt-BR" ? (row.pax === 1 ? "pessoa" : "pessoas") : (row.pax === 1 ? "persona" : "personas")}`;
+    : `${row.pax} ${lg === "pt-BR" ? (row.pax === 1 ? "pessoa" : "pessoas") : lg === "en" ? (row.pax === 1 ? "person" : "people") : (row.pax === 1 ? "persona" : "personas")}`;
   const host = siteUrl(env).replace(/^https?:\/\//, "");
   const itin = Array.isArray(row.itin) ? row.itin : [];
   const cell = (k, v) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
-  return `<!doctype html><html lang="${esc(langOf(env))}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(L.booking)} #${esc(row.id)} · ${esc(BRAND)}</title>
+  return `<!doctype html><html lang="${esc(lg)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(L.booking)} #${esc(row.id)} · ${esc(BRAND)}</title>
 <style>
 :root{--ink:#1c2333;--mute:#6b7390;--line:#e6e9f2;--brand:#003195;--ok:#0f6b3a}
 *{box-sizing:border-box}body{margin:0;background:#f3f5fa;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact}

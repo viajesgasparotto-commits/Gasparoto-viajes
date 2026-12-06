@@ -60,8 +60,8 @@ export function overlayPkgs(list, map, lang = ES) {
 
 // Nombres de categorías traducidos (en el panel están en portugués). Primero por slug; si no, palabra por palabra.
 const CAT_SLUG = {
-  [ES]: { "show-de-tango": "Shows de tango", "city-tour": "City tour", paseos: "Paseos", passeios: "Paseos", traslados: "Traslados", pacotes: "Paquetes", paquetes: "Paquetes" },
-  [EN]: { "show-de-tango": "Tango shows", "city-tour": "City tours", paseos: "Tours", passeios: "Tours", traslados: "Transfers", pacotes: "Packages", paquetes: "Packages" },
+  [ES]: { "show-de-tango": "Shows de tango", "city-tour": "City tour", paseos: "Paseos", passeios: "Paseos", "paseos-tigre": "Paseos al Tigre", uruguay: "Uruguay", traslados: "Traslados", pacotes: "Paquetes", paquetes: "Paquetes", "solo-show": "Solo show", platea: "Platea", vip: "VIP", black: "Black", paseo: "Paseo" },
+  [EN]: { "show-de-tango": "Tango shows", "city-tour": "City tours", paseos: "Tours", passeios: "Tours", "paseos-tigre": "Tigre tours", uruguay: "Uruguay", traslados: "Transfers", pacotes: "Packages", paquetes: "Packages", "solo-show": "Show only", platea: "Platea", vip: "VIP", black: "Black", paseo: "Tour" },
 };
 const CAT_WORDS = {
   [ES]: [[/\bPasseios\b/g, "Paseos"], [/\bPasseio\b/g, "Paseo"], [/\bPacotes\b/g, "Paquetes"], [/\bPacote\b/g, "Paquete"], [/\bServiços\b/g, "Servicios"], [/\bExperiências\b/g, "Experiencias"],

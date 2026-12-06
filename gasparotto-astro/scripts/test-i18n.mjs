@@ -24,12 +24,12 @@ console.log("✓ idioma: separación de prefijos, hreflang con x-default y reesc
   const es = JSON.stringify({ facts: [["Duración", "4 h"]], options: [["Platea", "R$ 1", "", "Cena y show"]], policies: [["minors", "los chicos pagan 50%", "Platea", ""]], stops: ["1. Obelisco (foto)"], table: [["Opción", "Precio"], ["Platea", "R$ 1"]] });
   const m = JSON.parse(withMetaText(base, es));
   assert.deepEqual(m.facts, [["Duración", "4 h"]]);
-  assert.deepEqual(m.options, [["Plateia", "R$ 395", "R$ 420", "Cena y show"]], "nombre y precios de la opción no cambian");
-  assert.deepEqual(m.policies, [["menores", "los chicos pagan 50%", "Plateia", ""]], "tipo y opción de la política no cambian");
+  assert.deepEqual(m.options, [["Platea", "R$ 395", "R$ 420", "Cena y show"]], "el nombre de la opción se traduce; los precios no cambian");
+  assert.deepEqual(m.policies, [["menores", "los chicos pagan 50%", "Platea", ""]], "el tipo de política no cambia; la opción a la que se aplica sigue a su nombre traducido");
   assert.deepEqual(m.table, [["Opción", "Precio"], ["Platea", "R$ 395"]], "en la tabla, los precios no cambian");
   assert.equal(m.kind, "x"); assert.deepEqual(m.stops, ["1. Obelisco (foto)"]);
   assert.equal(withMetaText(base, "no es json"), JSON.stringify(JSON.parse(base)), "un meta_es roto no rompe la ficha");
-  console.log("✓ listas de la ficha traducidas: solo textos, nunca precios ni nombres de opción");
+  console.log("✓ listas de la ficha traducidas: solo textos (incluido el nombre de la opción), nunca precios ni tipos de política");
 }
 
 // ---- base de datos y entorno ----
@@ -257,5 +257,15 @@ const bPt = await apiCall("POST", "book", bookBody("pt-BR"));
 assert.equal(bPt.status, 200, JSON.stringify(bPt.data)); assert.equal(bPt.data.mp, 0, "desde el sitio en portugués no se ofrece Mercado Pago");
 delete env.MPAR_ACCESS_TOKEN;
 console.log("✓ Mercado Pago Argentina: botón solo en la ficha en español y pago en pesos solo para reservas hechas desde /es/");
+
+{
+  // Voucher en el idioma de la página desde la que se reservó
+  const { voucherPage } = await import("../functions/lib/voucher.js");
+  const row = { id: 7, token: "x".repeat(20), day: "2026-12-20", pax: 2, adults: 2, children: 0, total: 40000, currency: "BRL", name: "Ana", status: "pagada", package_title: "Tigre" };
+  assert.ok(voucherPage(env, { ...row, lang: "en" }).includes("Booking voucher") && voucherPage(env, { ...row, lang: "en" }).includes("2 people"));
+  assert.ok(voucherPage(env, { ...row, lang: "es" }).includes("Pagada · confirmada"));
+  assert.ok(voucherPage(env, { ...row, lang: "" }).includes("Paga · confirmada"), "sin idioma: el del sitio (portugués)");
+  console.log("✓ voucher en el idioma de la reserva (portugués, español o inglés)");
+}
 
 console.log("\nTodo OK");

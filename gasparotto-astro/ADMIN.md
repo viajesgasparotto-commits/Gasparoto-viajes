@@ -122,10 +122,29 @@ Cada paquete elige **cómo reserva el cliente** en **Disponibilidad → Cómo re
 
 **Casos a tener en cuenta**
 - **Pix cobra solo en reales.** Paquetes en otra moneda, o sin precio numérico, no muestran el botón y se confirman por WhatsApp.
-- **Pago tardío con el día ya lleno:** la reserva queda *Pagada* igual (la plata ya entró) y con la nota "Pago Pix recibido sin cupo: revisar o reembolsar" en la columna de cliente.
+- **Pago tardío con el día ya lleno:** la reserva queda *Pagada* igual (la plata ya entró) y con la nota "Pago online recibido sin cupo: revisar o reembolsar" en la columna de cliente.
 - **Reembolsos:** se hacen desde Woovi (o Mercado Pago); después cancelá la reserva en el panel para liberar el cupo.
 - Marcar "Pagada" a mano en el panel (cobro por transferencia, efectivo, etc.) sigue funcionando.
 - API: `POST /api/book/pay` `{id, token}` · `GET /api/book/status?id=&token=` · `POST /api/pay/webhook` (Mercado Pago) · `POST /api/pay/woovi` (Woovi).
+
+### Mercado Pago Argentina (clientes argentinos, en pesos)
+
+Solo en la **web en español** (`/es/`) y en los paquetes con modo **Calendario + Pix** (pago online). Después de reservar, el cliente ve el botón **Pagar $ … con Mercado Pago** (tarjeta de crédito o débito, o dinero en Mercado Pago); el Pix queda como segunda opción. El pago se abre en otra pestaña y la ficha se confirma sola cuando entra el pago. En portugués e inglés no aparece.
+
+**Precio en pesos:** los paquetes están en reales. En el panel → **Disponibilidad** → *Mercado Pago Argentina* se carga la cotización **1 real = X pesos**; al cliente se le cobra el total de la reserva × esa cotización, redondeado hacia arriba al peso. Con la cotización vacía o en 0, el botón no aparece. Revisala seguido: el valor no se actualiza solo.
+
+**Cómo activarlo:**
+1. En [Mercado Pago Developers](https://www.mercadopago.com.ar/developers/panel/app) (con la cuenta argentina de la agencia) → **Crear aplicación** → tipo *Pagos online* → **Checkout Pro**.
+2. En la aplicación → **Credenciales de producción** → copiá el **Access Token** (empieza con `APP_USR-`).
+3. Cloudflare → Workers & Pages → el proyecto → **Settings → Variables and secrets** → *Add* → tipo **Secret**, nombre `MPAR_ACCESS_TOKEN`, valor: el Access Token. Guardar y volver a publicar (o `npx wrangler pages secret put MPAR_ACCESS_TOKEN --project-name <proyecto>`).
+4. (Recomendado) En la aplicación → **Webhooks** → URL de producción `https://gasparottoviajes.com/api/pay/mpar`, evento **Pagos** → guardar y copiar la **clave secreta** → secret `MPAR_WEBHOOK_SECRET` en Cloudflare (verifica la firma de los avisos).
+5. Panel → Disponibilidad → cargá la cotización.
+
+**Seguridad:** igual que con el Pix: el aviso de Mercado Pago no se cree; se vuelve a pedir el pago a la API con el token del servidor y solo se confirma si es de esa reserva (referencia propia), está aprobado, es en pesos y por el monto calculado. Se excluyen pagos en efectivo (Rapipago/Pago Fácil) porque llegan después de que vence el cupo. Si el cliente libera la reserva, el enlace de pago vence.
+
+- En **Reservas** figura "Pagó con Mercado Pago" o "Abrió Mercado Pago" (generó el enlace pero todavía no pagó).
+- **Reembolsos:** desde Mercado Pago; después cancelá la reserva en el panel.
+- API: `POST /api/book/mp` `{id, token}` · `GET /api/book/gracias?id=&token=` (vuelta desde Mercado Pago) · `POST /api/pay/mpar` (avisos) · panel `GET/PUT /api/pay-config` `{rate}`.
 - Migración: `bookings` suma `pix_code`, `pix_qr` y `paid_at` solas. Prueba: `npm run test:pix` (SQLite real y Mercado Pago simulado).
 - Cambió `conv.js` (`ASSET_V` = 9): hay que desplegar con `npm run deploy`.
 - **Requisito de la cuenta:** Pix lo habilita Mercado Pago solo para cuentas **de Brasil** (con CPF/CNPJ y clave Pix). Una cuenta argentina no puede cobrar Pix; en ese caso conviene otro proveedor (Asaas, EBANX) y habría que cambiar `functions/lib/pix.js`, que es el único archivo que habla con el proveedor.

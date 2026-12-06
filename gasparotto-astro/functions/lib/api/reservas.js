@@ -5,6 +5,7 @@ import { BOOKING_STATUS, addDays, bookingConfig, createBooking, expireHolds, hol
 import { timesOf, baseTimes, optionsOf, normTime, normTimes, parseMeta } from "../ficha.js";
 import { bookingItin, bundleItems, bundleMonth, bundleStart, createBundleBooking, isBundle, loadParts } from "../bundle.js";
 import { canPayPix, cancelPix, createPix, syncPayment, verifyWebhook, wooviRefOf } from "../pix.js";
+import { canPayMpar, cancelMpar, createMpar, mparEnabled, mparRate, setMparRate, syncMparPayment, syncMparRef, toArsCents, verifyMparWebhook } from "../mpar.js";
 import { ensureSchema } from "../schema.js";
 import { leadLimited, lockedOut, noteFail } from "./guard.js";
 import { cleanTxt, json, sameOrigin } from "./http.js";
@@ -61,7 +62,10 @@ async function publicBook(request, env) {
     await env.DB.prepare("INSERT INTO leads (name, phone, travel_date, pax, message, package_title, package_slug, page, source) VALUES (?,?,?,?,?,?,?,?,?)")
       .bind(cleanTxt(b.name, 80), cleanTxt(b.phone, 40), String(b.date), pax, `Reserva #${r.id} (pendiente)${r.option ? ` · ${r.option}` : ""}${r.time ? ` · ${r.time} h` : ""}${itinTxt ? ` · Itinerario: ${itinTxt}` : ""}${r.children ? ` · ${r.adults} adultos + ${r.children} niños${r.ages && r.ages.length ? ` (${r.ages.join(", ")} años)` : ""}` : ""}`, p.title, p.slug, cleanTxt(b.page, 200), "form").run();
   } catch {}
-  return json({ ok: true, id: r.id, token: r.token, total: r.total / 100, currency: r.currency, hold_minutes: r.hold_minutes, expires_in: r.expires_in, pay: bookingConfig(p).pay === "pix" && canPayPix(env, { currency: r.currency, total: r.total }) ? "pix" : "", package: p.title, option: r.option || "", date: String(b.date), time: r.time || "", pax, itin: r.itin || [] });
+  // Mercado Pago Argentina: solo desde el sitio en español y en paquetes con pago online.
+  const online = bookingConfig(p).pay === "pix", rate = online && b.lang === "es" ? await mparRate(env.DB) : 0;
+  const mp = rate && canPayMpar(env, { currency: r.currency, total: r.total }, rate) ? toArsCents(r.total, rate) / 100 : 0;
+  return json({ ok: true, id: r.id, token: r.token, total: r.total / 100, currency: r.currency, hold_minutes: r.hold_minutes, expires_in: r.expires_in, pay: online && canPayPix(env, { currency: r.currency, total: r.total }) ? "pix" : "", mp, package: p.title, option: r.option || "", date: String(b.date), time: r.time || "", pax, itin: r.itin || [] });
 }
 
 // El cliente libera su retención (se arrepintió o se equivocó de fecha): solo con el token que recibió al reservar y solo si sigue pendiente.
@@ -73,10 +77,11 @@ async function publicBookCancel(request, env) {
   const id = Number(b.id), token = String(b.token || "");
   if (!Number.isInteger(id) || id < 1 || token.length < 16) return json({ error: "Datos inválidos" }, 400);
   try { await ensureSchema(env.DB); } catch { return json({ error: "base no disponible" }, 503); }
-  const cur = await env.DB.prepare("SELECT payment_ref FROM bookings WHERE id=? AND token=? AND status='pendiente'").bind(id, token).first();
+  const cur = await env.DB.prepare("SELECT payment_ref, mpar_pref FROM bookings WHERE id=? AND token=? AND status='pendiente'").bind(id, token).first();
   const r = await env.DB.prepare("UPDATE bookings SET status='cancelada', hold_until='', updated_at=CURRENT_TIMESTAMP WHERE id=? AND token=? AND status='pendiente'").bind(id, token).run();
   if (r.meta && r.meta.changes) await env.DB.prepare("UPDATE bookings SET status='cancelada', hold_until='', updated_at=CURRENT_TIMESTAMP WHERE parent_id=? AND status='pendiente'").bind(id).run();
   if (r.meta && r.meta.changes && cur && cur.payment_ref) await cancelPix(env, cur.payment_ref); // que no pueda pagar un código de una reserva ya liberada
+  if (r.meta && r.meta.changes && cur && cur.mpar_pref) await cancelMpar(env, cur.mpar_pref);
   return json({ ok: true, released: !!(r.meta && r.meta.changes) });
 }
 
@@ -106,6 +111,53 @@ async function publicBookPay(request, env) {
   return json({ ok: true, code: r.code, qr: r.qr_base64, expires_in: r.expires_in || 0, total: row.total / 100, currency: row.currency });
 }
 
+// POST /api/book/mp {id, token}: crea el pago con Mercado Pago Argentina (en pesos) y devuelve el enlace. Es idempotente mientras siga vigente.
+async function publicBookMp(request, env) {
+  if (!env.DB) return json({ error: "sin base", code: "down" }, 503);
+  const ip = request.headers.get("cf-connecting-ip") || "x";
+  if (leadLimited(ip + "|mp", 10)) return json({ error: "Demasiados intentos. Probá en unos minutos.", code: "rate" }, 429);
+  const b = await request.json().catch(() => ({}));
+  const id = Number(b.id), token = String(b.token || "");
+  if (!Number.isInteger(id) || id < 1 || token.length < 16) return json({ error: "Datos inválidos", code: "data" }, 400);
+  try { await ensureSchema(env.DB); } catch { return json({ error: "base no disponible", code: "down" }, 503); }
+  const row = await ownBooking(env, id, token);
+  if (!row || !row.id) return json({ error: "No existe la reserva.", code: "gone" }, 404);
+  if (row.status === "pagada") return json({ ok: true, paid: true });
+  if (row.status !== "pendiente" || row.hold_left <= 0) return json({ error: "La reserva ya no está vigente.", code: "expired" }, 409);
+  const rate = await mparRate(env.DB);
+  if (!canPayMpar(env, row, rate)) return json({ error: "El pago con Mercado Pago no está disponible para esta reserva.", code: "off" }, 409);
+  const p = await env.DB.prepare("SELECT title, pay_mode FROM packages WHERE id=?").bind(row.package_id).first();
+  if (!p || bookingConfig(p).pay !== "pix") return json({ error: "Este paquete se confirma por WhatsApp.", code: "off" }, 409);
+  const r = await createMpar(env.DB, env, row, p, rate);
+  if (!r.ok) return json({ error: r.error, code: "mp" }, r.status || 502);
+  return json({ ok: true, url: r.url, amount: r.amount, currency: "ARS", expires_in: r.expires_in || 0 });
+}
+
+// GET /api/book/gracias?id=&token=: a donde vuelve el cliente desde Mercado Pago (otra pestaña). Revisa el pago y le dice cómo quedó.
+async function publicThanks(url, env) {
+  const id = Number(url.searchParams.get("id")), token = String(url.searchParams.get("token") || "");
+  if (!env.DB || !Number.isInteger(id) || id < 1 || token.length < 16) return htmlRes(thanksPage("err"));
+  if (leadLimited("thx|" + id, 60)) return htmlRes(thanksPage("wait", id, token));
+  try { await ensureSchema(env.DB); } catch { return htmlRes(thanksPage("wait", id, token)); }
+  let row = await ownBooking(env, id, token);
+  if (!row || !row.id) return htmlRes(thanksPage("err"));
+  if (row.status === "pendiente" && row.mpar_ref) { const s = await syncMparRef(env.DB, env, row.mpar_ref); if (s.paid) row = await ownBooking(env, id, token); }
+  const st = row.status === "pagada" ? "paid" : row.status === "pendiente" && row.hold_left > 0 ? "wait" : "gone";
+  return htmlRes(thanksPage(st, id, token));
+}
+function thanksPage(st, id, token) {
+  const T = {
+    paid: ["¡Pago recibido!", "Tu reserva está confirmada. Te escribimos por WhatsApp con los detalles del viaje."],
+    wait: ["Estamos confirmando tu pago", "Si ya pagaste, en unos segundos se confirma solo. Si el pago no salió, volvé a la pestaña de la reserva y probá de nuevo."],
+    gone: ["La reserva ya no está vigente", "Venció el tiempo para pagar o se canceló. Si ya pagaste, escribinos por WhatsApp y lo resolvemos."],
+    err: ["No encontramos la reserva", "Escribinos por WhatsApp y lo vemos."],
+  }[st];
+  const v = st === "paid" ? `<p><a class="b" href="/api/book/voucher?id=${id}&token=${encodeURIComponent(token)}">Descargar voucher</a></p>` : "";
+  const refresh = st === "wait" ? '<meta http-equiv="refresh" content="6">' : "";
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">${refresh}<title>${T[0]} · Gasparotto Viajes</title>
+<style>body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f6f9;color:#18212e;display:grid;place-items:center;min-height:100vh;padding:16px;box-sizing:border-box}main{max-width:440px;background:#fff;border-radius:16px;padding:28px 24px;box-shadow:0 8px 30px rgba(14,42,71,.08);text-align:center}h1{font-size:1.5rem;margin:0 0 10px}p{line-height:1.5;margin:0 0 14px;color:#3a4656}.b{display:inline-block;background:#0a5ca8;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:10px}a{color:#0a5ca8}</style></head>
+<body><main><h1>${T[0]}</h1><p>${T[1]}</p>${v}<p><a href="/es/">Volver a Gasparotto Viajes</a></p></main></body></html>`;
+}
 
 // ---------- Voucher de reserva pagada ----------
 const htmlRes = (h) => new Response(h, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } });
@@ -137,6 +189,14 @@ async function adminVoucher(url, env, kind) {
   return json({ url: `${url.origin}/api/book/voucher?id=${id}&token=${encodeURIComponent(row.token)}`, phone: row.phone || "", name: row.name || "", pkg: full.package_title + (row.option_name ? " · " + row.option_name : ""), day: row.day, time: row.time || "", pax: row.pax, itin: full.itin });
 }
 
+// Búsqueda de pagos de Mercado Pago Argentina: una vez cada 15 s por reserva (en esta instancia del servidor).
+const mparSeen = new Map();
+function mparDue(id) {
+  const now = Date.now();
+  if (now - (mparSeen.get(id) || 0) < 15e3) return false;
+  if (mparSeen.size > 500) mparSeen.clear();
+  mparSeen.set(id, now); return true;
+}
 // GET /api/book/status?id=&token=: estado de la reserva del cliente. Si hay un cobro Pix en curso, lo consulta a Mercado Pago (por si el webhook se demora).
 async function publicBookStatus(url, request, env) {
   if (!env.DB) return json({ error: "sin base" }, 503);
@@ -149,6 +209,11 @@ async function publicBookStatus(url, request, env) {
   if (!row || !row.id) return json({ error: "No existe la reserva." }, 404);
   if (row.status === "pendiente" && row.payment_ref) {
     const s = await syncPayment(env.DB, env, row.payment_ref);
+    if (s.paid) row = await ownBooking(env, id, token);
+  }
+  // Pago con Mercado Pago Argentina en curso: se busca cada 15 s como mucho (la ficha consulta cada 5 s; el aviso suele llegar antes).
+  if (row.status === "pendiente" && row.mpar_ref && mparDue(id)) {
+    const s = await syncMparRef(env.DB, env, row.mpar_ref);
     if (s.paid) row = await ownBooking(env, id, token);
   }
   const status = row.status === "pendiente" && row.hold_left <= 0 ? "vencida" : row.status;
@@ -178,16 +243,30 @@ async function wooviWebhook(request, env) {
   return json({ ok: true });
 }
 
-// Rutas públicas de reservas: /api/avail, /api/book[/cancel|/pay|/status], /api/pay/webhook (Mercado Pago) y /api/pay/woovi.
+// POST /api/pay/mpar: aviso de Mercado Pago Argentina. Firma (si hay clave) + se vuelve a pedir el pago a la API.
+async function mparWebhook(request, url, env) {
+  if (!env.DB) return json({ ok: false }, 503);
+  const body = await request.json().catch(() => ({}));
+  const dataId = String(url.searchParams.get("data.id") || (body.data && body.data.id) || url.searchParams.get("id") || "");
+  const type = String(body.type || url.searchParams.get("type") || url.searchParams.get("topic") || "");
+  if (!(await verifyMparWebhook(env, request, dataId))) return json({ error: "firma inválida" }, 401);
+  if (type !== "payment" || !dataId) return json({ ok: true, ignored: true });
+  try { await ensureSchema(env.DB); await syncMparPayment(env.DB, env, dataId); } catch { return json({ ok: false }, 500); }
+  return json({ ok: true });
+}
+
+// Rutas públicas de reservas: /api/avail, /api/book[/cancel|/pay|/mp|/status|/gracias], /api/pay/webhook (Mercado Pago Pix), /api/pay/mpar (Mercado Pago Argentina) y /api/pay/woovi.
 export async function manejarReservasPublicas({ request, env, url, res, id, method }) {
   if (res === "avail" && method === "GET") return publicAvail(url, env);
   if (res === "book" && method === "POST") {
     const origin = request.headers.get("origin");
     if (origin && sameOrigin(origin, url) === false) return json({ error: "Origen no permitido", code: "origin" }, 403);
-    return id === "cancel" ? publicBookCancel(request, env) : id === "pay" ? publicBookPay(request, env) : publicBook(request, env);
+    return id === "cancel" ? publicBookCancel(request, env) : id === "pay" ? publicBookPay(request, env) : id === "mp" ? publicBookMp(request, env) : publicBook(request, env);
   }
   if (res === "book" && id === "status" && method === "GET") return publicBookStatus(url, request, env);
   if (res === "book" && id === "voucher" && method === "GET") return publicVoucher(url, env);
+  if (res === "book" && id === "gracias" && method === "GET") return publicThanks(url, env);
+  if (res === "pay" && id === "mpar" && method === "POST") return mparWebhook(request, url, env); // lo llama Mercado Pago Argentina
   if (res === "pay" && id === "woovi" && method === "POST") return wooviWebhook(request, env); // lo llama Woovi; se valida consultando su API
   if (res === "pay" && id === "webhook" && method === "POST") return payWebhook(request, url, env); // lo llama Mercado Pago: sin origen ni sesión; se valida por firma + consulta a su API
   return null;
@@ -195,6 +274,16 @@ export async function manejarReservasPublicas({ request, env, url, res, id, meth
 
 // Panel: /api/bookings (listado y estados), /api/slots (cupos por día) y /api/booking-config (reglas del paquete).
 export async function manejarReservas({ request, env, url, res, id, method }) {
+  // Mercado Pago Argentina: si está conectado y la cotización (pesos por real) con la que se cobra desde /es/.
+  if (res === "pay-config") {
+    try { await ensureSchema(env.DB); } catch { return json({ error: "base no disponible" }, 503); }
+    if (method === "GET") return json({ mpar: mparEnabled(env), rate: await mparRate(env.DB) });
+    if (method === "PUT") {
+      const b = await request.json().catch(() => ({}));
+      if (!(await setMparRate(env.DB, b.rate))) return json({ error: "Cotización inválida: poné cuántos pesos vale 1 real (ej. 210)." }, 400);
+      return json({ ok: true, mpar: mparEnabled(env), rate: await mparRate(env.DB) });
+    }
+  }
   // Reservas (fase 2): listado con estados, y cambio de estado (pagada / cancelada / reactivar) desde el panel
   if (res === "bookings") {
     const rid = id && /^\d+$/.test(id) ? Number(id) : null;
@@ -209,7 +298,7 @@ export async function manejarReservas({ request, env, url, res, id, method }) {
         return json({ pending: (stats.find((x) => x.status === "pendiente")?.n || 0) + unc, unconfirmed: unc });
       }
       const rows = (await env.DB.prepare(
-        `SELECT b.id, b.package_id, b.day, b.time, b.option_name, b.pax, b.name, b.phone, b.message, b.total, b.currency, b.status, b.adults, b.children, b.child_ages, b.created_at, b.updated_at, b.paid_at, (b.payment_ref <> '') AS pix,
+        `SELECT b.id, b.package_id, b.day, b.time, b.option_name, b.pax, b.name, b.phone, b.message, b.total, b.currency, b.status, b.adults, b.children, b.child_ages, b.created_at, b.updated_at, b.paid_at, (b.payment_ref <> '') AS pix, (b.mpar_ref <> '') AS mpar, b.paid_with,
                 CASE WHEN b.status='pendiente' THEN MAX(0, CAST(ROUND((julianday(b.hold_until) - julianday('now')) * 86400) AS INTEGER)) END AS hold_left,
                 COALESCE(k.title, '(paquete borrado)') AS package_title, k.slug AS package_slug
          FROM bookings b LEFT JOIN packages k ON k.id = b.package_id WHERE COALESCE(b.parent_id, 0)=0 ORDER BY b.id DESC LIMIT 500`).all()).results;

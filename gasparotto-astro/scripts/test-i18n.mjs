@@ -239,4 +239,23 @@ const smEn = await (await ask("/sitemap.xml")).text();
 assert.ok(smEn.includes("https://gasparottoviajes.com/en/</loc>") && smEn.includes("https://gasparottoviajes.com/en/paquetes/tigre-in-one-day/</loc>"), "páginas y fichas en inglés en el sitemap");
 console.log("✓ sitio en inglés: portada, listados y fichas en /en/, formulario en inglés, banderita, hreflang y sitemap");
 
+// ---- Mercado Pago Argentina: el botón aparece solo en la ficha en español, con token y cotización; /api/book lo ofrece solo con lang "es" ----
+env.MPAR_ACCESS_TOKEN = "AR-TOKEN";
+await env.DB.prepare("UPDATE packages SET booking_enabled=1, pay_mode='pix', min_pax=1, max_pax=8, daily_capacity=20, weekdays='0,1,2,3,4,5,6', min_advance_days=0, horizon_days=120, price='R$ 200' WHERE id=1").run();
+await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('mpar_rate', '200') ON CONFLICT(key) DO UPDATE SET value=excluded.value").run();
+await apiCall("PUT", "translations", { kind: "packages", ref_id: 1, lang: "es", slug: "tigre-en-un-dia", data: { title: "Tigre en un día" }, status: "publicada" }, cookie);
+await new Promise((ok) => setTimeout(ok, 0));
+const esMp = await (await ask("/es/paquetes/tigre-en-un-dia/")).text();
+assert.ok(esMp.includes("data-mp-btn") && esMp.includes("Pago seguro con Mercado Pago"), "ficha en español con Mercado Pago");
+const ptMp = await (await ask("/paquetes/tigre-dia/")).text();
+assert.ok(!ptMp.includes("data-mp-btn"), "la ficha en portugués no ofrece Mercado Pago");
+const dayMp = new Date(Date.now() + 5 * 864e5 - 3 * 3600e3).toISOString().slice(0, 10);
+const bookBody = (lang) => ({ lang, slug: "tigre-dia", date: dayMp, pax: 2, name: "Juan Pérez", phone: "+54 11 5555 0000" });
+const bEs = await apiCall("POST", "book", bookBody("es"));
+assert.equal(bEs.status, 200, JSON.stringify(bEs.data)); assert.equal(bEs.data.mp, 80000, "R$ 400 × 200 = $ 80.000");
+const bPt = await apiCall("POST", "book", bookBody("pt-BR"));
+assert.equal(bPt.status, 200, JSON.stringify(bPt.data)); assert.equal(bPt.data.mp, 0, "desde el sitio en portugués no se ofrece Mercado Pago");
+delete env.MPAR_ACCESS_TOKEN;
+console.log("✓ Mercado Pago Argentina: botón solo en la ficha en español y pago en pesos solo para reservas hechas desde /es/");
+
 console.log("\nTodo OK");

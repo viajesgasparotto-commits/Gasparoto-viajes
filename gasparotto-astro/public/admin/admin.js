@@ -401,7 +401,7 @@ async function bookings(){const v=$('#v');v.innerHTML='<div class="sk"></div><di
       <td><b>${esc(r.package_title)}</b>${r.option_name?`<span class="chip neutral bk-opt">${esc(r.option_name)}</span>`:''}${(r.itin||[]).length?`<ol class="bk-itin" aria-label="Itinerario">${r.itin.map(x=>`<li><span>${esc(x.day.slice(8,10)+'/'+x.day.slice(5,7))}${x.time?' '+esc(x.time):''}</span>${esc(x.title)}${x.option?' · '+esc(x.option):''}</li>`).join('')}</ol>`:''}<small class="muted">#${r.id} · ${esc(ago(r.created_at))}</small>${r.message?`<small class="bk-msg">“${esc(r.message)}”</small>`:''}</td>
       <td><b>${esc(r.name||'Sin nombre')}</b>${r.phone?`<br><a class="bk-wa" href="https://wa.me/${digits(r.phone)}" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp a ${esc(r.name||r.phone)}">${ic('chat')}${esc(r.phone)}</a>`:''}</td>
       <td class="num">${esc(pax)}${ages.length?`<small class="muted">${ages.map(a=>a+' a.').join(', ')}</small>`:''}</td>
-      <td><span class="chip ${unc(r)?'warn':(c||'neutral')}">${unc(r)?'Sin confirmar':l}</span>${unc(r)?'<small class="bk-unc">Venció la retención. ¿Confirmó por WhatsApp? Marcala <b>Pagada</b>; si no, cancelala.</small>':''}${left?`<small class="bk-hold">${ic('clock')}retiene ${left} min</small>`:''}${r.pix?`<small class="bk-pix${r.paid_at?' paid':''}">${ic(r.paid_at?'check':'clock')}${r.paid_at?'Pagó con Pix':'Pix generado'}</small>`:''}</td>
+      <td><span class="chip ${unc(r)?'warn':(c||'neutral')}">${unc(r)?'Sin confirmar':l}</span>${unc(r)?'<small class="bk-unc">Venció la retención. ¿Confirmó por WhatsApp? Marcala <b>Pagada</b>; si no, cancelala.</small>':''}${left?`<small class="bk-hold">${ic('clock')}retiene ${left} min</small>`:''}${r.paid_with==='mercadopago'?`<small class="bk-pix paid">${ic('check')}Pagó con Mercado Pago</small>`:r.pix?`<small class="bk-pix${r.paid_at?' paid':''}">${ic(r.paid_at?'check':'clock')}${r.paid_at?'Pagó con Pix':'Pix generado'}</small>`:r.mpar&&!r.paid_at?`<small class="bk-pix">${ic('clock')}Abrió Mercado Pago</small>`:''}</td>
       <td class="num">${bkMoney(r.total,r.currency)}</td>
       <td class="bk-c-act"><div class="bk-act">${acts(r)}</div></td></tr>`};
   const sub=rows=>`${rows.length} reserva${rows.length===1?'':'s'} · ${rows.reduce((a,r)=>a+(r.pax||0),0)} personas`;
@@ -438,6 +438,18 @@ async function bookings(){const v=$('#v');v.innerHTML='<div class="sk"></div><di
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],WK=[[1,'Lun'],[2,'Mar'],[3,'Mié'],[4,'Jue'],[5,'Vie'],[6,'Sáb'],[0,'Dom']];
 const AV={pid:null,month:'',sel:new Set()};
 const avShift=(m,n)=>{const d=new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7)-1+n,1));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
+// Mercado Pago Argentina (pesos, solo en la ficha en español): estado de la conexión y cotización "1 real = X pesos" con la que se cobra.
+async function mpCfg(v){
+  let c;try{c=await api('pay-config')}catch{return}
+  const box=document.createElement('section');box.className='card';box.style.marginTop='16px';
+  box.innerHTML=`<h3 style="margin:0 0 4px">Mercado Pago Argentina <small class="muted">· pago en pesos, solo en la web en español</small></h3>
+    <p class="muted" style="margin:0 0 10px">${c.mpar?'Conectado.':'Falta conectar la cuenta (secret <b>MPAR_ACCESS_TOKEN</b>, ver ADMIN.md › Mercado Pago Argentina).'} Los precios están en reales: al cliente argentino se le cobra el total × esta cotización. Con 0 no se ofrece.</p>
+    <div class="row" style="gap:8px;align-items:end;flex-wrap:wrap"><label>1 real = <input id="mp-rate" type="number" min="0" step="0.01" inputmode="decimal" style="width:8rem" value="${c.rate||''}" aria-label="Pesos argentinos por 1 real"> pesos</label><button type="button" class="btn" id="mp-save">Guardar cotización</button><span id="mp-ex" class="muted"></span></div>`;
+  v.appendChild(box);
+  const ex=()=>{const r=+$('#mp-rate').value;$('#mp-ex').textContent=r>0?'Ej.: R$ 150 → $ '+Math.ceil(150*r).toLocaleString('es-AR'):''};ex();
+  $('#mp-rate').oninput=ex;
+  $('#mp-save').onclick=async()=>{try{const r=await api('pay-config','PUT',{rate:+$('#mp-rate').value||0});$('#mp-rate').value=r.rate||'';ex();toast(r.rate?'Cotización guardada':'Mercado Pago desactivado (cotización en 0)')}catch{}};
+}
 async function avail(){
   const v=$('#v');v.innerHTML='<div class="sk"></div><div class="sk"></div>';
   const pk=await load('packages',true);
@@ -511,6 +523,7 @@ async function avail(){
   if(AV.focus){const fb=v.querySelector(`[data-day="${AV.focus}"]`);AV.focus=null;if(fb)fb.focus()}
   $('#av-pk').onchange=e=>{AV.pid=+e.target.value;AV.sel.clear();AV.anchor=null;avail()};
   const MODE_H={wa:'La ficha muestra fecha libre y el botón abre WhatsApp con los datos. No hay cupos ni cobro.',cal:'El cliente elige un día libre, se le guarda el lugar unos minutos y confirma con la agencia por WhatsApp. Vos marcás “Pagada” en Reservas.',pix:'El cliente elige un día libre, se le guarda el lugar y paga con Pix (QR o copia e cola). La reserva pasa sola a Pagada. Solo cobra en reales (R$).'};
+  mpCfg(v);
   const modeUi=()=>{const m=$('#av-mode').value;$('#av-mode-h').textContent=MODE_H[m];$('#av-pixwarn').hidden=!(m==='pix'&&!ME.pix);$$('.av-cfg,.av-wdays').forEach(e=>e.style.opacity=m==='wa'?'.45':'1')};
   $('#av-mode').onchange=modeUi;modeUi();
   // Editor de horarios de salida: filas hora + nota. Se guardan junto con las reglas (PUT booking-config → meta.times).

@@ -19,6 +19,7 @@ import { CLIENTES_PATH, PHOTOS_SQL, clientesBody, clientesStrip, clientesText } 
 import { ensureSchema } from "./lib/schema.js";
 import { PT, ES, EN, TRANSLATED, pick, splitLang, langPathOf, itemPath, alternateLinks, addToHead, localizeUrls } from "./lib/i18n.js";
 import { itemForLang, liveTranslations } from "./lib/translations.js";
+import { mparEnabled, mparRate } from "./lib/mpar.js";
 import { fixedPage as trFixedPage, translationMap, overlayPkgs, catLabel, langLinks, altsFor, langSwitch, LANG_CSS } from "./lib/sitio-es.js";
 
 // Traducción de los ítems rápidos de "Qué incluye" del panel (admin.js · DET).
@@ -195,10 +196,11 @@ function packagePage(env, shellHtml, p, related = [], c = null, _blogPkgs = [], 
   // Todas comparten fecha, horario y cupo. Por defecto queda elegida la más barata (la del "a partir de").
   const opts = optionsOf(p), best = cheapestOption(opts);
   const unitNum = best ? best.cents / 100 : Number(parsePrice(p.price)), unitC = Number.isFinite(unitNum) && unitNum > 0 ? Math.round(unitNum * 100) : 0; // precio por persona en centavos (mismo cálculo que createBooking)
-  const payPix = bk.pay === "pix" && pixEnabled(env); // el paquete cobra con Pix y el servidor tiene Mercado Pago configurado
+  const payPix = bk.pay === "pix" && pixEnabled(env); // el paquete cobra online y el servidor tiene el cobro Pix configurado (Woovi o Mercado Pago)
+  const payMp = bk.pay === "pix" && !!(extra && extra.mpOn); // además, en español: Mercado Pago Argentina (pesos)
   const BT = pick(L.lang,
     { send: "Reservar minha vaga", legal: payPix ? "Sua vaga fica reservada por alguns minutos. Nenhuma cobrança neste passo: depois você paga com Pix ou confirma pelo WhatsApp." : "Sua vaga fica reservada por alguns minutos enquanto você confirma. Nenhuma cobrança neste passo." },
-    { send: "Reservar mi lugar", legal: payPix ? "Tu lugar queda retenido unos minutos. En este paso no se cobra nada: después podés pagar con Pix o confirmar por WhatsApp." : "Tu lugar queda retenido unos minutos mientras confirmás. En este paso no se cobra nada." },
+    { send: "Reservar mi lugar", legal: payMp ? `Tu lugar queda retenido unos minutos. En este paso no se cobra nada: después pagás con Mercado Pago${payPix ? " o Pix" : ""}, o confirmás por WhatsApp.` : payPix ? "Tu lugar queda retenido unos minutos. En este paso no se cobra nada: después podés pagar con Pix o confirmar por WhatsApp." : "Tu lugar queda retenido unos minutos mientras confirmás. En este paso no se cobra nada." },
     { send: "Hold my spot", legal: payPix ? "Your spot is held for a few minutes. Nothing is charged at this step: then you can pay with Pix or confirm on WhatsApp." : "Your spot is held for a few minutes while you confirm. Nothing is charged at this step." });
   // Reserva con fecha: el botón no abre WhatsApp (crea la reserva con retención), así que lleva ícono de calendario y color primario.
   const BOOK_ICON = '<svg class="size-5 shrink-0" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
@@ -334,7 +336,7 @@ ${phoneField}
 <p data-sent-body class="m-0 mt-2 text-[0.95rem] leading-relaxed text-mute"></p>
 <div data-booking hidden class="mt-4 rounded-lg bg-mist p-4 text-left"><p data-ref class="m-0 text-sm font-semibold leading-snug text-ink"></p><p data-hold class="m-0 mt-1 font-display text-3xl font-semibold text-primary" role="timer"></p><p data-hold-note class="m-0 mt-1 text-sm leading-snug text-mute"></p></div>
 <dl data-detail hidden class="m-0 mt-4 grid gap-2.5 rounded-lg bg-mist p-4 text-left text-sm"><div class="flex justify-between gap-4"><dt data-dl="pkg" class="text-mute"></dt><dd data-dv="pkg" class="m-0 text-right font-semibold text-ink"></dd></div><div class="flex justify-between gap-4"><dt data-dl="date" class="text-mute"></dt><dd data-dv="date" class="m-0 text-right font-semibold text-ink"></dd></div><div class="flex justify-between gap-4" data-time-row hidden><dt data-dl="time" class="text-mute"></dt><dd data-dv="time" class="m-0 text-right font-semibold text-ink"></dd></div><div class="gvd-it" hidden><dt data-dl="itin" class="text-mute"></dt><dd data-dv="itin" class="m-0 font-semibold text-ink"></dd></div><div class="flex justify-between gap-4"><dt data-dl="pax" class="text-mute"></dt><dd data-dv="pax" class="m-0 text-right font-semibold text-ink"></dd></div><div class="flex justify-between gap-4"><dt data-dl="total" class="text-mute"></dt><dd data-dv="total" class="m-0 text-right font-semibold text-ink"></dd></div><div class="flex justify-between gap-4"><dt data-dl="ref" class="text-mute"></dt><dd data-dv="ref" class="m-0 text-right font-semibold text-ink"></dd></div></dl><p data-next hidden class="m-0 mt-4 text-center text-sm font-semibold leading-snug text-primary"></p>
-<div data-pay hidden class="mt-4 text-left"><button type="button" data-pay-btn class="tw-btn tw-btn--primary min-h-14 w-full text-base"><span></span></button><div data-pix hidden class="rounded-lg border border-ink/20 p-4 text-center"><p data-pix-amount class="m-0 font-display text-2xl font-semibold text-primary"></p><p class="m-0 mt-1 text-sm leading-snug text-mute">${esc(PXT.scan)}</p><p class="m-0 mt-1 text-xs leading-snug text-mute">${esc(PXT.steps)}</p><img data-pix-qr alt="Pix QR" width="192" height="192" class="mx-auto mt-3 size-48 rounded bg-white"><input data-pix-code readonly aria-label="${esc(PXT.copy)}" class="tw-field mt-3 text-xs" value=""><button type="button" data-pix-copy class="tw-btn tw-btn--line mt-2 min-h-12 w-full"><span>${esc(PXT.copy)}</span></button><p data-pix-wait role="status" aria-live="polite" class="m-0 mt-3 text-sm font-semibold leading-snug text-primary"></p></div></div>
+<div data-pay hidden class="mt-4 text-left">${payMp ? '<button type="button" data-mp-btn hidden class="tw-btn tw-btn--primary min-h-14 w-full text-base"><span></span></button><p data-mp-note hidden class="m-0 mb-3 mt-1.5 text-center text-xs text-mute">En pesos argentinos: tarjeta de crédito o débito, o dinero en Mercado Pago.</p>' : ""}<button type="button" data-pay-btn class="tw-btn tw-btn--primary min-h-14 w-full text-base"><span></span></button><div data-pix hidden class="rounded-lg border border-ink/20 p-4 text-center"><p data-pix-amount class="m-0 font-display text-2xl font-semibold text-primary"></p><p class="m-0 mt-1 text-sm leading-snug text-mute">${esc(PXT.scan)}</p><p class="m-0 mt-1 text-xs leading-snug text-mute">${esc(PXT.steps)}</p><img data-pix-qr alt="Pix QR" width="192" height="192" class="mx-auto mt-3 size-48 rounded bg-white"><input data-pix-code readonly aria-label="${esc(PXT.copy)}" class="tw-field mt-3 text-xs" value=""><button type="button" data-pix-copy class="tw-btn tw-btn--line mt-2 min-h-12 w-full"><span>${esc(PXT.copy)}</span></button><p data-pix-wait role="status" aria-live="polite" class="m-0 mt-3 text-sm font-semibold leading-snug text-primary"></p></div></div>
 <a data-wa-again data-gv-nolog href="#" target="_blank" rel="noopener" class="tw-btn tw-btn--wa mt-5 min-h-14 w-full">${WA_ICON}<span>${esc(L.sentOpen)}</span></a>
 <a data-ics hidden href="#" class="tw-btn tw-btn--line mt-3 min-h-12 w-full"><span></span></a>
 <button type="button" data-release hidden class="tw-link mt-1 min-h-11 cursor-pointer border-0 bg-transparent px-4 text-sm font-semibold text-mute"></button>
@@ -377,7 +379,8 @@ ${phoneField}
     { book: bk.enabled ? "See available dates" : "Check availability", pix: "Secure payment with Pix", inst: "Instant booking", nopay: "Pick the date first, pay afterwards", lang: "Personal support on WhatsApp", ask: "Questions? Message us on WhatsApp", close: "Close",
         best: "Best price on the market", bestP: "Cheaper than buying at the venue", box: "At the box office", save: "You save", per: "per person", pax: "People", adults: "Adults", total: "Total", choose: "Choose your option", proof: "Over 100,000 travelers since 2006", less: "Fewer people", more: "More people", kids: "Children", kidsH: "Up to 17 years old", kLess: "Fewer children", kMore: "More children", age: "Age", child: "Child {n}", less1: "Under 1 year", one: "1 year", yrs: "{n} years", askAge: "Enter the age: children pay less", kidsTab: "Up to 17 years old · price depends on age" });
   const TICK = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-  const ticks = [payPix && TR.pix, bk.enabled && TR.inst, bk.enabled && TR.nopay, TR.lang].filter(Boolean);
+  if (payMp) TR.pix = payPix ? "Pago seguro con Mercado Pago o Pix" : "Pago seguro con Mercado Pago";
+  const ticks = [(payPix || payMp) && TR.pix, bk.enabled && TR.inst, bk.enabled && TR.nopay, TR.lang].filter(Boolean);
   // Ahorro: contra el precio anterior y, si el panel lo tiene, contra la boletería del lugar (misma moneda).
   const numP = (x) => Number(parsePrice(x)) || 0, curP = (x) => String(x || "").match(/^[^\d]*/)[0].trim();
   const baseP = best ? best.price : p.price, baseOld = best ? best.old : p.price_old;
@@ -413,7 +416,7 @@ ${phoneField}
   const BI = { star: '<path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z"/>', shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>' };
   const benef = [
     isBest && ["star", TR.best, saveBox ? `${TR.box}: ${boxP} · ${TR.save} ${money(saveBox)}` : TR.bestP, true],
-    payPix && ["shield", TR.pix, pick(lg, "Você paga em reais, sem surpresas", "Pagás en reales, sin sorpresas", "You pay in Brazilian reais, no surprises")],
+    (payPix || payMp) && ["shield", TR.pix, payMp ? (payPix ? "En pesos con Mercado Pago, o en reales con Pix" : "En pesos, con tarjeta o dinero en Mercado Pago") : pick(lg, "Você paga em reais, sem surpresas", "Pagás en reales, sin sorpresas", "You pay in Brazilian reais, no surprises")],
     bk.enabled && ["bolt", TR.inst, pick(lg, `Seguramos sua vaga por ${holdMinutes(env)} minutos, sem cobrar nada`, `Te guardamos el lugar ${holdMinutes(env)} minutos, sin cobrar nada`, `We hold your spot for ${holdMinutes(env)} minutes, free of charge`)],
     ["chat", TR.lang, TR.proof],
   ].filter(Boolean);
@@ -837,7 +840,9 @@ async function handlePt(ctx) {
           const g = await placesData(env).catch(() => null);
           const gBlock = await googleBlock(env, "reviews").catch(() => "");
           const fotosCli = await rows(env, PHOTOS_SQL + " LIMIT 8");
-          extra = { parts: slugs.map((x) => bySlug.get(x)).filter(Boolean), inBundles, sub, items, quote: items.length ? bundleQuote(p, items) : null, g, gBlock, fotosCli };
+          // Mercado Pago Argentina (pesos): solo en la ficha en español, con el token cargado y la cotización puesta en el panel.
+          const mpOn = reqLang === ES && mparEnabled(env) && (await mparRate(env.DB).catch(() => 0)) > 0;
+          extra = { parts: slugs.map((x) => bySlug.get(x)).filter(Boolean), inBundles, sub, items, quote: items.length ? bundleQuote(p, items) : null, g, gBlock, fotosCli, mpOn };
         } else if (reqLang === PT) extra = { adj: await adjacentFor(env, p) }; // anterior / siguiente (los títulos están en portugués: no se muestran en /es/ ni /en/)
         const relPk = isPost ? null : loc(await relatedPkgsFor(env, p, [...extra.parts, ...extra.inBundles].map((x) => x.slug)));
         if (!isPost && trm) { extra.parts = loc(extra.parts); extra.inBundles = loc(extra.inBundles); if (extra.sub) extra.sub = catL(extra.sub); }

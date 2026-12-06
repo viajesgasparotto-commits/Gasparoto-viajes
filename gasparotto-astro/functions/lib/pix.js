@@ -98,11 +98,12 @@ export async function syncPayment(db, env, paymentId) {
 }
 
 // La reserva pasa a pagada comprobando el cupo; si el día se llenó mientras tanto (pago tardío) igual se registra: el dinero ya entró.
-async function markPaid(db, env, b) {
+export async function markPaid(db, env, b, via = "pix") {
   const bid = b.id;
   if (b.status === "pagada") return { paid: true, id: bid };
+  await db.prepare("UPDATE bookings SET paid_with=? WHERE id=?").bind(via, bid).run().catch(() => {});
   const r = await setBookingStatus(db, env, bid, "pagada");
-  if (!r.ok) await db.prepare("UPDATE bookings SET status='pagada', hold_until='', message=TRIM(COALESCE(message,'') || ' [Pago Pix recibido sin cupo: revisar o reembolsar]'), updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(bid).run();
+  if (!r.ok) await db.prepare("UPDATE bookings SET status='pagada', hold_until='', message=TRIM(COALESCE(message,'') || ' [Pago online recibido sin cupo: revisar o reembolsar]'), updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(bid).run();
   await db.prepare("UPDATE bookings SET paid_at=CURRENT_TIMESTAMP WHERE id=? AND (paid_at IS NULL OR paid_at='')").bind(bid).run();
   // Paquete que combina servicios: si no hubo cupo para alguno, la plata ya entró igual; los servicios quedan pagados para que el equipo lo resuelva.
   if (!r.ok) await db.prepare("UPDATE bookings SET status='pagada', hold_until='', updated_at=CURRENT_TIMESTAMP WHERE parent_id=?").bind(bid).run();

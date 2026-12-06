@@ -172,4 +172,71 @@ console.log("✓ modo de reserva: por defecto WhatsApp; Pix solo si el paquete l
   console.log("✓ Woovi: cobro en centavos con QR y copia e cola; solo confirma COMPLETED, con la referencia y el monto de la reserva");
 }
 
+// 10) Mercado Pago Argentina (pesos, desde /es/): preferencia con el total × cotización; confirma solo con referencia, ARS y monto
+{
+  const mpar = await import("../functions/lib/mpar.js");
+  const prefs = new Map(), pays = [], prev = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url), m = init.method || "GET";
+    const res = (o, st = 200) => ({ ok: st < 300, status: st, json: async () => o });
+    if (!u.startsWith("https://api.mercadopago.com") || init.headers?.authorization !== "Bearer AR-TOKEN") return prev(url, init);
+    if (u.endsWith("/checkout/preferences") && m === "POST") {
+      const b = JSON.parse(init.body), id = "pref-" + (prefs.size + 1);
+      assert.equal(b.items[0].currency_id, "ARS"); assert.equal(b.binary_mode, true); assert.ok(b.expires && b.expiration_date_to);
+      assert.ok(b.notification_url.endsWith("/api/pay/mpar") && b.back_urls.success.includes("/api/book/gracias?id="));
+      prefs.set(id, b); return res({ id, init_point: "https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=" + id }, 201);
+    }
+    const pu = u.match(/\/checkout\/preferences\/([^/?]+)$/);
+    if (pu && m === "PUT") { prefs.get(decodeURIComponent(pu[1])).expired = true; return res({}); }
+    const g = u.match(/\/v1\/payments\/(\d+)$/);
+    if (g && m === "GET") { const x = pays.find((q) => q.id === +g[1]); return x ? res(x) : res({}, 404); }
+    const q = u.match(/\/v1\/payments\/search\?external_reference=([^&]+)/);
+    if (q) return res({ results: pays.filter((x) => x.external_reference === decodeURIComponent(q[1])) });
+    return res({}, 500);
+  };
+  const ea = { MPAR_ACCESS_TOKEN: "AR-TOKEN", SITE_URL: "https://gasparottoviajes.com" };
+  assert.equal(mpar.canPayMpar({}, { currency: "BRL", total: 50000 }, 200), false, "sin token no se ofrece");
+  assert.equal(mpar.canPayMpar(ea, { currency: "BRL", total: 50000 }, 0), false, "sin cotización no se ofrece");
+  assert.equal(await mpar.mparRate(db), 0);
+  assert.equal(await mpar.setMparRate(db, "abc"), false);
+  assert.equal(await mpar.setMparRate(db, 210.5), true); assert.equal(await mpar.mparRate(db), 210.5);
+  assert.equal(mpar.toArsCents(15000, 210.5), 3157500, "R$ 150 × 210,5 = $ 31.575");
+  await db.prepare("UPDATE bookings SET status='cancelada'").run();
+  const ab = await createBooking(db, ea, p, { ...who, pax: 2 }); // R$ 500
+  const ax = await mpar.createMpar(db, ea, await row(ab.id), p, 210.5);
+  assert.ok(ax.ok && /^https:\/\/www\.mercadopago\.com\.ar\//.test(ax.url)); assert.equal(ax.amount, 105250);
+  assert.equal([...prefs.values()][0].items[0].unit_price, 105250);
+  const ar = await db.prepare("SELECT mpar_ref, mpar_amount FROM bookings WHERE id=?").bind(ab.id).first();
+  assert.match(ar.mpar_ref, /^gvar-\d+-/); assert.equal(ar.mpar_amount, 10525000);
+  assert.equal((await mpar.createMpar(db, ea, await row(ab.id), p, 210.5)).url, ax.url, "segunda llamada reutiliza la preferencia"); assert.equal(prefs.size, 1);
+  // sin pago todavía: pendiente
+  assert.equal((await mpar.syncMparRef(db, ea, ar.mpar_ref)).paid, false);
+  // pago rechazado, en otra moneda, por menos plata o de otra reserva: no confirma
+  pays.push({ id: 9001, status: "rejected", currency_id: "ARS", transaction_amount: 105250, external_reference: ar.mpar_ref });
+  assert.equal((await mpar.syncMparPayment(db, ea, 9001)).paid, false);
+  pays.push({ id: 9002, status: "approved", currency_id: "BRL", transaction_amount: 105250, external_reference: ar.mpar_ref });
+  assert.equal((await mpar.syncMparPayment(db, ea, 9002)).status, "amount_mismatch");
+  pays.push({ id: 9003, status: "approved", currency_id: "ARS", transaction_amount: 100, external_reference: ar.mpar_ref });
+  assert.equal((await mpar.syncMparPayment(db, ea, 9003)).status, "amount_mismatch");
+  pays.push({ id: 9004, status: "approved", currency_id: "ARS", transaction_amount: 105250, external_reference: `gvar-${ab.id}-otrotoke` });
+  assert.equal((await mpar.syncMparPayment(db, ea, 9004)).paid, false);
+  assert.equal((await db.prepare("SELECT status FROM bookings WHERE id=?").bind(ab.id).first()).status, "pendiente");
+  // aprobado y correcto (lo encuentra la búsqueda por referencia, como cuando la ficha consulta el estado): pagada con Mercado Pago
+  pays.length = 0; pays.push({ id: 9005, status: "approved", currency_id: "ARS", transaction_amount: 105250, external_reference: ar.mpar_ref });
+  assert.equal((await mpar.syncMparRef(db, ea, ar.mpar_ref)).paid, true);
+  const ad = await db.prepare("SELECT status, paid_at, paid_with FROM bookings WHERE id=?").bind(ab.id).first();
+  assert.equal(ad.status, "pagada"); assert.ok(ad.paid_at); assert.equal(ad.paid_with, "mercadopago");
+  // firma del aviso
+  const ew2 = { ...ea, MPAR_WEBHOOK_SECRET: "sek" }, ts = "1700000000";
+  const sig = createHmac("sha256", "sek").update(`id:9005;request-id:rq1;ts:${ts};`).digest("hex");
+  const req = (v) => ({ headers: { get: (k) => ({ "x-signature": `ts=${ts},v1=${v}`, "x-request-id": "rq1" })[k] || null } });
+  assert.equal(await mpar.verifyMparWebhook(ew2, req(sig), "9005"), true);
+  assert.equal(await mpar.verifyMparWebhook(ew2, req("00" + sig.slice(2)), "9005"), false);
+  // liberar la reserva vence la preferencia
+  await mpar.cancelMpar(ea, "pref-1"); assert.ok(prefs.get("pref-1").expired);
+  await mpar.setMparRate(db, 0);
+  globalThis.fetch = prev;
+  console.log("✓ Mercado Pago Argentina: total × cotización en pesos, preferencia reutilizable; solo confirma aprobado, en ARS, por el monto y con la referencia de la reserva");
+}
+
 console.log("\nTodo OK");

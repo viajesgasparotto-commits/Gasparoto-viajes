@@ -144,7 +144,9 @@ const MIGRATIONS = {
   // Fase 2: datos de contacto y clave de la reserva (bases creadas con la fase 1 no los tienen)
   // Fase 3 (cobro con Pix): código copia-e-cola, imagen del QR (base64) y momento del pago. payment_ref ya existía (id del pago en Mercado Pago).
   // option_name: opción elegida (ej. "Platea VIP") cuando el producto tiene opciones con precio (meta.options).
-  bookings: { option_name: "TEXT DEFAULT ''", time: "TEXT DEFAULT ''", adults: "INTEGER DEFAULT 0", children: "INTEGER DEFAULT 0", child_ages: "TEXT DEFAULT ''", message: "TEXT DEFAULT ''", token: "TEXT DEFAULT ''", updated_at: "TEXT DEFAULT ''", pix_code: "TEXT DEFAULT ''", pix_qr: "TEXT DEFAULT ''", paid_at: "TEXT DEFAULT ''", parent_id: "INTEGER DEFAULT 0" },
+  bookings: { option_name: "TEXT DEFAULT ''", time: "TEXT DEFAULT ''", adults: "INTEGER DEFAULT 0", children: "INTEGER DEFAULT 0", child_ages: "TEXT DEFAULT ''", message: "TEXT DEFAULT ''", token: "TEXT DEFAULT ''", updated_at: "TEXT DEFAULT ''", pix_code: "TEXT DEFAULT ''", pix_qr: "TEXT DEFAULT ''", paid_at: "TEXT DEFAULT ''", parent_id: "INTEGER DEFAULT 0",
+    // Mercado Pago Argentina (Checkout Pro, en pesos, solo desde /es/): referencia propia, id de la preferencia, monto en centavos de peso y enlace de pago.
+    mpar_ref: "TEXT DEFAULT ''", mpar_pref: "TEXT DEFAULT ''", mpar_amount: "INTEGER DEFAULT 0", mpar_url: "TEXT DEFAULT ''", paid_with: "TEXT DEFAULT ''" },
 };
 
 let done = false;

@@ -46,3 +46,9 @@ r = await get("/blog/n5/"); assert.equal(r.headers.get("x-edge-cache"), null); a
 console.log("✓ al editar en el panel, la entrada se ve nueva de inmediato");
 r = await get("/blog/pagina/4/"); assert.equal(r.status, 404); console.log("✓ página inexistente sigue dando 404 y no se guarda");
 assert.ok(!store.has("https://x.test/blog/pagina/4/"));
+// A/B de la portada: la visita queda contada con su variante (antes se guardaba sin variante y el panel mostraba 0 visitas por variante).
+const ga = (ck) => onRequest({ request: new Request("https://x.test/", { headers: { "user-agent": "Mozilla/5.0", cookie: ck } }), env, next: async () => new Response("n", { status: 404 }) });
+r = await ga("gv_ab=b"); assert.equal(r.status, 200); await ga("gv_ab=a"); await ga("gv_ab=b"); await new Promise((ok) => setTimeout(ok, 20));
+const byV = Object.fromEntries(db.prepare("SELECT variant, SUM(n) n FROM page_views WHERE path='/' GROUP BY variant").all().map((x) => [x.variant, x.n]));
+assert.deepEqual([byV.a, byV.b, byV[""]], [1, 2, undefined], JSON.stringify(byV));
+console.log("✓ portada: cada visita se cuenta con su variante del A/B");

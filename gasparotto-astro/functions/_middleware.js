@@ -733,7 +733,7 @@ async function handlePt(ctx) {
     // A/B del botón principal: la variante se fija con cookie (así la misma persona siempre ve lo mismo).
     const cur = (request.headers.get("cookie") || "").match(/gv_ab=([ab])/)?.[1];
     const v = cur || (Math.random() < 0.5 ? "a" : "b");
-    ctx.ab = v;
+    if (ctx.stat) ctx.stat.ab = v; // ctx llega copiado ({...ctx}): la variante vuelve por este objeto compartido
     const blogHead = `<div data-fx="up" class="mb-12 flex flex-wrap items-end justify-between gap-x-8 gap-y-3"><h2 class="m-0 font-display text-h2 font-semibold text-ink">${esc(tr(env).blog)}</h2><a href="/blog/" class="tw-link font-semibold text-primary">${esc(pick(L.lang, "Ver todo o blog", "Ver todo el blog", "See the whole blog"))}</a></div>`;
     // Fotos de clientes (franja "Nossos clientes"): también se guardan 60 s; al subir o borrar una foto se limpia la caché.
     const fotos = await memoize("clientes", 60e3, () => rows(env, PHOTOS_SQL + " LIMIT 8"), () => true);
@@ -950,6 +950,7 @@ export async function onRequest(ctx) {
   initBrand(ctx.env, new URL(ctx.request.url).origin);
   initLayout(ctx.env);
   const url0 = new URL(ctx.request.url);
+  ctx.stat = {};
   await offersTick(ctx.env, url0.origin);
   // Páginas públicas de contenido: si hay copia reciente (60 s) se sirve sin tocar D1; si no, se arma y se guarda.
   // El caché se arma por ruta e ignora el ?query: las páginas con query (buscador, ?categoria=, ?tipo=) se arman siempre.
@@ -963,7 +964,7 @@ export async function onRequest(ctx) {
   if (ctx.request.method === "GET" && res.status === 200) {
     const p = new URL(ctx.request.url).pathname;
     if (p === "/" || VIEW_RE.test(p)) {
-      const job = recordView(ctx.env, ctx.request, p, p === "/" ? ctx.ab : "");
+      const job = recordView(ctx.env, ctx.request, p, p === "/" ? ctx.stat.ab : "");
       if (ctx.waitUntil) ctx.waitUntil(job);
     }
   }

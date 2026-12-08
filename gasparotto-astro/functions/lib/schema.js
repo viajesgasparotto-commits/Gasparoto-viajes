@@ -30,6 +30,10 @@ export const SCHEMA = [
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, prefix TEXT NOT NULL, hash TEXT UNIQUE NOT NULL,
     can_publish INTEGER NOT NULL DEFAULT 0, user_id INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     last_used TEXT DEFAULT '', uses INTEGER NOT NULL DEFAULT 0, revoked INTEGER NOT NULL DEFAULT 0)`,
+  // Copias de notas publicadas antes de que Claude las cambie (conector MCP): permiten volver a una versión anterior. Se guardan las últimas 20 por nota.
+  `CREATE TABLE IF NOT EXISTS post_versions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, data TEXT NOT NULL, by_name TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE INDEX IF NOT EXISTS post_versions_post ON post_versions (post_id, id)`,
   // Redirecciones 301 automáticas cuando se cambia el slug de una entrada ya publicada.
   `CREATE TABLE IF NOT EXISTS redirects (
     from_path TEXT PRIMARY KEY, to_path TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`,
@@ -118,7 +122,9 @@ const MIGRATIONS = {
   packages: { created_by: "INTEGER DEFAULT 0", updated_by: "INTEGER DEFAULT 0", home_order: "INTEGER DEFAULT 0", image_alt: "TEXT DEFAULT ''", seo_title: "TEXT DEFAULT ''", seo_description: "TEXT DEFAULT ''", updated_at: "TEXT DEFAULT ''", featured: "INTEGER DEFAULT 0", details: "TEXT DEFAULT ''", meta: "TEXT DEFAULT ''", video: "TEXT DEFAULT ''",
     // Reserva por fecha (el panel las edita en Disponibilidad, no en el formulario del paquete)
     booking_enabled: "INTEGER DEFAULT 0", min_pax: "INTEGER DEFAULT 1", max_pax: "INTEGER DEFAULT 10", daily_capacity: "INTEGER DEFAULT 20",
-    weekdays: "TEXT DEFAULT '0,1,2,3,4,5,6'", min_advance_days: "INTEGER DEFAULT 1", horizon_days: "INTEGER DEFAULT 180",
+    weekdays: "TEXT DEFAULT '0,1,2,3,4,5,6'", min_advance_days: "INTEGER DEFAULT 1",
+    // Anticipación mínima en horas (además de los días): no se vende una salida que empieza antes de ahora + estas horas. 0 = sin límite por horas.
+    min_advance_hours: "INTEGER DEFAULT 0", horizon_days: "INTEGER DEFAULT 180",
     // Cómo cierra la reserva el cliente: whatsapp (confirma por WhatsApp) | pix (paga online con Pix). Por defecto whatsapp: Pix solo si se elige.
     pay_mode: "TEXT DEFAULT 'whatsapp'",
     // Si el paquete/servicio acepta niños: la ficha pide adultos y niños por separado (0 = solo \"personas\", como siempre)
@@ -149,6 +155,8 @@ const MIGRATIONS = {
     mpar_ref: "TEXT DEFAULT ''", mpar_pref: "TEXT DEFAULT ''", mpar_amount: "INTEGER DEFAULT 0", mpar_url: "TEXT DEFAULT ''", paid_with: "TEXT DEFAULT ''",
     // Idioma de la página desde la que se reservó (pt-BR / es / en): el voucher sale en ese idioma.
     lang: "TEXT DEFAULT ''" },
+  // Conector de Claude: can_edit_live = 1 deja corregir notas ya publicadas (con copia previa) sin poder publicar notas nuevas ni despublicar.
+  api_keys: { can_edit_live: "INTEGER NOT NULL DEFAULT 0" },
 };
 
 let done = false;

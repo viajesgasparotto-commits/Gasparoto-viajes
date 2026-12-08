@@ -28,7 +28,7 @@ async function publicAvail(url, env) {
   const slots = {}; // por horario: { "YYYY-MM-DD": [{ t: "09:00", left: 4 }] }; los horarios ya pasados no se listan
   // Los horarios llenos van con left 0 (el formulario muestra "Sin lugar"); se omiten los ya pasados y los cerrados a mano.
   // Un horario al que le quedan menos lugares que el mínimo por reserva ("full") también va con 0: nadie puede reservarlo, y con left 1 el cliente lo veía habilitado.
-  for (const d of st.days) if (d.st === "open") { days[d.day] = d.left; if (st.cfg.byTime) slots[d.day] = d.slots.filter((x) => x.st !== "past" && x.st !== "closed").map((x) => ({ t: x.t, left: x.st === "full" ? 0 : x.left })); }
+  for (const d of st.days) if (d.st === "open") { days[d.day] = d.left; if (st.cfg.byTime) slots[d.day] = d.slots.filter((x) => x.st !== "past" && x.st !== "closed" && x.st !== "late").map((x) => ({ t: x.t, left: x.st === "full" ? 0 : x.left })); }
   return json({ enabled: true, min_pax: st.cfg.min_pax, max_pax: st.cfg.max_pax, today: st.today, month, from_month: st.today.slice(0, 7), to_month: st.lastOk.slice(0, 7), days, by_time: bundle ? false : st.cfg.byTime, times: !bundle && st.cfg.byTime ? st.cfg.times : [], slots: bundle ? {} : slots, bundle });
 }
 
@@ -363,7 +363,7 @@ export async function manejarReservas({ request, env, url, res, id, method }) {
       const c = st.cfg;
       // Reservas que hoy ocupan cupo (pagadas y pendientes con retención vigente), para el detalle por día del panel.
       const res = (await env.DB.prepare("SELECT id, day, time, pax, adults, children, child_ages, name, phone, status, COALESCE(parent_id, 0) AS parent_id, (SELECT k.title FROM bookings pb JOIN packages k ON k.id=pb.package_id WHERE pb.id=bookings.parent_id) AS via FROM bookings WHERE package_id=? AND day BETWEEN ? AND ? AND (status='pagada' OR (status='pendiente' AND hold_until > datetime('now'))) ORDER BY day, id").bind(p.id, `${month}-01`, `${month}-31`).all()).results;
-      return json({ month, today: st.today, res, config: { enabled: c.enabled, min_pax: c.min_pax, max_pax: c.max_pax, capacity: c.capacity, weekdays: c.weekdays, advance: c.advance, horizon: c.horizon, pay: c.pay, time_flag: c.timeFlag, by_time: c.byTime, times: c.times, time_rows: baseTimes(p), opt_times: optionsOf(p).map((o) => ({ name: o.name, times: o.times.join(", ") })) }, days: st.days });
+      return json({ month, today: st.today, res, config: { enabled: c.enabled, min_pax: c.min_pax, max_pax: c.max_pax, capacity: c.capacity, weekdays: c.weekdays, advance: c.advance, advance_hours: c.advanceHours, horizon: c.horizon, pay: c.pay, time_flag: c.timeFlag, by_time: c.byTime, times: c.times, time_rows: baseTimes(p), opt_times: optionsOf(p).map((o) => ({ name: o.name, times: o.times.join(", ") })) }, days: st.days });
     }
     if (method === "PUT") {
       const b = await request.json().catch(() => ({}));
@@ -432,8 +432,10 @@ export async function manejarReservas({ request, env, url, res, id, method }) {
     if (tb === 1 && !allTimes.length) return json({ error: "Para reservar por horario primero cargá los horarios de salida (sección “Horarios de salida”)." }, 400);
     // Si se apaga el modo por horario y los horarios se borran a la vez, no dejamos un "time_booking" prendido sin horarios: el motor lo ignora, pero el panel lo mostraría tildado.
     const tbSave = sentTimes && !allTimes.length && tb === null ? 0 : tb;
-    const stmts = [env.DB.prepare("UPDATE packages SET booking_enabled=?, min_pax=?, max_pax=?, daily_capacity=?, weekdays=?, min_advance_days=?, horizon_days=?, pay_mode=?, time_booking=COALESCE(?, time_booking) WHERE id=?")
-      .bind(c.enabled ? 1 : 0, c.min_pax, c.max_pax, c.capacity, c.weekdays.join(","), c.advance, c.horizon, c.enabled ? c.pay : "whatsapp", tbSave, pid)];
+    // Horas de anticipación: si el panel no manda el campo (versión vieja en caché), se conserva el valor actual.
+    const advH = b.min_advance_hours === undefined ? null : c.advanceHours;
+    const stmts = [env.DB.prepare("UPDATE packages SET booking_enabled=?, min_pax=?, max_pax=?, daily_capacity=?, weekdays=?, min_advance_days=?, min_advance_hours=COALESCE(?, min_advance_hours), horizon_days=?, pay_mode=?, time_booking=COALESCE(?, time_booking) WHERE id=?")
+      .bind(c.enabled ? 1 : 0, c.min_pax, c.max_pax, c.capacity, c.weekdays.join(","), c.advance, advH, c.horizon, c.enabled ? c.pay : "whatsapp", tbSave, pid)];
     if (sentTimes || sentOpt) stmts.push(env.DB.prepare("UPDATE packages SET meta=? WHERE id=?").bind(JSON.stringify({ ...meta0, ...(sentTimes ? { times } : {}) }), pid));
     // Reservas futuras que quedaron en un horario que ya no existe: siguen valiendo, pero conviene avisar para moverlas desde Reservas.
     let orphans = 0;

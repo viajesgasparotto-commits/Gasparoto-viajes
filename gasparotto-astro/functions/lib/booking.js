@@ -14,6 +14,8 @@ export const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || "") && !Number.isNaN
 export const todayBA = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 // Hora actual "HH:MM" en Buenos Aires / Brasilia (UTC-3): para no vender un horario de hoy que ya salió.
 export const nowTimeBA = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(11, 16);
+// "YYYY-MM-DD HH:MM" de Buenos Aires dentro de h horas: el primer momento de salida que todavía se vende con anticipación mínima en horas.
+export const cutoffBA = (h) => new Date(Date.now() - 3 * 3600e3 + h * 3600e3).toISOString().slice(0, 16).replace("T", " ");
 export const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 export function parseWeekdays(v) {
@@ -86,6 +88,7 @@ export function bookingConfig(p = {}) {
     capacity: num(p.daily_capacity, 20, 1, 9999),
     weekdays: p.weekdays == null || p.weekdays === "" ? WEEKDAYS_ALL : parseWeekdays(p.weekdays),
     advance: num(p.min_advance_days, 1, 0, 365),
+    advanceHours: num(p.min_advance_hours, 0, 0, 168), // además de los días: horas mínimas entre la reserva y la salida
     horizon: num(p.horizon_days, 180, 1, 730),
     pay: p.pay_mode === "pix" ? "pix" : "whatsapp", // cómo cierra la reserva: confirmando por WhatsApp o pagando online con Pix
     // Reserva por horario: times = horarios de la ficha (meta.times); byTime solo si está prendido Y hay horarios (si no, se reserva por día como siempre).
@@ -96,7 +99,8 @@ export function bookingConfig(p = {}) {
   return cfg;
 }
 
-// Estado de cada día de un mes (YYYY-MM). st: open | full | closed | off (día de semana apagado) | late (dentro de la anticipación mínima)
+// Estado de cada día de un mes (YYYY-MM). st: open | full | closed | off (día de semana apagado) | late (dentro de la anticipación mínima,
+// en días o en horas: con horas, cuenta la hora de salida; si se reserva por día, el primer horario de la ficha o, sin horarios, el comienzo del día)
 // | beyond (más allá del horizonte) | past.
 // Con reserva por horario (cfg.byTime) cada día trae además slots: [{ t, booked, left, st }] (st: open | full | past); el cupo (cap) vale POR horario,
 // y left del día = el mayor cupo libre entre sus horarios abiertos. Las reservas viejas sin hora (time = '') cuentan contra todos los horarios del día.
@@ -123,8 +127,9 @@ export async function monthState(db, p, month) {
     if (cfg.byTime) usedT.set(`${r.day}|${r.time || ""}`, r.n);
   }
   for (const r of closedR.results) closedT.add(`${r.day}|${r.time}`);
-  const nowT = nowTimeBA();
+  const nowT = nowTimeBA(), cut = cfg.advanceHours > 0 ? cutoffBA(cfg.advanceHours) : "";
   const firstOk = addDays(today, cfg.advance), lastOk = addDays(today, cfg.horizon);
+  const dep0 = cfg.times.length ? [...cfg.times].sort()[0] : "00:00"; // salida de referencia cuando se reserva por día
   const days = [];
   for (let d = 1; d <= last; d++) {
     const day = `${month}-${pad(d)}`, e = ex.get(day), wd = new Date(day + "T00:00:00Z").getUTCDay();
@@ -134,15 +139,17 @@ export async function monthState(db, p, month) {
       const legacy = usedT.get(`${day}|`) || 0;
       slots = cfg.times.map((t) => {
         const b = (usedT.get(`${day}|${t}`) || 0) + legacy, l = Math.max(0, cap - b);
-        return { t, booked: b, left: l, st: day === today && t <= nowT ? "past" : closedT.has(`${day}|${t}`) ? "closed" : l < cfg.min_pax ? "full" : "open" };
+        return { t, booked: b, left: l, st: day === today && t <= nowT ? "past" : cut && `${day} ${t}` < cut ? "late" : closedT.has(`${day}|${t}`) ? "closed" : l < cfg.min_pax ? "full" : "open" };
       });
-      left = Math.max(0, ...slots.filter((x) => x.st !== "past" && x.st !== "closed").map((x) => x.left));
+      left = Math.max(0, ...slots.filter((x) => x.st !== "past" && x.st !== "closed" && x.st !== "late").map((x) => x.left));
     }
+    // Anticipación en horas: por horario, el día queda "late" si ningún horario se puede vender todavía por las horas; por día, si la salida de referencia ya no llega.
+    const lateH = !!cut && (cfg.byTime ? slots.some((x) => x.st === "late") && !slots.some((x) => x.st === "open" || x.st === "full") : `${day} ${dep0}` < cut);
     let st = "open";
     if (day < today) st = "past";
     else if (e && e.closed) st = "closed";
     else if (!e && !cfg.weekdays.includes(wd)) st = "off";
-    else if (day < firstOk) st = "late";
+    else if (day < firstOk || lateH) st = "late";
     else if (day > lastOk) st = "beyond";
     else if (left < cfg.min_pax) st = "full";
     days.push({ day, st, cap, booked, left, slots, ex: e ? (e.closed ? "closed" : "open") : "", custom: !!(e && e.capacity != null) });
@@ -215,6 +222,7 @@ export async function createBooking(db, env, p, { day, time, pax, adults, childr
   if (!d || d.st !== "open") return { code: "unavailable", error: "Esa fecha no está disponible.", status: 409 };
   const slot = cfg.byTime ? d.slots.find((x) => x.t === time) : null;
   if (cfg.byTime && (!slot || slot.st === "past" || slot.st === "closed")) return { code: "unavailable", error: "Ese horario no está disponible.", status: 409 };
+  if (slot && slot.st === "late") return { code: "unavailable", error: `Ese horario se reserva con al menos ${cfg.advanceHours} h de anticipación. Elegí otro horario u otro día.`, status: 409 };
   const free = slot ? slot.left : d.left;
   if (pax > free) return { code: "full", error: "Ya no quedan lugares para esa cantidad de personas.", left: free, status: 409 };
   // Freno a quien acapara cupo sin pagar: máximo 3 retenciones vigentes por teléfono.

@@ -47,8 +47,10 @@ function guide(env, key) {
     `Conector del blog y de los paquetes y servicios de ${env.BRAND_NAME || "la agencia"} (${String(env.SITE_URL || "").replace(/\/$/, "")}).`,
     pt ? "El público es brasileño: escribí las notas en portugués de Brasil, salvo que te pidan otro idioma." : "Escribí las notas en español rioplatense, salvo que te pidan otro idioma.",
     key.can_publish
-      ? "Esta clave PUEDE publicar. Aun así, creá las notas como borrador y publicá solo si la persona lo pide explícitamente."
-      : "Esta clave crea y edita SOLO borradores: no puede publicar ni modificar notas ya publicadas. Avisale a la persona que revise el borrador en el panel (Blog) y lo publique desde ahí.",
+      ? "Esta clave PUEDE publicar y corregir notas publicadas. Aun así, creá las notas como borrador y publicá solo si la persona lo pide explícitamente."
+      : key.can_edit_live
+        ? "Esta clave crea borradores y PUEDE corregir notas ya publicadas: los cambios en una nota publicada se ven en el sitio enseguida, así que hacelos solo si la persona lo pide y cambiá solo lo que pidió. Antes de cada cambio se guarda una copia: con blog_versiones_entrada y blog_restaurar_version se vuelve atrás. No puede publicar notas nuevas ni despublicar."
+        : "Esta clave crea y edita SOLO borradores: no puede publicar ni modificar notas ya publicadas. Avisale a la persona que revise el borrador en el panel (Blog) y lo publique desde ahí.",
     "Antes de escribir: mirá las categorías (blog_listar_categorias) y las notas existentes (blog_listar_entradas) para no repetir temas; usá sitio_listar_paquetes para enlazar 2 o 3 paquetes o servicios relacionados con enlaces internos (/paquetes/<slug>/).",
     "Formato del contenido (HTML): párrafos <p>, secciones con <h2> (al menos 3) y <h3> si hace falta, listas <ul>/<ol>, <strong>, enlaces <a href>. No pongas <h1> (el título va aparte) ni estilos en línea.",
     'Cuadros del sitio: <div class="gvb-dato"><strong>Dato útil</strong><p>…</p></div> y <div class="gvb-tip"><strong>Dica da agência</strong><p>…</p></div>. Cita destacada: <blockquote><p>…</p></blockquote>.',
@@ -108,12 +110,24 @@ const POST_FIELDS = {
   fecha_publicacion: STR("YYYY-MM-DD para programarla (opcional). Vacía = cuando se publique."),
   publicar: { type: "boolean", description: "true = publicar ya. Solo funciona si la clave puede publicar y la persona lo pidió. Por defecto, borrador." },
 };
+// Corregir notas ya publicadas: claves que pueden publicar o con el permiso "corrige publicadas".
+const canLive = (key) => !!(key && (key.can_publish || key.can_edit_live));
+const VERSION_FIELDS = ["slug", "title", "excerpt", "content", "image", "image_alt", "category", "seo_title", "seo_description", "legacy_id", "related_ids", "video"];
+async function saveVersion(db, post, by) {
+  const data = {}; for (const k of VERSION_FIELDS) data[k] = post[k] == null ? "" : post[k];
+  const r = await db.prepare("INSERT INTO post_versions (post_id, data, by_name) VALUES (?,?,?)").bind(post.id, JSON.stringify(data), String(by || "").slice(0, 120)).run();
+  await db.prepare("DELETE FROM post_versions WHERE post_id=? AND id NOT IN (SELECT id FROM post_versions WHERE post_id=? ORDER BY id DESC LIMIT 20)").bind(post.id, post.id).run().catch(() => {});
+  return r.meta?.last_row_id || 0;
+}
+
 export const TOOLS = [
   { name: "blog_listar_categorias", title: "Categorías del blog", description: "Lista las categorías del blog (clave, nombre y cuántas notas tiene cada una).", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } },
   { name: "blog_listar_entradas", title: "Notas del blog", description: "Lista notas del blog (id, título, estado, categoría, fecha y dirección). Sirve para no repetir temas y para enlazar notas entre sí.", inputSchema: { type: "object", properties: { buscar: STR("Texto a buscar en el título o la dirección (opcional)."), estado: { type: "string", enum: ["todas", "publicadas", "borradores", "programadas"], description: "Por defecto, todas." }, limite: { type: "integer", minimum: 1, maximum: 100, description: "Máximo de resultados (por defecto 30)." } } }, annotations: { readOnlyHint: true } },
   { name: "blog_ver_entrada", title: "Ver una nota", description: "Devuelve una nota completa (incluido el HTML del contenido) por id o por dirección.", inputSchema: { type: "object", properties: { id: { type: "integer" }, slug: STR("Dirección de la nota.") } }, annotations: { readOnlyHint: true } },
   { name: "blog_crear_entrada", title: "Crear una nota", description: "Crea una nota del blog. Queda como BORRADOR salvo que la clave pueda publicar y 'publicar' sea true. Devuelve el id, la dirección y el enlace para editarla en el panel.", inputSchema: { type: "object", properties: POST_FIELDS, required: ["titulo", "contenido"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false } },
-  { name: "blog_editar_entrada", title: "Editar una nota", description: "Cambia solo los campos que mandes de una nota existente. Con una clave 'solo borradores' únicamente se pueden editar borradores.", inputSchema: { type: "object", properties: { id: { type: "integer", description: "Id de la nota (de blog_listar_entradas)." }, ...POST_FIELDS }, required: ["id"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
+  { name: "blog_editar_entrada", title: "Editar una nota", description: "Cambia solo los campos que mandes de una nota existente. Con una clave 'solo borradores' únicamente se pueden editar borradores; con 'corrige publicadas' o 'puede publicar' también las publicadas (el cambio se ve enseguida y antes se guarda una copia de la versión anterior).", inputSchema: { type: "object", properties: { id: { type: "integer", description: "Id de la nota (de blog_listar_entradas)." }, ...POST_FIELDS }, required: ["id"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
+  { name: "blog_versiones_entrada", title: "Versiones anteriores de una nota", description: "Lista las copias guardadas de una nota publicada (se guarda una antes de cada cambio hecho desde Claude): id de la versión, fecha, título y quién la cambió.", inputSchema: { type: "object", properties: { id: { type: "integer", description: "Id de la nota." } }, required: ["id"] }, annotations: { readOnlyHint: true } },
+  { name: "blog_restaurar_version", title: "Volver a una versión anterior", description: "Deja la nota como estaba en una versión anterior (de blog_versiones_entrada). Antes guarda una copia de cómo está ahora, así que también se puede deshacer. No cambia si está publicada o no.", inputSchema: { type: "object", properties: { id: { type: "integer", description: "Id de la nota." }, version: { type: "integer", description: "Id de la versión (de blog_versiones_entrada)." } }, required: ["id", "version"] } },
   { name: "blog_subir_imagen", title: "Subir una imagen", description: "Descarga una imagen desde una URL https (JPG, PNG, WEBP, GIF o AVIF, hasta 8 MB) y la guarda en el sitio. Devuelve la dirección /media/… para usar en 'imagen', 'galeria' o dentro del contenido (notas, paquetes y servicios). Usá solo imágenes con permiso de uso.", inputSchema: { type: "object", properties: { url: STR("URL https de la imagen.") }, required: ["url"] }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true } },
   { name: "sitio_listar_paquetes", title: "Paquetes y servicios", description: "Lista los paquetes y servicios publicados (título, categoría, precio desde y dirección) para enlazarlos desde las notas.", inputSchema: { type: "object", properties: { buscar: STR("Texto a buscar (opcional).") } }, annotations: { readOnlyHint: true } },
   ...PKG_TOOLS,
@@ -201,7 +215,8 @@ async function callTool(name, a, { env, key, user, origin }) {
     if (!create) {
       prev = await db.prepare("SELECT * FROM posts WHERE id=?").bind(Number(a.id)).first();
       if (!prev) return fail("No existe una nota con ese id.");
-      if (prev.published && !key.can_publish) return fail("Esa nota está publicada y esta clave solo puede editar borradores. Pedile a la persona que la edite desde el panel o que use una clave que pueda publicar.");
+      if (prev.published && !canLive(key)) return fail("Esa nota está publicada y esta clave solo puede editar borradores. Pedile a la persona que la edite desde el panel o que le dé a la conexión el permiso 'corrige publicadas' (panel → Conectar Claude).");
+      if (prev.published && a.publicar === false && !key.can_publish) return fail("Esta clave puede corregir notas publicadas pero no despublicarlas. Para sacarla del sitio, hacelo desde el panel → Blog.");
     }
     if (a.publicar === true && !key.can_publish) return fail("Esta clave no puede publicar: guardá la nota como borrador (sin 'publicar') y avisale a la persona que la publique desde el panel.");
     const base = prev ? { slug: prev.slug, title: prev.title, excerpt: prev.excerpt, content: prev.content, image: prev.image, image_alt: prev.image_alt, category: prev.category, seo_title: prev.seo_title, seo_description: prev.seo_description, legacy_id: prev.legacy_id, published: prev.published, featured: prev.featured, publish_date: prev.publish_date, related_ids: prev.related_ids, video: prev.video } : { featured: 0, related_ids: "", legacy_id: "", video: "" };
@@ -209,6 +224,8 @@ async function callTool(name, a, { env, key, user, origin }) {
     if (create && !String(d.title || "").trim()) return fail("Falta el título.");
     if (create && !String(d.content || "").trim()) return fail("Falta el contenido.");
     d.published = a.publicar === true ? 1 : a.publicar === false || create ? 0 : prev.published;
+    // Nota publicada: antes del cambio se guarda una copia para poder volver atrás (blog_restaurar_version).
+    const ver = prev && prev.published ? await saveVersion(db, prev, `Claude (${key.name})`) : 0;
     const r = await savePost(env, origin, user, create ? "POST" : "PUT", create ? null : prev.id, d);
     if (r.status >= 300) {
       if (/Categor/i.test(r.j.error || "")) {
@@ -218,11 +235,35 @@ async function callTool(name, a, { env, key, user, origin }) {
       return fail(r.j.error || "No se pudo guardar la nota.");
     }
     const id = r.j.id || prev?.id, p = await db.prepare("SELECT id, slug, title, published, publish_date FROM posts WHERE id=?").bind(id).first();
-    await logActivity(db, { id: user.id, name: user.name }, create ? "creó" : "editó", "entrada", id, p.title, `vía Claude (${key.name})${p.published ? "" : " · borrador"}`).catch(() => {});
+    await logActivity(db, { id: user.id, name: user.name }, create ? "creó" : "editó", "entrada", id, p.title, `vía Claude (${key.name})${p.published ? (ver ? " · nota publicada, copia previa #" + ver : "") : " · borrador"}`).catch(() => {});
     await purge(origin, ["/blog/", `/blog/${p.slug}/`]).catch(() => {});
     const st = state(p);
-    return ok({ id, titulo: p.title, estado: st, direccion: `${site}/blog/${p.slug}/`, editar_en_el_panel: editLink(id) },
-      `${create ? "Nota creada" : "Nota actualizada"} (#${id}, ${st}): “${p.title}”.\n${st === "borrador" ? "Es un borrador: no se ve en el sitio hasta que se publique desde el panel → Blog." : `Dirección: ${site}/blog/${p.slug}/`}\nPanel: ${editLink(id)}`);
+    return ok({ id, titulo: p.title, estado: st, direccion: `${site}/blog/${p.slug}/`, editar_en_el_panel: editLink(id), ...(ver ? { version_anterior: ver } : {}) },
+      `${create ? "Nota creada" : "Nota actualizada"} (#${id}, ${st}): “${p.title}”.\n${st === "borrador" ? "Es un borrador: no se ve en el sitio hasta que se publique desde el panel → Blog." : `Dirección: ${site}/blog/${p.slug}/`}${ver ? `\nSe guardó una copia de la versión anterior (versión ${ver}): para deshacer, blog_restaurar_version con id ${id} y version ${ver}.` : ""}\nPanel: ${editLink(id)}`);
+  }
+  if (name === "blog_versiones_entrada") {
+    const p = await db.prepare("SELECT id, title FROM posts WHERE id=?").bind(Number(a.id)).first();
+    if (!p) return fail("No existe una nota con ese id.");
+    const rows = (await db.prepare("SELECT id, data, by_name, created_at FROM post_versions WHERE post_id=? ORDER BY id DESC LIMIT 20").bind(p.id).all()).results;
+    const list = rows.map((v) => { let t = ""; try { t = JSON.parse(v.data).title || ""; } catch {} return { version: v.id, fecha: v.created_at, titulo: t, cambiada_por: v.by_name }; });
+    return ok({ id: p.id, titulo: p.title, versiones: list }, list.length ? `Versiones guardadas de “${p.title}” (la más nueva primero):\n${list.map((v) => `· versión ${v.version} — ${v.fecha} — “${v.titulo}” (antes del cambio de ${v.cambiada_por})`).join("\n")}` : `“${p.title}” no tiene versiones guardadas: se guarda una antes de cada cambio a una nota publicada.`);
+  }
+  if (name === "blog_restaurar_version") {
+    const prev = await db.prepare("SELECT * FROM posts WHERE id=?").bind(Number(a.id)).first();
+    if (!prev) return fail("No existe una nota con ese id.");
+    if (prev.published && !canLive(key)) return fail("Esa nota está publicada y esta clave solo puede editar borradores.");
+    const v = await db.prepare("SELECT * FROM post_versions WHERE id=? AND post_id=?").bind(Number(a.version), prev.id).first();
+    if (!v) return fail("Esa versión no existe para esta nota. Usá blog_versiones_entrada para ver las versiones.");
+    let old; try { old = JSON.parse(v.data); } catch { return fail("La versión guardada está dañada."); }
+    const d = { ...old, published: prev.published, publish_date: prev.publish_date, featured: prev.featured };
+    const ver = await saveVersion(db, prev, `Claude (${key.name}) · restauró la versión ${v.id}`);
+    const r = await savePost(env, origin, user, "PUT", prev.id, d);
+    if (r.status >= 300) return fail(r.j.error || "No se pudo restaurar la versión.");
+    const p = await db.prepare("SELECT id, slug, title, published, publish_date FROM posts WHERE id=?").bind(prev.id).first();
+    await logActivity(db, { id: user.id, name: user.name }, "editó", "entrada", p.id, p.title, `vía Claude (${key.name}) · volvió a la versión ${v.id} (copia de la actual: #${ver})`).catch(() => {});
+    await purge(origin, ["/blog/", `/blog/${prev.slug}/`, `/blog/${p.slug}/`]).catch(() => {});
+    return ok({ id: p.id, titulo: p.title, estado: state(p), direccion: `${site}/blog/${p.slug}/`, version_restaurada: v.id, copia_de_la_actual: ver },
+      `Listo: “${p.title}” volvió a la versión ${v.id}. Se guardó una copia de cómo estaba (versión ${ver}), por si hay que deshacer.\nDirección: ${site}/blog/${p.slug}/`);
   }
   const pk = await callPkgTool(name, a, { env, key, user, origin, mdToHtml });
   if (pk) return pk;

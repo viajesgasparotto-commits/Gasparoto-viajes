@@ -66,7 +66,7 @@ assert.ok(/SOLO borradores/.test(r.j.result.instructions), "explica el permiso d
 r = await mcp(url, "initialize", { protocolVersion: "1999-01-01" }); assert.equal(r.j.result.protocolVersion, "2025-06-18", "versión desconocida → la soportada");
 r = await mcp(url, "notifications/initialized", null, { note: true }); assert.equal(r.status, 202);
 r = await mcp(url, "tools/list"); const names = r.j.result.tools.map((t) => t.name);
-assert.deepEqual(names, ["blog_listar_categorias", "blog_listar_entradas", "blog_ver_entrada", "blog_crear_entrada", "blog_editar_entrada", "blog_subir_imagen", "sitio_listar_paquetes", "paquetes_listar_categorias", "paquetes_listar", "paquete_ver", "paquete_crear", "paquete_editar"]);
+assert.deepEqual(names, ["blog_listar_categorias", "blog_listar_entradas", "blog_ver_entrada", "blog_crear_entrada", "blog_editar_entrada", "blog_versiones_entrada", "blog_restaurar_version", "blog_subir_imagen", "sitio_listar_paquetes", "paquetes_listar_categorias", "paquetes_listar", "paquete_ver", "paquete_crear", "paquete_editar"]);
 assert.ok(!names.some((n) => /borrar|eliminar|delete/.test(n)), "no hay herramientas para borrar");
 r = await mcp(url, null, null, { http: "GET" }); assert.equal(r.status, 405);
 r = await mcp("https://x.test/mcp/gvk_" + "x".repeat(40), "tools/list", null, { ip: "10.9.9.9" }); assert.equal(r.status, 401);
@@ -107,6 +107,42 @@ await env.DB.prepare("UPDATE posts SET published=1 WHERE id=?").bind(id).run();
 t = await tool(url, "blog_editar_entrada", { id, titulo: "Cambiado" });
 assert.ok(t.isError && /solo puede editar borradores/.test(t.content[0].text));
 console.log("✓ editar: cambia solo lo pedido y respeta las notas publicadas");
+
+// 5b) Permiso "corrige publicadas" (PATCH sin cambiar la dirección): corrige notas publicadas con copia previa y se puede volver atrás
+const kid = (await one("SELECT id FROM api_keys WHERE name='Claude de Mario'")).id;
+assert.equal((await call("PATCH", "claude-keys/" + kid, { perm: "nada" }, admin)).status, 400);
+assert.equal((await call("PATCH", "claude-keys/" + kid, { perm: "corregir" })).status, 401, "sin sesión no cambia permisos");
+r = await call("PATCH", "claude-keys/" + kid, { perm: "corregir" }, admin); assert.equal(r.status, 200, JSON.stringify(r.data));
+let kr = await one("SELECT can_publish, can_edit_live FROM api_keys WHERE id=?", kid); assert.deepEqual([kr.can_publish, kr.can_edit_live], [0, 1]);
+assert.equal((await call("GET", "claude-keys", null, admin)).data.keys.find((k) => k.id === kid).can_edit_live, 1);
+assert.ok(/PUEDE corregir notas ya publicadas/.test((await mcp(url, "initialize", { protocolVersion: "2025-06-18" })).j.result.instructions));
+const antes = await one("SELECT title, content FROM posts WHERE id=?", id);
+t = await tool(url, "blog_editar_entrada", { id, titulo: "Buenos Aires em 3 dias: roteiro corrigido" });
+assert.ok(!t.isError, JSON.stringify(t));
+p = await one("SELECT * FROM posts WHERE id=?", id);
+assert.equal(p.title, "Buenos Aires em 3 dias: roteiro corrigido"); assert.equal(p.published, 1, "sigue publicada");
+const v1 = t.structuredContent.version_anterior; assert.ok(v1 > 0 && /blog_restaurar_version/.test(t.content[0].text));
+assert.equal(JSON.parse((await one("SELECT data FROM post_versions WHERE id=?", v1)).data).title, antes.title, "la copia tiene la versión anterior");
+t = await tool(url, "blog_editar_entrada", { id, publicar: false });
+assert.ok(t.isError && /no despublicarlas/.test(t.content[0].text)); assert.equal((await one("SELECT published FROM posts WHERE id=?", id)).published, 1);
+t = await tool(url, "blog_crear_entrada", { titulo: "Nova nota publicada", contenido: "<p>x</p>", publicar: true });
+assert.ok(t.isError && /no puede publicar/.test(t.content[0].text), "corregir no es publicar");
+t = await tool(url, "blog_versiones_entrada", { id });
+assert.equal(t.structuredContent.versiones[0].version, v1); assert.equal(t.structuredContent.versiones[0].titulo, antes.title);
+t = await tool(url, "blog_restaurar_version", { id, version: v1 });
+assert.ok(!t.isError, JSON.stringify(t));
+p = await one("SELECT * FROM posts WHERE id=?", id);
+assert.equal(p.title, antes.title); assert.equal(p.content, antes.content); assert.equal(p.published, 1);
+const v2 = t.structuredContent.copia_de_la_actual; assert.ok(v2 > v1);
+assert.equal(JSON.parse((await one("SELECT data FROM post_versions WHERE id=?", v2)).data).title, "Buenos Aires em 3 dias: roteiro corrigido", "deshacer también se puede deshacer");
+t = await tool(url, "blog_restaurar_version", { id, version: 99999 }); assert.ok(t.isError);
+for (let i = 0; i < 22; i++) await tool(url, "blog_editar_entrada", { id, resumen: "Resumo " + i });
+assert.equal((await one("SELECT COUNT(*) n FROM post_versions WHERE post_id=?", id)).n, 20, "se guardan las últimas 20 versiones");
+await call("PATCH", "claude-keys/" + kid, { perm: "borradores" }, admin);
+t = await tool(url, "blog_editar_entrada", { id, titulo: "Otra" });
+assert.ok(t.isError && /solo puede editar borradores/.test(t.content[0].text), "volver a solo borradores lo bloquea de nuevo");
+await env.DB.prepare("UPDATE posts SET title=? WHERE id=?").bind(antes.title, id).run();
+console.log("✓ corrige publicadas: cambia notas en el sitio con copia previa, restaura versiones, no publica ni despublica");
 
 // 6) Clave que puede publicar
 const pub = (await call("POST", "claude-keys", { name: "Publicadora", can_publish: true }, admin)).data.url;

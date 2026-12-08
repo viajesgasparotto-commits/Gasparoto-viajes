@@ -755,3 +755,18 @@ console.log("\nTodo OK: asistente IA");
   assert.ok(/Pedidos a medida/.test(sys) && /NO prometas tiempos/.test(sys));
   console.log("✓ retoma: sin presentarse de nuevo; pedidos a medida al equipo, sin prometer tiempos");
 }
+
+// Pagos en el prompt: con Woovi activo, la clave Pix manual sigue apareciendo para los productos que no cobran Pix online.
+{
+  const { systemPrompt } = await import("../functions/lib/asistente.js");
+  await env.DB.prepare("INSERT OR REPLACE INTO settings (key,value) VALUES ('ia_pix_manual',?)").bind(JSON.stringify({ chave: "pix@agencia.test", nombre: "Agencia" })).run();
+  const soloManual = await systemPrompt({ ...env });
+  assert.ok(soloManual.includes("pix@agencia.test") && !/Código Pix \(copia e cola\): se acredita solo/.test(soloManual));
+  const conWoovi = await systemPrompt({ ...env, WOOVI_APP_ID: "app-id-prueba" });
+  assert.ok(conWoovi.includes('es "pix@agencia.test"'), "con Woovi la clave manual sigue en el prompt");
+  assert.ok(/Código Pix \(copia e cola\): se acredita solo/.test(conWoovi) && /COBRO POR PIX MANUAL/.test(conWoovi));
+  await env.DB.prepare("DELETE FROM settings WHERE key='ia_pix_manual'").run();
+  const soloWoovi = await systemPrompt({ ...env, WOOVI_APP_ID: "app-id-prueba" });
+  assert.ok(/en la web \(enlace del paquete\) o con el código Pix/.test(soloWoovi) && !soloWoovi.includes("pix@agencia.test"));
+  console.log("✓ pagos en el prompt: Pix online y clave manual conviven (cada producto cobra como está configurado)");
+}

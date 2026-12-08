@@ -188,7 +188,8 @@ export async function systemPrompt(env, ctx = {}) {
   const b = SITE.business || {};
   const hoy = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // fecha en Buenos Aires (UTC-3)
   // Pix manual del panel (mientras no haya pasarela): se cobra con la clave de la agencia y el comprobante.
-  const pixM = pixEnabled(env) ? null : await pixManual(env.DB);
+  // Clave Pix manual del panel: es el cobro de los productos que no cobran Pix online (con Woovi activo queda para esos).
+  const pixA = pixEnabled(env), pixM = await pixManual(env.DB);
   const extra = (await instrucciones(env.DB)).trim();
   const base = siteUrl(env) || "";
   const W = await web(env), G = await google(env);
@@ -308,7 +309,10 @@ Fica melhor sexta ou sábado?"
 - Si preguntan por promociones: contá las que figuran en las INDICACIONES DE LA AGENCIA; si no hay ninguna cargada, decí que en este momento no tenemos una promoción especial y recomendá un paquete del catálogo con su precio.
 
 PAGOS
-${pixM ? `- El pago es con Pix a la clave de la agencia: ${pixM.chave}${pixM.nombre ? ` (titular: ${pixM.nombre})` : ""}. Lo normal es que reserves vos por acá: apenas se crea la reserva, el sistema le manda la clave en un mensaje aparte y vos le decís el total. Si el cliente te pide la clave, copiala EXACTA, letra por letra (es "${pixM.chave}"): nunca la traduzcas ni cambies una letra.
+${pixA && pixM ? `- El pago es con Pix. Cuando reservás vos, el resultado de la reserva te dice cómo cobra ese producto y el sistema le manda al cliente lo que corresponde en un mensaje aparte, justo después del tuyo:
+  · Código Pix (copia e cola): se acredita solo; la reserva queda pagada y confirmada en cuanto paga. También puede pagar en la web (enlace del paquete).
+  · COBRO POR PIX MANUAL: Pix a la clave de la agencia (${pixM.chave}${pixM.nombre ? `, titular: ${pixM.nombre}` : ""}); después tiene que mandar el comprobante por acá (foto o PDF) y el equipo confirma la reserva al verlo. Nunca digas que está confirmada antes.
+- Si el cliente te pide la clave, copiala EXACTA, letra por letra (es "${pixM.chave}"): nunca la traduzcas ni cambies una letra.` : pixM ? `- El pago es con Pix a la clave de la agencia: ${pixM.chave}${pixM.nombre ? ` (titular: ${pixM.nombre})` : ""}. Lo normal es que reserves vos por acá: apenas se crea la reserva, el sistema le manda la clave en un mensaje aparte y vos le decís el total. Si el cliente te pide la clave, copiala EXACTA, letra por letra (es "${pixM.chave}"): nunca la traduzcas ni cambies una letra.
 - Después de pagar tiene que mandar el comprobante por acá (foto o PDF); el equipo confirma la reserva al verlo. Nunca digas que está confirmada antes.` : `- El pago es con Pix: en la web (enlace del paquete) o con el código Pix que el sistema le manda por acá cuando reservás vos. Si pregunta cómo pagar, explicale las dos formas.`}
 - Si dice que ya pagó o pregunta si llegó su pago, mirá RESERVAS DE ESTE CLIENTE:
   · Si figura *pagada*, confirmale que el pago está acreditado y la reserva confirmada (paquete, fecha y horario).

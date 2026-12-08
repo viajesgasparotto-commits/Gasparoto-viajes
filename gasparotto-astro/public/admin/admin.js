@@ -449,6 +449,13 @@ async function mpCfg(v){
   const ex=()=>{const r=+$('#mp-rate').value;$('#mp-ex').textContent=r>0?'Ej.: R$ 150 → $ '+Math.ceil(150*r).toLocaleString('es-AR'):''};ex();
   $('#mp-rate').oninput=ex;
   $('#mp-save').onclick=async()=>{try{const r=await api('pay-config','PUT',{rate:+$('#mp-rate').value||0});$('#mp-rate').value=r.rate||'';ex();toast(r.rate?'Cotización guardada':'Mercado Pago desactivado (cotización en 0)')}catch{}};
+  // Pix: nombre que el cliente ve en la app del banco (se muestra en la ventana de pago para que no desconfíe si no dice el nombre de la agencia).
+  const px=document.createElement('section');px.className='card';px.style.marginTop='16px';
+  px.innerHTML=`<h3 style="margin:0 0 4px">Pago con Pix <small class="muted">· ${c.pix==='woovi'?'conectado con Woovi':c.pix==='mp'?'conectado con Mercado Pago':'sin conectar'}</small></h3>
+    <p class="muted" style="margin:0 0 10px">Nombre que el cliente ve en la app de su banco al pagar (la razón social de la cuenta que cobra). Se muestra en la ventana de pago de la web para que no desconfíe. Vacío = no se muestra.</p>
+    <div class="row" style="gap:8px;align-items:end;flex-wrap:wrap"><input id="px-payee" maxlength="80" style="min-width:16rem;flex:1" placeholder="Ej.: EMPRESA LTDA" value="${esc(c.payee||'')}" aria-label="Nombre que se ve en el banco"><button type="button" class="btn" id="px-save">Guardar nombre</button></div>`;
+  v.appendChild(px);
+  $('#px-save').onclick=async()=>{try{const r=await api('pay-config','PUT',{payee:$('#px-payee').value});$('#px-payee').value=r.payee||'';toast(r.payee?'Nombre guardado':'Nombre borrado: la ventana de pago no lo muestra')}catch{}};
 }
 async function avail(){
   const v=$('#v');v.innerHTML='<div class="sk"></div><div class="sk"></div>';

@@ -4,7 +4,7 @@ import { voucherPage } from "../voucher.js";
 import { BOOKING_STATUS, addDays, bookingConfig, createBooking, expireHolds, holdMinutes, isDay, isMonth, monthState, parseWeekdays, setBookingStatus, moveBooking, todayBA } from "../booking.js";
 import { timesOf, baseTimes, optionsOf, normTime, normTimes, parseMeta } from "../ficha.js";
 import { bookingItin, bundleItems, bundleMonth, bundleStart, createBundleBooking, isBundle, loadParts } from "../bundle.js";
-import { canPayPix, cancelPix, createPix, syncPayment, verifyWebhook, wooviRefOf } from "../pix.js";
+import { canPayPix, cancelPix, createPix, pixPayee, pixProvider, setPixPayee, syncPayment, verifyWebhook, wooviRefOf } from "../pix.js";
 import { canPayMpar, cancelMpar, createMpar, mparEnabled, mparRate, setMparRate, syncMparPayment, syncMparRef, toArsCents, verifyMparWebhook } from "../mpar.js";
 import { ensureSchema } from "../schema.js";
 import { leadLimited, lockedOut, noteFail } from "./guard.js";
@@ -110,7 +110,7 @@ async function publicBookPay(request, env) {
   if (!p || bookingConfig(p).pay !== "pix") return json({ error: "Este paquete se confirma por WhatsApp.", code: "off" }, 409);
   const r = await createPix(env.DB, env, row, p);
   if (!r.ok) return json({ error: r.error, code: "mp" }, r.status || 502);
-  return json({ ok: true, code: r.code, qr: r.qr_base64, expires_in: r.expires_in || 0, total: row.total / 100, currency: row.currency });
+  return json({ ok: true, code: r.code, qr: r.qr_base64, expires_in: r.expires_in || 0, total: row.total / 100, currency: row.currency, payee: await pixPayee(env.DB) });
 }
 
 // POST /api/book/mp {id, token}: crea el pago con Mercado Pago Argentina (en pesos) y devuelve el enlace. Es idempotente mientras siga vigente.
@@ -285,11 +285,14 @@ export async function manejarReservas({ request, env, url, res, id, method }) {
   // Mercado Pago Argentina: si está conectado y la cotización (pesos por real) con la que se cobra desde /es/.
   if (res === "pay-config") {
     try { await ensureSchema(env.DB); } catch { return json({ error: "base no disponible" }, 503); }
-    if (method === "GET") return json({ mpar: mparEnabled(env), rate: await mparRate(env.DB) });
+    const cfg = async () => ({ mpar: mparEnabled(env), rate: await mparRate(env.DB), pix: pixProvider(env), payee: await pixPayee(env.DB) });
+    if (method === "GET") return json(await cfg());
     if (method === "PUT") {
       const b = await request.json().catch(() => ({}));
-      if (!(await setMparRate(env.DB, b.rate))) return json({ error: "Cotización inválida: poné cuántos pesos vale 1 real (ej. 210)." }, 400);
-      return json({ ok: true, mpar: mparEnabled(env), rate: await mparRate(env.DB) });
+      // Cada tarjeta del panel manda solo su dato: la cotización de Mercado Pago Argentina o el nombre que se ve en el banco al pagar con Pix.
+      if (b.rate !== undefined && !(await setMparRate(env.DB, b.rate))) return json({ error: "Cotización inválida: poné cuántos pesos vale 1 real (ej. 210)." }, 400);
+      if (b.payee !== undefined) await setPixPayee(env.DB, b.payee);
+      return json({ ok: true, ...(await cfg()) });
     }
   }
   // Reservas (fase 2): listado con estados, y cambio de estado (pagada / cancelada / reactivar) desde el panel

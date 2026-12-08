@@ -170,6 +170,15 @@ console.log("✓ modo de reserva: por defecto WhatsApp; Pix solo si el paquete l
   await cancelPix(ew, wx2.ref); assert.equal(charges.has(wx2.ref), false);
   globalThis.fetch = mpFetch;
   console.log("✓ Woovi: cobro en centavos con QR y copia e cola; solo confirma COMPLETED, con la referencia y el monto de la reserva");
+  // Nombre que se ve en el banco (ventana de pago): se limpia y se recorta; vacío = no se muestra
+  const { pixPayee, setPixPayee } = await import("../functions/lib/pix.js");
+  assert.equal(await pixPayee(db), "");
+  assert.equal(await setPixPayee(db, "  EMPRESA <b>X</b>\n LTDA  "), "EMPRESA  b X /b  LTDA".replace(/\s+/g, " "));
+  assert.equal(await pixPayee(db), "EMPRESA b X /b LTDA");
+  assert.equal((await setPixPayee(db, "x".repeat(200))).length, 80);
+  await setPixPayee(db, "");
+  assert.equal(await pixPayee(db), "");
+  console.log("✓ Pix: el nombre que ve el cliente en el banco se guarda limpio (sin etiquetas, máx. 80)");
 }
 
 // 10) Mercado Pago Argentina (pesos, desde /es/): preferencia con el total × cotización; confirma solo con referencia, ARS y monto

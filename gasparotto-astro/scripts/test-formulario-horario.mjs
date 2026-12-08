@@ -31,7 +31,7 @@ const start = conv.indexOf("var L = G.lang");
 const esAt = conv.indexOf("? {", start) + 2;
 const enSep = conv.indexOf(': G.lang === "en"', esAt);
 const enAt = conv.indexOf("? {", enSep) + 2;
-const ptAt = conv.indexOf(": { voucher", enAt);
+const ptAt = conv.indexOf("\n    : {", enAt) + 5; // el objeto PT es el último del ternario (renglón que empieza con ": {")
 const endAt = conv.indexOf("};", ptAt);
 assert.ok(start >= 0 && esAt > 2 && enSep > esAt && enAt > enSep && ptAt > enAt && endAt > ptAt, "no encuentro el objeto de textos L");
 const keysOf = (s) => new Map([...s.matchAll(/[{,]\s*([A-Za-z]\w*):\s*"((?:[^"\\]|\\.)*)"/g)].map((m) => [m[1], m[2]]));

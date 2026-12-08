@@ -268,4 +268,19 @@ console.log("✓ Mercado Pago Argentina: botón solo en la ficha en español y p
   console.log("✓ voucher en el idioma de la reserva (portugués, español o inglés)");
 }
 
+// Panel → pagos: el nombre que se ve en el banco y la cotización se guardan por separado (cada tarjeta manda solo su dato)
+{
+  let c = await apiCall("GET", "pay-config", null, cookie);
+  assert.equal(c.status, 200); assert.equal(c.data.payee, ""); assert.equal(c.data.pix, "");
+  c = await apiCall("PUT", "pay-config", { payee: "EMPRESA PAGADORA LTDA" }, cookie);
+  assert.equal(c.status, 200); assert.equal(c.data.payee, "EMPRESA PAGADORA LTDA");
+  const rate0 = c.data.rate;
+  c = await apiCall("PUT", "pay-config", { rate: 250 }, cookie);
+  assert.equal(c.data.rate, 250); assert.equal(c.data.payee, "EMPRESA PAGADORA LTDA", "guardar la cotización no borra el nombre");
+  assert.equal((await apiCall("PUT", "pay-config", { rate: -1 }, cookie)).status, 400);
+  assert.equal((await apiCall("PUT", "pay-config", { payee: "x" })).status, 401, "sin sesión");
+  await apiCall("PUT", "pay-config", { rate: rate0 || 0, payee: "" }, cookie);
+  console.log("✓ panel: nombre del recebedor Pix y cotización de Mercado Pago, cada uno por su lado");
+}
+
 console.log("\nTodo OK");

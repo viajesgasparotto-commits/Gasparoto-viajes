@@ -110,6 +110,20 @@ export async function markPaid(db, env, b, via = "pix") {
   return { paid: true, id: bid };
 }
 
+// Nombre que el cliente ve en la app del banco al pagar (razón social de la cuenta que cobra). Se muestra en la ventana de pago
+// para que un nombre distinto al de la agencia no genere desconfianza. Vacío = no se muestra. Se carga en el panel → Disponibilidad.
+const PAYEE_KEY = "pix_payee";
+const cleanPayee = (s) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+export async function pixPayee(db) {
+  const r = db ? await db.prepare("SELECT value FROM settings WHERE key=?").bind(PAYEE_KEY).first().catch(() => null) : null;
+  return cleanPayee(r && r.value);
+}
+export async function setPixPayee(db, s) {
+  const v = cleanPayee(s);
+  await db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(PAYEE_KEY, v).run();
+  return v;
+}
+
 // ---------- Woovi ----------
 // Referencia del cobro = correlationID que elige este servidor: "gv-<id de la reserva>-<8 letras del token>".
 const WOOVI_REF = /^gv-(\d{1,12})-[A-Za-z0-9_-]{4,16}$/;

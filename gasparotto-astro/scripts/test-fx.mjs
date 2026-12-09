@@ -21,9 +21,10 @@ function d1() {
   return { prepare: (s) => mk(s), batch: async (l) => { for (const x of l) await x.run(); return []; } };
 }
 const env = { DB: d1(), ADMIN_PASSWORD: "clave-general-123", SITE_URL: "https://gasparottoviajes.com", MPAR_ACCESS_TOKEN: "AR-TOKEN" };
-let market = { ARS: 300, USD: 0.18 }, srcCalls = 0, srcFail = false;
+let market = { ARS: 300, USD: 0.18 }, srcCalls = 0, srcFail = false, prefs = 0;
 globalThis.fetch = async (url) => {
   const u = String(url);
+  if (u.endsWith("/checkout/preferences")) { prefs++; return Response.json({ id: "pref-" + prefs, init_point: "https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=pref-" + prefs }); }
   if (u === FX_SRC) { srcCalls++; if (srcFail) throw new Error("sin red"); return Response.json({ result: "success", base_code: "BRL", rates: { BRL: 1, ...market } }); }
   return new Response("{}", { status: 500 });
 };
@@ -117,4 +118,34 @@ console.log("✓ Mercado Pago para visitas desde Argentina en cualquier idioma, 
   assert.equal(nodes[1].nodeValue, "Total R$ 500", "el formulario de reserva no se toca");
   assert.equal(nodes[3].nodeValue, "De $ 62.400 por $ 46.800");
   console.log("✓ en pantalla: R$ 1.250,00 → $ 390.000, el formulario de reserva queda en reales");
+}
+
+// 6) Gaspi: con monedas encendidas sabe la cotización y en qué moneda hablarle a cada país; reservando para un número de
+// Argentina manda el enlace de Mercado Pago (no el Pix). Apagado, el prompt no menciona monedas.
+{
+  const { systemPrompt } = await import("../functions/lib/asistente.js");
+  const { reservar } = await import("../functions/lib/herramientas.js");
+  await call("PUT", "pay-config", { fx: { on: false } }, { cookie: admin });
+  const sinMp = { ...env, MPAR_ACCESS_TOKEN: "" };
+  let sp = await systemPrompt(sinMp, { contact: "5491155550001" });
+  assert.ok(!/MONEDAS|MERCADO PAGO|PAÍS del número/.test(sp), "apagado y sin Mercado Pago: nada de monedas");
+  await call("PUT", "pay-config", { fx: { on: true } }, { cookie: admin });
+  const A = (await fxQuote(env)).rates.ARS;
+  sp = await systemPrompt(env, { contact: "5491155550001" });
+  assert.ok(sp.includes(`1 real = ${A} pesos argentinos`) && /MERCADO PAGO/.test(sp));
+  assert.ok(/PAÍS del número de WhatsApp: Argentina/.test(sp));
+  assert.ok(/PAÍS del número de WhatsApp: Brasil/.test(await systemPrompt(env, { contact: "5511999990000" })));
+  assert.ok(/PAÍS del número de WhatsApp: otro país/.test(await systemPrompt(env, { contact: "56912345678" })));
+  // Reserva por chat de un argentino: enlace de Mercado Pago en pesos
+  await env.DB.prepare("INSERT INTO ia_chats (channel, contact, name) VALUES ('whatsapp','5491155550001','Lu')").run();
+  const chatId = (await env.DB.prepare("SELECT id FROM ia_chats WHERE contact='5491155550001'").first()).id;
+  const M = `producto: tango | fecha: ${day} | adultos: 2 | nombre: Lu Pérez`;
+  let x = await reservar(env, M, { contact: "5491155550001", chatId });
+  assert.match(x.texto, /PROPUESTA/);
+  await new Promise((ok) => setTimeout(ok, 5));
+  x = await reservar(env, M, { contact: "5491155550001", chatId, inicio: Date.now(), ultimo: "sí, dale", previo: "Tango el lunes para 2, total R$ 500. ¿Confirmás?" });
+  assert.ok(x.id && /^https:\/\/www\.mercadopago\.com\.ar\//.test(x.mp), x.texto);
+  assert.ok(!x.pix && /ENLACE DE PAGO de Mercado Pago/.test(x.texto));
+  assert.ok(x.texto.includes(Math.ceil(500 * A).toLocaleString("es-AR")), "monto en pesos con la cotización de hoy");
+  console.log("✓ Gaspi: cotización y moneda por país en el prompt; a un número de Argentina le manda el enlace de Mercado Pago");
 }

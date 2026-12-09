@@ -8,6 +8,7 @@ import { addDays, bookingConfig, createBooking, isDay, kidsTiersFor, monthState,
 import { optionsOf, optionTimes, normTime, qtyTable } from "./ficha.js";
 import { isBundle } from "./bundle.js";
 import { canPayPix, createPix } from "./pix.js";
+import { canPayMpar, createMpar, mparEnabled, mparRate } from "./mpar.js";
 import { pixManual } from "./pix-manual.js";
 import { siteUrl } from "./seo.js";
 
@@ -157,21 +158,31 @@ export async function reservar(env, body, ctx = {}) {
       .bind(nombre, phone, datos.day, datos.pax, `Reserva #${r.id} (pendiente) por WhatsApp${r.option ? ` · ${r.option}` : ""}${r.time ? ` · ${r.time} h` : ""}`, p.title, p.slug, "whatsapp", "ia").run();
   } catch {}
   const total = dinero(r.total, r.currency);
-  let pix = "", pagoTxt;
-  const row = await db.prepare("SELECT * FROM bookings WHERE id=?").bind(r.id).first();
-  if (bookingConfig(p).pay === "pix" && row && canPayPix(env, row)) {
+  let pix = "", mp = "", pagoTxt;
+  const row = await db.prepare("SELECT *, CAST(ROUND((julianday(hold_until) - julianday('now')) * 86400) AS INTEGER) AS hold_left FROM bookings WHERE id=?").bind(r.id).first();
+  // Cliente con número de Argentina: se cobra en pesos con Mercado Pago (si está conectado y hay cotización); si falla, sigue el Pix.
+  const rateAr = bookingConfig(p).pay === "pix" && row && phone.startsWith("+54") && mparEnabled(env) ? await mparRate(db, env).catch(() => 0) : 0;
+  if (rateAr > 0 && canPayMpar(env, row, rateAr)) {
+    const x = await createMpar(db, env, row, p, rateAr).catch(() => ({}));
+    if (x && x.ok && x.url) {
+      mp = x.url;
+      pagoTxt = `Se generó el ENLACE DE PAGO de Mercado Pago por $ ${Math.round(x.amount).toLocaleString("es-AR")} pesos argentinos (equivale a ${total}); el sistema se lo manda al cliente en un mensaje aparte, justo después del tuyo. Paga con tarjeta de crédito o débito, o con dinero en Mercado Pago. Vale ${Math.round((x.expires_in || 2100) / 60)} minutos y el lugar queda retenido mientras tanto. Al pagar, la reserva se confirma sola. No escribas el enlace vos.`;
+    }
+  }
+  if (mp) { /* ya cobra con Mercado Pago */ }
+  else if (bookingConfig(p).pay === "pix" && row && canPayPix(env, row)) {
     const x = await createPix(db, env, row, p).catch(() => ({}));
     if (x && x.ok && x.code) { pix = x.code; pagoTxt = `Se generó el código Pix (copia e cola) por ${total}; el sistema se lo manda al cliente en un mensaje aparte, justo después del tuyo. Vale ${Math.round((x.expires_in || 2100) / 60)} minutos y el lugar queda retenido mientras tanto. Al pagar, la reserva se confirma sola.`; }
     else pagoTxt = `No se pudo generar el código Pix ahora: mandale el enlace ${link(env, p)} para pagar o marcá la charla para una persona.`;
   } else pagoTxt = `Este servicio no cobra con Pix online: el equipo le confirma el pago por acá. El lugar queda retenido ${r.hold_minutes} minutos. Terminá tu mensaje con la marca para una persona.`;
   // Sin Pix automático: se cobra con la clave Pix manual del panel (el sistema la manda sola en un mensaje aparte, fácil de copiar).
-  const pm = !pix ? await pixManual(db) : null;
+  const pm = !pix && !mp ? await pixManual(db) : null;
   if (pm) {
     pix = pm.chave;
     pagoTxt = `COBRO POR PIX MANUAL: en tu mensaje decile al cliente que para confirmar la reserva haga un Pix de ${total} a la clave que el sistema le manda en un mensaje aparte, justo después del tuyo (titular: ${pm.nombre || "Gasparotto Viajes"}), y que mande el comprobante por acá (foto o PDF). El lugar queda retenido ${r.hold_minutes} minutos: pedile que pague ahora. El equipo confirma la reserva al ver el comprobante. No escribas la clave vos.`;
   }
   return {
-    pix, id: r.id,
+    pix, mp, id: r.id,
     texto: `RESERVA CREADA #${r.id}: ${p.title}${r.option ? ` (${r.option})` : ""} · ${datos.day} (${DIAS[new Date(datos.day + "T00:00:00Z").getUTCDay()]})${r.time ? " " + r.time : ""} · ${r.adults} adultos${r.children ? ` y ${r.children} niños` : ""} · titular ${nombre} · total ${total} · estado pendiente de pago. ${pagoTxt}`,
   };
 }

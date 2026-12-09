@@ -12,6 +12,8 @@ import { pixManual } from "./pix-manual.js";
 import { pixEnabled } from "./pix.js";
 import { ensureSchema } from "./schema.js";
 import { enviarPlantilla } from "./whatsapp.js";
+import { fxQuote } from "./fx.js";
+import { mparEnabled, mparRate } from "./mpar.js";
 import { DISP_RE, RES_RE, disponibilidad, reservar } from "./herramientas.js";
 
 // Marcas que la IA agrega al final (nunca le llegan al cliente).
@@ -184,6 +186,19 @@ export const proximos = (hoy) => Array.from({ length: 15 }, (_, i) => {
   return `${SEMANA[d.getUTCDay()]} ${d.toISOString().slice(0, 10)}${i === 0 ? " (hoy)" : i === 1 ? " (mañana)" : ""}`;
 }).join(", ");
 
+// País por el prefijo del número de WhatsApp (decide la moneda en que Gaspi dice los precios).
+const paisDe = (c) => { const t = String(c || "").replace(/\D/g, ""); return t.startsWith("54") ? "Argentina (precios en pesos)" : t.startsWith("55") ? "Brasil (precios en reales)" : "otro país (precios en reales y aproximado en dólares)"; };
+function monedasTxt(q, mpOk) {
+  if (!q.on && !mpOk) return "";
+  const A = q.on ? q.rates.ARS : 0, U = q.on ? q.rates.USD : 0, ej = (r, n) => Math.ceil(n * r).toLocaleString("es-AR");
+  return `- MONEDAS: los precios del catálogo están en reales (R$). Mirá PAÍS en DATOS DEL CLIENTE.${q.on ? ` Cotización de hoy (la misma que muestra la web): 1 real = ${A} pesos argentinos = ${U} dólares.
+  · Cliente de Brasil: todo en reales, como siempre.
+  · Cliente de Argentina: decí los precios en pesos: reales × ${A}, redondeado hacia arriba al peso (ej.: R$ 150 = $ ${ej(A, 150)}). Si querés, el valor en reales entre paréntesis.
+  · Cliente de otro país: el precio en reales y, entre paréntesis, el aproximado en dólares (reales × ${U}, redondeado hacia arriba; ej.: R$ 150 ≈ US$ ${Math.ceil(150 * U)}). Aclarale que se paga en reales con Pix${mpOk ? " o en pesos argentinos con Mercado Pago" : ""}.` : ""}
+${mpOk ? `- MERCADO PAGO (pesos argentinos: tarjeta de crédito o débito, o dinero en Mercado Pago): para clientes con número de Argentina. Cuando reservás vos para un cliente de Argentina, el sistema le manda el ENLACE DE PAGO de Mercado Pago en un mensaje aparte, justo después del tuyo (no el Pix). Si prefiere pagar en la web, mandale el enlace del paquete en español: la misma dirección con /es/ adelante (ej. ${"…/es/paquetes/<dirección>/"}).
+` : ""}- Nunca inventes otra cotización, otra moneda ni otro medio de pago.
+`;
+}
 export async function systemPrompt(env, ctx = {}) {
   initBrand(env);
   const b = SITE.business || {};
@@ -191,6 +206,9 @@ export async function systemPrompt(env, ctx = {}) {
   // Pix manual del panel (mientras no haya pasarela): se cobra con la clave de la agencia y el comprobante.
   // Clave Pix manual del panel: es el cobro de los productos que no cobran Pix online (con Woovi activo queda para esos).
   const pixA = pixEnabled(env), pixM = await pixManual(env.DB);
+  // Monedas por país y Mercado Pago Argentina: solo entran al prompt si están encendidos (si no, todo sigue en reales y Pix).
+  const fxQ = await fxQuote(env).catch(() => ({ on: false })), mpOk = mparEnabled(env) && (await mparRate(env.DB, env).catch(() => 0)) > 0;
+  const fxTxt = monedasTxt(fxQ, mpOk);
   const extra = (await instrucciones(env.DB)).trim();
   const base = siteUrl(env) || "";
   const W = await web(env), G = await google(env);
@@ -315,7 +333,7 @@ ${pixA && pixM ? `- El pago es con Pix. Cuando reservás vos, el resultado de la
   · COBRO POR PIX MANUAL: Pix a la clave de la agencia (${pixM.chave}${pixM.nombre ? `, titular: ${pixM.nombre}` : ""}); después tiene que mandar el comprobante por acá (foto o PDF) y el equipo confirma la reserva al verlo. Nunca digas que está confirmada antes.
 - Si el cliente te pide la clave, copiala EXACTA, letra por letra (es "${pixM.chave}"): nunca la traduzcas ni cambies una letra.` : pixM ? `- El pago es con Pix a la clave de la agencia: ${pixM.chave}${pixM.nombre ? ` (titular: ${pixM.nombre})` : ""}. Lo normal es que reserves vos por acá: apenas se crea la reserva, el sistema le manda la clave en un mensaje aparte y vos le decís el total. Si el cliente te pide la clave, copiala EXACTA, letra por letra (es "${pixM.chave}"): nunca la traduzcas ni cambies una letra.
 - Después de pagar tiene que mandar el comprobante por acá (foto o PDF); el equipo confirma la reserva al verlo. Nunca digas que está confirmada antes.` : `- El pago es con Pix: en la web (enlace del paquete) o con el código Pix que el sistema le manda por acá cuando reservás vos. Si pregunta cómo pagar, explicale las dos formas.`}
-- Si dice que ya pagó o pregunta si llegó su pago, mirá RESERVAS DE ESTE CLIENTE:
+${fxTxt}- Si dice que ya pagó o pregunta si llegó su pago, mirá RESERVAS DE ESTE CLIENTE:
   · Si figura *pagada*, confirmale que el pago está acreditado y la reserva confirmada (paquete, fecha y horario).
   · Si no figura o no está *pagada*, pedile que mande el comprobante por acá (foto o PDF): el sistema le pregunta con botones si es el comprobante.
   · Si no tiene comprobante, decile que el equipo verifica el pago y le confirma enseguida, y terminá con ${PAGO}.
@@ -383,7 +401,7 @@ El *Tango Porteño* sale *R$ 210* por persona, con traslado ida y vuelta.
 
 DATOS DEL CLIENTE (lo que ya sabés)
 - Nombre en WhatsApp: ${nombre || "(no lo sabemos)"}
-- ORIGEN del contacto: ${origen || "Contacto directo"}
+- ORIGEN del contacto: ${origen || "Contacto directo"}${fxTxt && ctx.contact ? `\n- PAÍS del número de WhatsApp: ${paisDe(ctx.contact)}` : ""}
 ${Object.keys(F).length ? Object.entries(F).map(([k, v]) => `- ${ETIQUETAS[k] || k}: ${v}`).join("\n") + "\n" : ""}- Lo demás está en la charla: revisala antes de preguntar. Estos datos valen aunque ya no aparezcan en la charla: NO los vuelvas a preguntar.
 
 RESERVAS DE ESTE CLIENTE (según el sistema, hace un instante)
@@ -561,7 +579,7 @@ export async function pensar(env, history, ctx = {}) {
   }
   // Si le prometió que alguien del equipo le escribe y se olvidó la marca, se marca igual: que el cliente no quede esperando.
   const promete = !ctx.seguimiento && PROMESA_PERSONA.test(reply2);
-  return { reply: reply2, handoff: handoff || promete, pago, datos, noSeguir, pix: reservada?.pix || "", reserva: reservada?.id || 0, pasos, idioma: ctx.idioma || "" };
+  return { reply: reply2, handoff: handoff || promete, pago, datos, noSeguir, pix: reservada?.pix || "", mp: reservada?.mp || "", reserva: reservada?.id || 0, pasos, idioma: ctx.idioma || "" };
 }
 
 // ---------- Conversaciones guardadas ----------
@@ -641,13 +659,14 @@ export async function recibir(env, { channel, contact, name = "", text, extId = 
   // una sola vez y con todo junto (si no, a "Hola" / "quiero un tour" / "viajo en junio" le llegaban tres respuestas).
   // Una reserva ya creada por la IA no se descarta: el cliente tiene que recibir el Pix.
   const nueva = await one(db, "SELECT MAX(id) id FROM ia_messages WHERE chat_id=? AND role='user'", chat.id);
-  if (msgId && nueva && Number(nueva.id) > msgId && !r.pix) return { skip: "agrupado: llegó otro mensaje mientras pensaba" };
+  if (msgId && nueva && Number(nueva.id) > msgId && !r.pix && !r.mp) return { skip: "agrupado: llegó otro mensaje mientras pensaba" };
   if (!r.reply) { await flag(db, chat, `${REINTENTO} sin texto`); return { skip: "la IA no respondió: se reintenta" }; }
   await guardarMensaje(db, chat.id, "assistant", r.reply);
   if (r.handoff) await flag(db, chat, "La IA pidió que una persona mire la charla");
   if (r.pago) await run(db, "UPDATE ia_chats SET pay_check=1, pay_since=CURRENT_TIMESTAMP WHERE id=?", chat.id);
   // Reserva creada por la IA con Pix: el código copia e cola va en un mensaje aparte (así el cliente lo copia entero de un toque).
-  const extra = r.pix ? [r.pix] : [];
+  const extra = r.mp ? [r.mp] : r.pix ? [r.pix] : [];
+  if (r.mp) await guardarMensaje(db, chat.id, "assistant", `[Enlace de pago de Mercado Pago enviado: ${r.mp}]`);
   // Código copia e cola (empieza con 000201) o clave Pix manual del panel.
   if (r.pix) await guardarMensaje(db, chat.id, "assistant", /^000201/.test(r.pix) ? "[Código Pix enviado]" : `[Clave Pix enviada: ${r.pix}]`);
   return { reply: r.reply, extra, handoff: r.handoff, pago: r.pago, chatId: chat.id, lang: r.idioma || await idiomaDe(db, chat.id, env) };

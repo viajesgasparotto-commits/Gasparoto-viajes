@@ -1,6 +1,6 @@
 // Layout único del sitio público: cabecera, pie, SEO. Todas las páginas pasan por renderPage().
 import { esc } from "./html.js";
-import { BRAND, LOGO, siteUrl, absUrl } from "./seo.js";
+import { BRAND, LOGO, siteUrl, absUrl, clip } from "./seo.js";
 
 // Animaciones (Motion): se ocultan los [data-fx] solo si hay JS y el usuario no pidió "reducir movimiento".
 // Si fx.js no carga en 4 s, se muestra todo igual. Cuando cambie tw.css o fx.js, subir ?v= en renderPage() (tw.css ?v=19, fx.js ?v=8).
@@ -81,6 +81,7 @@ ${col(t.follow, [["https://www.instagram.com/gasparottoviajes/", "Instagram", 1]
 }
 
 export function renderPage(_shell, m) {
+  if (m.desc && m.desc.length > 160) m = { ...m, desc: clip(m.desc, 158) }; // Google corta las descripciones largas a mitad de frase
   const env = m.env || E, t = tr(env), lang = langOf(env), site = siteUrl(env);
   const canonical = m.canonical || site + "/";
   const img = m.image || absUrl(env, LOGO);

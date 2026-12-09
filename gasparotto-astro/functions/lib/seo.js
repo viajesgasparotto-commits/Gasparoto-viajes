@@ -56,7 +56,9 @@ export function clip(s, n = 155) {
 export const pageTitle = (t) => {
   t = String(t || "").trim();
   const key = BRAND.split(/\s+/)[0].toLowerCase();
-  return t.toLowerCase().includes(key) ? t : `${t} | ${BRAND}`;
+  // Con títulos largos no se agrega la marca: Google corta a ~60 caracteres y ya muestra el nombre del sitio arriba del resultado.
+  if (t.toLowerCase().includes(key) || t.length > 60 - BRAND.length - 3) return t;
+  return `${t} | ${BRAND}`;
 };
 
 // "R$ 1.234,50" -> "1234.50" · "R$ 445" -> "445" · "R$ 1.234" -> "1234"

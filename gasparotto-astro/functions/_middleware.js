@@ -584,10 +584,10 @@ async function staticPage(env, url, name, status = 200, extra = (b) => b) {
   return html(renderPage("", { env, title: meta.title || BRAND, desc: meta.description || "", body: src, canonical: status === 200 ? siteUrl(env) + path : undefined, ld }), status, env);
 }
 
-function listPage(env, title, desc, path, body, kind, ldObj) {
+function listPage(env, title, desc, path, body, kind, ldObj, robots) {
   const canonical = siteUrl(env) + path;
   const ld = ldScript(ldObj || { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: tr(env).pk, item: canonical }] });
-  return html(renderPage("", { env, title: pageTitle(title), desc, body, canonical, ld }), 200, env);
+  return html(renderPage("", { env, title: pageTitle(title), desc, body, canonical, ld, robots }), 200, env);
 }
 
 // RSS del blog: las 30 entradas más recientes (los lectores de feeds y algunos buscadores lo usan para descubrir contenido nuevo).
@@ -803,7 +803,12 @@ async function handlePt(ctx) {
       const kinds = new Set(every.map((x) => (kindOf(x) === "paquete" ? "paquete" : "servicio")));
       // Sin categoría: "Passeios e pacotes" (lista todo); con ?tipo=paquete, "Pacotes". Antes decía "Pacotes" y mostraba servicios sueltos.
       const label = c ? c.label : tipo === "paquete" ? tr(env).pk : tr(env).all || tr(env).pk;
-      return listPage(env, label, c?.description || `${label} | ${BRAND}`, path, listShell(label, c?.description, `${kindSwitch(path, kinds, tipo, L)}${pkgSection(list, pkgChips(c?.slug || "", path) + subChips + filterBar(list.length, L.lang), wa, L, "")}${c && !tipo ? compareTable(list, L) : ""}`));
+      // Categoría sin descripción propia: título y descripción armados con lo que hay publicado (antes repetían "Paseos | Gasparotto Viajes").
+      // Una categoría vacía no se indexa (Google la toma como página vacía) pero sigue funcionando para quien llega por un enlace.
+      const names = list.slice(0, 3).map((x) => x.title).join(", ");
+      const catTitle = c && !tipo && !subOn ? pick(L.lang, `${label}: preços e reserva online`, `${label}: precios y reserva online`, `${label}: prices and online booking`) : label;
+      const catDesc = c?.description || (c && list.length ? clip(pick(L.lang, `${label} com a ${BRAND}: ${list.length} opções com preço por pessoa e reserva online. ${names}.`, `${label} con ${BRAND}: ${list.length} opciones con precio por persona y reserva online. ${names}.`, `${label} with ${BRAND}: ${list.length} options with per-person prices and online booking. ${names}.`), 158) : `${label} | ${BRAND}`);
+      return listPage(env, catTitle, catDesc, path, listShell(label, c?.description, `${kindSwitch(path, kinds, tipo, L)}${pkgSection(list, pkgChips(c?.slug || "", path) + subChips + filterBar(list.length, L.lang), wa, L, "")}${c && !tipo ? compareTable(list, L) : ""}`), undefined, undefined, c && !every.length ? "noindex,follow" : undefined);
     }
     // Buscador del blog: /blog/buscar/?q=… (no se indexa y no entra al caché de páginas, que no distingue el ?q=).
     if (path === "/blog/buscar/") {
@@ -878,7 +883,8 @@ async function handlePt(ctx) {
         { "@type": "ProfilePage", "@id": canonical + "#page", url: canonical, name: a.name, mainEntity: personLd(env, a) },
         breadcrumbLd(env, [{ name: T.home, path: "/" }, { name: a.name, path }]),
       ] };
-      return html(renderPage("", { env, title: pageTitle(`${a.name}${a.headline ? " · " + a.headline : ""}`), desc: clip(a.bio || a.headline || a.name, 155), body: authorBody(env, { a, posts, catMap }), canonical, image: a.avatar ? absUrl(env, a.avatar) : "", ld: ldScript(ld) }), 200, env);
+      const hl = String(a.headline || "").split(/[,.;]/)[0].trim(); // el título usa solo la primera frase del cargo (antes ponía la biografía entera: 156 caracteres)
+      return html(renderPage("", { env, title: pageTitle(hl && a.name.length + hl.length < 58 ? `${a.name} · ${hl}` : a.name), desc: clip(a.bio || a.headline || a.name, 155), body: authorBody(env, { a, posts, catMap }), canonical, image: a.avatar ? absUrl(env, a.avatar) : "", ld: ldScript(ld) }), 200, env);
     }
     // Blog: índice y categorías
     const bc = path.match(/^\/blog\/categoria\/([^/]+)\/(?:pagina\/(\d+)\/)?$/);

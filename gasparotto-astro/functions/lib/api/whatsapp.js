@@ -1,6 +1,6 @@
 // Webhook público de WhatsApp: GET /api/whatsapp (verificación que hace Meta al configurarlo) y POST /api/whatsapp (mensajes entrantes).
 // Responde 200 enseguida y procesa en segundo plano (Meta reintenta si tarda). La lógica del asistente vive en functions/lib/asistente.js.
-import { recibir, recibirAdjunto, recibirBoton, recibirSinTexto, respuestaDelCelular, seguimientos, reintentos, BTN_SI, BTN_NO } from "../asistente.js";
+import { recibir, recibirAdjunto, recibirBoton, recibirSinTexto, respuestaDelCelular, seguimientos, reintentos, recuperarPix, BTN_SI, BTN_NO } from "../asistente.js";
 import { firmaValida, mensajesDe, ecosDe, estadosDe, guardarEstados, enviarBotonLink, enviarTexto, enviarBotones, marcarLeido, waReady } from "../whatsapp.js";
 import { json } from "./http.js";
 
@@ -75,7 +75,8 @@ async function manejarSeguimiento(request, env) {
   try {
     const enviar = (to, text, lang) => responder(env, to, text, lang);
     const r = await reintentos(env, { enviar });
-    return json({ ...(await seguimientos(env, { enviar })), ...r });
+    const rp = await recuperarPix(env).catch((e) => ({ recupero_error: String(e?.message || e).slice(0, 200) }));
+    return json({ ...(await seguimientos(env, { enviar })), ...r, ...rp });
   } finally {
     await db.prepare("DELETE FROM settings WHERE key='ia_cron_lock' AND value=?").bind(String(ahora)).run().catch(() => {});
   }

@@ -7,10 +7,11 @@ import { parseMeta, timesOf, optionsOf, precio, qtyTable } from "./ficha.js";
 import { siteUrl, stripTags, BRAND, initBrand } from "./seo.js";
 import { SITE } from "./site.js";
 import { bundleItems, bundlePolicies, curOf, isBundle, kidsText, servicePolicies } from "./bundle.js";
-import { kidsPolicy, kidsScope, kidsTiersFor, bookingConfig, monthState } from "./booking.js";
+import { kidsPolicy, kidsScope, kidsTiersFor, bookingConfig, monthState, expireHolds } from "./booking.js";
 import { pixManual } from "./pix-manual.js";
 import { pixEnabled } from "./pix.js";
 import { ensureSchema } from "./schema.js";
+import { enviarPlantilla } from "./whatsapp.js";
 import { DISP_RE, RES_RE, disponibilidad, reservar } from "./herramientas.js";
 
 // Marcas que la IA agrega al final (nunca le llegan al cliente).
@@ -387,7 +388,7 @@ ${Object.keys(F).length ? Object.entries(F).map(([k, v]) => `- ${ETIQUETAS[k] ||
 
 RESERVAS DE ESTE CLIENTE (según el sistema, hace un instante)
 ${reservas === null ? "(No disponible en esta prueba.)" : reservas.length ? reservasTxt(reservas) : "(No hay reservas con su número de teléfono.)"}
-
+${reservas?.some?.((r) => r.status === "vencida") ? "- Una reserva *vencida* es una que se hizo pero no se pagó a tiempo (el lugar ya se liberó). Si el cliente quiere seguir con ella (por ejemplo responde \"Sim\" al aviso de Pix sin pagar), hacé una reserva NUEVA con los mismos datos (servicio, opción, fecha, horario y personas) si sigue habiendo lugar, y mandale el Pix nuevo. Si ya no hay lugar ese día, ofrecele los días más cercanos con lugar.\n" : ""}
 ${seguimiento ? `MENSAJE DE SEGUIMIENTO (ahora${segundo ? ", el SEGUNDO y último de este silencio" : ""})
 El cliente no responde hace unas ${seguimiento} horas. Escribí UN solo mensaje MUY corto (1 o 2 frases, sin enlace si ya se lo mandaste), cálido y sin presión, para retomar donde quedó la charla:
 ${segundo ? `- Es el último mensaje que le vas a mandar si no contesta: tiene que ser distinto del anterior y muy fácil de responder. Usá un dato concreto y real: los días con lugar de PRÓXIMOS DÍAS CON LUGAR para ese servicio (o su fecha, si la dijo) y, si quedan 6 lugares o menos, decilo. Terminá pidiéndole una respuesta de una palabra, por ejemplo "Se quiser, me responde *SIM* que eu já deixo reservado pra vocês".
@@ -885,4 +886,76 @@ export async function seguimientos(env, { enviar, max = 10 } = {}) {
     out.push({ chat: c.id, horas: Math.round(silencio), n: enEste + 1 });
   }
   return { enviados: out.length, detalle: out };
+}
+
+// ---------- Pix sin pagar (reservas de la web) ----------
+// Alguien reservó en la web un servicio que se paga con Pix, generó el código y no pagó: la reserva vence a los 20-30 min.
+// Entre 30 min y 20 h después, Gaspi le escribe UNA sola vez por WhatsApp ofreciéndole un Pix nuevo. Si responde, sigue la charla
+// normal (Gaspi ve la reserva vencida y arma una nueva con los mismos datos). Reglas:
+// - solo reservas "vencida" de servicios con Pix online, de la web (no las que salieron de una charla: de esas se ocupa el seguimiento),
+//   con la salida todavía por delante, entre las 9 y las 21 h de Buenos Aires;
+// - nunca si ese teléfono ya tiene otra reserva pagada o en curso, si charló por WhatsApp en las últimas 24 h, o si las respuestas están detenidas;
+// - como la persona no escribió antes, WhatsApp exige una plantilla aprobada en Meta (nombre en el ajuste wa_tpl_pix; por defecto
+//   "reserva_pix_pendente", en pt_BR, es y en). Si la plantilla todavía no existe, no se manda nada y se anota el motivo.
+export const KEY_RECUPERO = "ia_recupero_pix"; // "0" = apagado
+export const KEY_TPL_PIX = "wa_tpl_pix";
+export const TPL_PIX = "reserva_pix_pendente";
+const TPL_LANG = { pt: "pt_BR", es: "es", en: "en" };
+// El mismo texto que la plantilla de Meta (queda guardado en la charla para que Gaspi y el equipo sepan qué se le dijo).
+export const TPL_TXT = {
+  pt: (n, pk, dia) => `Olá, ${n}! A sua reserva de ${pk} para ${dia} não foi confirmada porque o pagamento Pix não foi concluído. Quer que eu gere um novo Pix para garantir a vaga?`,
+  es: (n, pk, dia) => `¡Hola, ${n}! Tu reserva de ${pk} para el ${dia} no se confirmó porque el pago con Pix no se completó. ¿Querés que te genere un nuevo Pix para asegurar tu lugar?`,
+  en: (n, pk, dia) => `Hi ${n}! Your booking for ${pk} on ${dia} wasn't confirmed because the Pix payment wasn't completed. Would you like me to send you a new Pix to secure your spot?`,
+};
+const tail8 = (t) => String(t || "").replace(/\D/g, "").slice(-8);
+export async function recuperarPix(env, { max = 10 } = {}) {
+  const db = env.DB;
+  await ensureSchema(db);
+  if ((await setting(db, KEY_RECUPERO)) === "0") return { recupero: "apagado" };
+  if (!(await respuestasActivas(env))) return { recupero: "respuestas detenidas" };
+  const h = horaBA(env);
+  if (h < 9 || h >= 21) return { recupero: "fuera de horario (9 a 21 h)" };
+  await expireHolds(db);
+  const rows = (await db.prepare(`SELECT b.id, b.day, b.time, b.pax, b.name, b.phone, b.option_name, b.lang, b.created_at, p.title
+    FROM bookings b JOIN packages p ON p.id = b.package_id
+    WHERE p.pay_mode = 'pix' AND b.status = 'vencida' AND COALESCE(b.parent_id, 0) = 0 AND COALESCE(b.recover_at, '') = '' AND b.phone <> ''
+      AND b.created_at <= datetime('now', '-30 minutes') AND b.created_at >= datetime('now', '-20 hours') AND b.day >= date('now', '-3 hours')
+    ORDER BY b.id DESC LIMIT 50`).all()).results || [];
+  if (!rows.length) return { recupero: 0 };
+  // Reservas recientes pagadas o en curso, para no escribirle a quien ya volvió a reservar.
+  const vivas = (await db.prepare("SELECT phone, created_at FROM bookings WHERE created_at >= datetime('now', '-21 hours') AND (status = 'pagada' OR (status = 'pendiente' AND hold_until > datetime('now')))").all()).results || [];
+  const tpl = String((await setting(db, KEY_TPL_PIX)) || TPL_PIX).trim();
+  const vistos = new Set(), out = [];
+  for (const b of rows) {
+    if (out.filter((x) => x.ok).length >= max) break;
+    await run(db, "UPDATE bookings SET recover_at = CURRENT_TIMESTAMP WHERE id = ?", b.id); // primero se marca: nunca dos veces
+    const tel = String(b.phone).replace(/\D/g, ""), t8 = tail8(tel);
+    const salta = (why) => out.push({ id: b.id, ok: false, why });
+    if (tel.length < 10) { salta("teléfono incompleto"); continue; }
+    if (vistos.has(t8)) { salta("ya se le escribió por otra reserva"); continue; }
+    vistos.add(t8);
+    if (vivas.some((v) => tail8(v.phone) === t8 && v.created_at >= b.created_at)) { salta("volvió a reservar"); continue; }
+    const chat = await one(db, "SELECT * FROM ia_chats WHERE channel = 'whatsapp' AND substr(contact, -8) = ? ORDER BY updated_at DESC LIMIT 1", t8).catch(() => null);
+    if (chat && (chat.paused || chat.handoff)) { salta("la charla la lleva el equipo"); continue; }
+    if (chat && (await one(db, "SELECT COUNT(*) n FROM ia_messages WHERE chat_id = ? AND at > datetime('now', '-24 hours')", chat.id))?.n) { salta("charló hace poco: sigue el seguimiento normal"); continue; }
+    const lg = /^pt/i.test(b.lang) ? "pt" : /^en/i.test(b.lang) ? "en" : /^es/i.test(b.lang) ? "es" : tel.startsWith("55") ? "pt" : "es";
+    const nombre = String(b.name || "").trim().split(/\s+/)[0] || { pt: "viajante", es: "viajero", en: "there" }[lg]; // el nombre es obligatorio al reservar
+    const [y, m, d] = String(b.day).split("-");
+    const dia = `${d}/${m}${b.time ? (lg === "en" ? " at " : lg === "es" ? " a las " : " às ") + b.time : ""}`;
+    const pk = `${b.title}${b.option_name ? ` (${b.option_name})` : ""}`;
+    let usado = lg;
+    try {
+      try { await enviarPlantilla(env, tel, tpl, TPL_LANG[lg], [nombre, pk, dia]); }
+      catch (e) {
+        if (lg === "pt" || e?.permanente) throw e; // falta la plantilla en ese idioma: se prueba la de portugués
+        usado = "pt"; await enviarPlantilla(env, tel, tpl, TPL_LANG.pt, [nombre, pk, dia]);
+      }
+    } catch (e) { salta(String(e?.message || e).slice(0, 160)); continue; }
+    await run(db, "INSERT INTO ia_chats (channel, contact, name, origin) VALUES ('whatsapp', ?, ?, ?) ON CONFLICT(channel, contact) DO UPDATE SET origin = CASE WHEN ia_chats.origin = '' THEN excluded.origin ELSE ia_chats.origin END",
+      chat ? chat.contact : tel, b.name || "", "Web: reserva con Pix sin pagar");
+    const c = await one(db, "SELECT id FROM ia_chats WHERE channel = 'whatsapp' AND contact = ?", chat ? chat.contact : tel);
+    if (c) await guardarMensaje(db, c.id, "assistant", TPL_TXT[usado](nombre, pk, dia));
+    out.push({ id: b.id, ok: true });
+  }
+  return { recupero: out.filter((x) => x.ok).length, recupero_detalle: out };
 }

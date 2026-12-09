@@ -770,3 +770,43 @@ console.log("\nTodo OK: asistente IA");
   assert.ok(/en la web \(enlace del paquete\) o con el código Pix/.test(soloWoovi) && !soloWoovi.includes("pix@agencia.test"));
   console.log("✓ pagos en el prompt: Pix online y clave manual conviven (cada producto cobra como está configurado)");
 }
+
+// Pix sin pagar desde la web: Gaspi le escribe una sola vez con la plantilla de Meta y la charla queda lista para seguir.
+{
+  env.IA_CRON_KEY = "cron-secreto"; env.IA_HORA_PRUEBA = 15;
+  await env.DB.prepare("UPDATE packages SET pay_mode='pix' WHERE id=?").bind(pkgId).run();
+  const ins = (phone, status, ago, day = "2099-02-10", extra = "") => env.DB.prepare(`INSERT INTO bookings (package_id, day, time, pax, name, phone, status, hold_until, total, currency, lang, created_at) VALUES (?,?,?,?,?,?,?,datetime('now',?),?,?,?,datetime('now',?))`)
+    .bind(pkgId, day, extra, 2, "Lia Souza", phone, status, `-${ago - 20} minutes`, 30000, "BRL", "pt-BR", `-${ago} minutes`).run().then((r) => r.meta.last_row_id);
+  const web = await ins("+55 11 97777-1111", "pendiente", 45);            // vence sola (se pasa a "vencida") y se le escribe
+  const joven = await ins("+55 11 97777-2222", "pendiente", 10);          // todavía puede pagar: nada
+  const yaPago = await ins("+55 11 97777-3333", "vencida", 60);           // después reservó de nuevo y pagó: nada
+  await ins("+55 11 97777-3333", "pagada", 30);
+  const pasada = await ins("+55 11 97777-4444", "vencida", 60, "2000-01-01"); // la salida ya pasó: nada
+  reset(); let r = await cron();
+  assert.equal(r.status, 200); assert.equal(r.data.recupero, 1, JSON.stringify(r.data.recupero_detalle));
+  const tpl = of("graph.facebook.com").filter((c) => c.body.type === "template");
+  assert.equal(tpl.length, 1); assert.equal(tpl[0].body.to, "5511977771111");
+  assert.equal(tpl[0].body.template.name, "reserva_pix_pendente"); assert.equal(tpl[0].body.template.language.code, "pt_BR");
+  assert.deepEqual(tpl[0].body.template.components[0].parameters.map((p) => p.text), ["Lia", "City Tour Zona Sul", "10/02"]);
+  const ch = await one("SELECT * FROM ia_chats WHERE contact='5511977771111'");
+  assert.equal(ch.origin, "Web: reserva con Pix sin pagar");
+  assert.ok(/novo Pix/.test((await one("SELECT text FROM ia_messages WHERE chat_id=? ORDER BY id DESC", ch.id)).text));
+  assert.equal((await one("SELECT status FROM bookings WHERE id=?", joven)).status, "pendiente");
+  for (const id of [yaPago, pasada]) assert.ok(!(await one("SELECT 1 x FROM ia_chats WHERE contact LIKE ?", "%" + (id === yaPago ? "3333" : "4444"))));
+  // Una sola vez por reserva
+  reset(); r = await cron(); assert.ok(!of("graph.facebook.com").some((c) => c.body.type === "template"), "nunca dos veces");
+  // Responde "Sim, quero": Gaspi ve la reserva vencida y sabe que tiene que armar una nueva
+  reset(); aiReply = "Perfeito, Lia! Já gero o novo Pix.";
+  await inbound(waMsg("Sim, quero", "5511977771111", "Lia"));
+  assert.ok(/reserva \*vencida\*/.test(of("generativelanguage")[0].body.system_instruction.parts[0].text));
+  // Sin la plantilla aprobada en Meta: no se manda nada, se anota el motivo y no se avisa al equipo como un fallo
+  await ins("+55 21 98888-5555", "vencida", 50);
+  graphHook = (b) => (b?.type === "template" ? new Response(JSON.stringify({ error: { message: "Template name does not exist in the translation", code: 132001 } }), { status: 404 }) : null);
+  reset(); r = await cron(); graphHook = null;
+  assert.equal(r.data.recupero, 0); assert.ok(/132001/.test(r.data.recupero_detalle[0].why));
+  // Apagado desde el ajuste
+  await env.DB.prepare("INSERT OR REPLACE INTO settings (key,value) VALUES ('ia_recupero_pix','0')").run();
+  await ins("+55 21 98888-6666", "vencida", 50);
+  r = await cron(); assert.equal(r.data.recupero, "apagado");
+  console.log("✓ Pix sin pagar en la web: una plantilla de WhatsApp una sola vez, sin molestar a quien pagó o reservó de nuevo");
+}

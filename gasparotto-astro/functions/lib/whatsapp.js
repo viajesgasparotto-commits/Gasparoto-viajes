@@ -162,6 +162,13 @@ export async function enviarTexto(env, to, text) {
   for (const p of parts) await graphPost(env, { recipient_type: "individual", to, type: "text", text: { preview_url: true, body: p } });
 }
 
+// Plantilla aprobada en Meta: lo único que se le puede mandar a alguien que no escribió en las últimas 24 h.
+// params = textos de {{1}}, {{2}}… del cuerpo. intento: si falla (p. ej. la plantilla todavía no existe), no se avisa al equipo.
+export async function enviarPlantilla(env, to, name, lang, params = []) {
+  return graphPost(env, { recipient_type: "individual", to, type: "template", template: { name, language: { code: lang },
+    components: params.length ? [{ type: "body", parameters: params.map((t) => ({ type: "text", text: String(t).slice(0, 200) })) }] : [] } }, { intento: true });
+}
+
 // Mensaje con hasta 3 botones de respuesta rápida. options: [[id, título (máx. 20 caracteres)], ...]
 export async function enviarBotones(env, to, body, options) {
   await graphPost(env, { recipient_type: "individual", to, type: "interactive", interactive: { type: "button", body: { text: String(body).slice(0, 1024) },

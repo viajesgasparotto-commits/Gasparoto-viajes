@@ -154,7 +154,9 @@ const MIGRATIONS = {
     // Mercado Pago Argentina (Checkout Pro, en pesos, solo desde /es/): referencia propia, id de la preferencia, monto en centavos de peso y enlace de pago.
     mpar_ref: "TEXT DEFAULT ''", mpar_pref: "TEXT DEFAULT ''", mpar_amount: "INTEGER DEFAULT 0", mpar_url: "TEXT DEFAULT ''", paid_with: "TEXT DEFAULT ''",
     // Idioma de la página desde la que se reservó (pt-BR / es / en): el voucher sale en ese idioma.
-    lang: "TEXT DEFAULT ''" },
+    lang: "TEXT DEFAULT ''",
+    // Pix sin pagar: cuándo Gaspi le escribió (o se decidió no escribirle) para ofrecerle un Pix nuevo. Una sola vez por reserva.
+    recover_at: "TEXT DEFAULT ''" },
   // Conector de Claude: can_edit_live = 1 deja corregir notas ya publicadas (con copia previa) sin poder publicar notas nuevas ni despublicar.
   api_keys: { can_edit_live: "INTEGER NOT NULL DEFAULT 0" },
 };

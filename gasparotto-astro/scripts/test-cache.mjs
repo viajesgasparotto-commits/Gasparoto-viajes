@@ -52,3 +52,15 @@ r = await ga("gv_ab=b"); assert.equal(r.status, 200); await ga("gv_ab=a"); await
 const byV = Object.fromEntries(db.prepare("SELECT variant, SUM(n) n FROM page_views WHERE path='/' GROUP BY variant").all().map((x) => [x.variant, x.n]));
 assert.deepEqual([byV.a, byV.b, byV[""]], [1, 2, undefined], JSON.stringify(byV));
 console.log("✓ portada: cada visita se cuenta con su variante del A/B");
+
+// Fotos en varios tamaños: solo con IMG_RESIZE=1 y solo para /media/ (no toca imágenes externas ni las que ya traen srcset)
+{
+  const { responsiveImgs } = await import("../functions/lib/html.js");
+  const h = '<img src="/media/a-1.webp" alt="x" loading="lazy"><img src="https://x.test/b.jpg"><img src="/media/c.jpg" srcset="/media/c.jpg 1x">';
+  assert.equal(responsiveImgs(h, {}), h, "sin la variable no cambia nada");
+  const out = responsiveImgs(h, { IMG_RESIZE: "1" });
+  assert.ok(out.includes('srcset="/cdn-cgi/image/width=480,quality=80,format=auto/media/a-1.webp 480w, /cdn-cgi/image/width=800,quality=80,format=auto/media/a-1.webp 800w'));
+  assert.ok(out.includes('sizes="(max-width: 768px) 100vw, 800px" alt="x" loading="lazy">'));
+  assert.ok(out.includes('<img src="https://x.test/b.jpg">') && out.includes('<img src="/media/c.jpg" srcset="/media/c.jpg 1x">'));
+  console.log("✓ fotos en varios tamaños (apagado por defecto, solo /media/)");
+}

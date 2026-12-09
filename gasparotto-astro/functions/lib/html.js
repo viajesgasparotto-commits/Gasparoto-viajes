@@ -225,8 +225,8 @@ export function pkgCard(p, wa, L, i = 0) {
   const meta = dur || incl || hor ? `<p class="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-mute">${dur}${hor}${incl}</p>` : facts;
   // Con reserva online, el botón lleva al formulario de la ficha; si no, consulta por WhatsApp.
   const cta = Number(p.booking_enabled) === 1
-    ? `<a href="${href}#pedir" class="tw-btn tw-btn--sm tw-btn--primary relative z-10 shrink-0"><span>${esc(K.book)}</span></a>`
-    : `<a data-gv-wa="${esc(p.title)}" href="${esc(wa)}" target="_blank" rel="noopener" class="tw-btn tw-btn--sm tw-btn--wa-line relative z-10 shrink-0">${WA_ICON}<span>${esc(L.ask)}</span></a>`;
+    ? `<a href="${href}#pedir" aria-label="${esc(K.book + ": " + p.title)}" class="tw-btn tw-btn--sm tw-btn--primary relative z-10 shrink-0"><span>${esc(K.book)}</span></a>`
+    : `<a data-gv-wa="${esc(p.title)}" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="${esc(L.ask + ": " + p.title)}" class="tw-btn tw-btn--sm tw-btn--wa-line relative z-10 shrink-0">${WA_ICON}<span>${esc(L.ask)}</span></a>`;
   const ex = p.excerpt ? `<p class="m-0 line-clamp-2 text-[0.95rem] leading-relaxed text-mute">${esc(p.excerpt)}</p>` : "";
   return `<article data-dur="${hoursOf(p)}" data-kind="${esc(kind)}" data-fx="up" data-fx-delay="${(i % 3) * 0.08}" class="tw-pkg group relative flex flex-col [&[hidden]]:hidden">${img}<div class="flex flex-1 flex-col gap-2.5 pt-4">${meta}<h3 class="m-0 font-display text-[1.3125rem] font-semibold leading-tight text-ink"><a href="${href}" class="tw-card-title no-underline after:absolute after:inset-0 after:content-[''] focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-primary"><span>${esc(p.title)}</span></a></h3>${ex}<div class="mt-auto flex items-end justify-between gap-3 pt-3">${priceHtml(p, L)}${cta}</div></div></article>`;
 }
@@ -279,4 +279,17 @@ export function kindSwitch(base, kinds, active, L) {
 export function pkgSection(pkgs, chips, wa, L, title = "") {
   const cards = pkgs.map((p, i) => pkgCard(p, wa(p), L, i)).join("");
   return `<div>${title ? `<h2 class="m-0 mb-8 font-display text-h3 font-semibold text-ink">${esc(title)}</h2>` : ""}${chips}${cards ? `<div class="${CARD_GRID}">${cards}</div>` : `<p class="m-0 py-10 text-center text-mute">${esc(L.empty)}</p>`}</div>`;
+}
+
+// Fotos subidas (/media/) en varios tamaños: el celular baja la de 480 u 800 px en vez de la de 1200 (PageSpeed: ~700 KB menos por ficha).
+// Usa las transformaciones de imágenes de Cloudflare, que hay que activar en la zona (Images → Transformations) y después
+// prender con la variable IMG_RESIZE=1. Sin la variable, las imágenes quedan como siempre.
+const RESIZE_W = [480, 800, 1200];
+export function responsiveImgs(body, env) {
+  if (!env || String(env.IMG_RESIZE || "") !== "1") return body;
+  return body.replace(/<img\b([^>]*?)\ssrc="(\/media\/[^"?#]+\.(?:webp|jpe?g|png))"([^>]*)>/gi, (m, a, src, b) => {
+    if (/\ssrcset=/i.test(a + b)) return m;
+    const set = RESIZE_W.map((w) => `/cdn-cgi/image/width=${w},quality=80,format=auto${src} ${w}w`).join(", ");
+    return `<img${a} src="${src}" srcset="${set}"${/\ssizes=/i.test(a + b) ? "" : ' sizes="(max-width: 768px) 100vw, 800px"'}${b}>`;
+  });
 }

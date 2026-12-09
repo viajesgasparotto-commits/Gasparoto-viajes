@@ -1,5 +1,5 @@
 import { privacyPage } from "./lib/privacy.js";
-import { videoBlock, esc, labels, pkgSection, chipsRow, listShell, CARD_GRID, waLink, pkgCard, priceHtml, discountPct, WA_ICON, bundleSection, kindSwitch, kindText } from "./lib/html.js";
+import { videoBlock, esc, labels, pkgSection, chipsRow, listShell, CARD_GRID, waLink, pkgCard, priceHtml, discountPct, WA_ICON, bundleSection, kindSwitch, kindText, responsiveImgs } from "./lib/html.js";
 import { injectTheme } from "./lib/brand.js";
 import { listCategories, catPath } from "./lib/categories.js";
 import { googleBlock, googlePhoto, placesData } from "./lib/google.js";
@@ -427,7 +427,7 @@ ${bk.enabled ? `<div data-psheet hidden class="gv-ps" role="dialog" aria-modal="
   const modal = `<div data-bk class="gvbk"><div class="gvbk-back" data-bk-close></div><div class="gvbk-panel" role="dialog" aria-modal="true" aria-labelledby="gvbk-t"><div class="gvbk-top"><div class="min-w-0"><p class="gvbk-k">${esc(L.formTitle)}</p><p id="gvbk-t" class="gvbk-t">${esc(p.title)}</p></div><button type="button" data-bk-close class="gvbk-x" aria-label="${esc(TR.close)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="gvbk-body">${lead}</div></div></div>`;
 
   const body = `<div class="tw tw-page bg-white">
-<link rel="stylesheet" href="/assets/ficha.css?v=6">
+<link rel="stylesheet" href="/assets/ficha.css?v=7">
 <div class="tw-wrap">
 ${crumb}
 <header class="gvh">
@@ -553,7 +553,7 @@ async function sitemap(env) {
 
 
 const html = (body, status = 200, env = null) =>
-  new Response(env ? injectTheme(body, env, labels(body)) : body, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": NO_CACHE } });
+  new Response(env ? responsiveImgs(injectTheme(body, env, labels(body)), env) : body, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": NO_CACHE } });
 
 const rows = async (env, sql, ...b) => (env.DB ? await env.DB.prepare(sql).bind(...b).all().then((r) => r.results).catch(() => []) : []);
 

@@ -194,7 +194,7 @@ export function fichaHtml(p, incl, L, polsIn = null) {
 
   // Lo más destacado: los datos del panel en una grilla compacta con ícono (antes eran títulos grandes que repetían la descripción).
   const top = facts.length
-    ? `<section data-fx="up" class="gvf"><h2 class="gvf-h">${esc(L.highlights || "Destaques")}</h2><dl class="gvf-l">${facts.map(([a, b]) => `<div class="gvf-i"><span class="gvf-ic" aria-hidden="true">${factIcon(a)}</span><div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div></div>`).join("")}</dl></section>`
+    ? `<section data-fx="up" class="gvf"><h2 class="gvf-h">${esc(L.highlights || "Destaques")}</h2><dl class="gvf-l">${facts.map(([a, b]) => `<div class="gvf-i"><dt><span class="gvf-ic" aria-hidden="true">${factIcon(a)}</span>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl></section>`
     : "";
 
   // Horarios de salida: una casilla por horario (con su nota, si la tiene), justo debajo de los datos clave

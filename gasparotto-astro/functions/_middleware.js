@@ -20,6 +20,7 @@ import { ensureSchema } from "./lib/schema.js";
 import { PT, ES, EN, TRANSLATED, pick, splitLang, langPathOf, itemPath, alternateLinks, addToHead, localizeUrls } from "./lib/i18n.js";
 import { itemForLang, liveTranslations } from "./lib/translations.js";
 import { mparEnabled, mparRate } from "./lib/mpar.js";
+import { fxArsRate } from "./lib/fx.js";
 import { fixedPage as trFixedPage, translationMap, overlayPkgs, catLabel, langLinks, altsFor, langSwitch, LANG_CSS } from "./lib/sitio-es.js";
 
 // Traducción de los ítems rápidos de "Qué incluye" del panel (admin.js · DET).
@@ -199,6 +200,7 @@ function packagePage(env, shellHtml, p, related = [], c = null, _blogPkgs = [], 
   const unitNum = best ? best.cents / 100 : Number(parsePrice(p.price)), unitC = Number.isFinite(unitNum) && unitNum > 0 ? Math.round(unitNum * 100) : 0; // precio por persona en centavos (mismo cálculo que createBooking)
   const payPix = bk.pay === "pix" && pixEnabled(env); // el paquete cobra online y el servidor tiene el cobro Pix configurado (Woovi o Mercado Pago)
   const payMp = bk.pay === "pix" && !!(extra && extra.mpOn); // además, en español: Mercado Pago Argentina (pesos)
+  const mpBtn = bk.pay === "pix" && !!(extra && (extra.mpOn || extra.mpBtn)); // botón de Mercado Pago (oculto hasta que la reserva lo habilite)
   const BT = pick(L.lang,
     { send: "Reservar minha vaga", legal: payPix ? "Sua vaga fica reservada por alguns minutos. Nenhuma cobrança neste passo: depois você paga com Pix ou confirma pelo WhatsApp." : "Sua vaga fica reservada por alguns minutos enquanto você confirma. Nenhuma cobrança neste passo." },
     { send: "Reservar mi lugar", legal: payMp ? `Tu lugar queda retenido unos minutos. En este paso no se cobra nada: después pagás con Mercado Pago${payPix ? " o Pix" : ""}, o confirmás por WhatsApp.` : payPix ? "Tu lugar queda retenido unos minutos. En este paso no se cobra nada: después podés pagar con Pix o confirmar por WhatsApp." : "Tu lugar queda retenido unos minutos mientras confirmás. En este paso no se cobra nada." },
@@ -336,7 +338,7 @@ ${phoneField}
 <p data-sent-body class="m-0 mt-2 text-[0.95rem] leading-relaxed text-mute"></p>
 <div data-booking hidden class="mt-4 rounded-lg bg-mist p-4 text-left"><p data-ref class="m-0 text-sm font-semibold leading-snug text-ink"></p><p data-hold class="m-0 mt-1 font-display text-3xl font-semibold text-primary" role="timer"></p><p data-hold-note class="m-0 mt-1 text-sm leading-snug text-mute"></p></div>
 <dl data-detail hidden class="m-0 mt-4 grid gap-2.5 rounded-lg bg-mist p-4 text-left text-sm"><div class="flex justify-between gap-4"><dt data-dl="pkg" class="text-mute"></dt><dd data-dv="pkg" class="m-0 text-right font-semibold text-ink"></dd></div><div class="flex justify-between gap-4"><dt data-dl="date" class="text-mute"></dt><dd data-dv="date" class="m-0 text-right font-semibold text-ink"></dd></div><div class="flex justify-between gap-4" data-time-row hidden><dt data-dl="time" class="text-mute"></dt><dd data-dv="time" class="m-0 text-right font-semibold text-ink"></dd></div><div class="gvd-it" hidden><dt data-dl="itin" class="text-mute"></dt><dd data-dv="itin" class="m-0 font-semibold text-ink"></dd></div><div class="flex justify-between gap-4"><dt data-dl="pax" class="text-mute"></dt><dd data-dv="pax" class="m-0 text-right font-semibold text-ink"></dd></div><div class="flex justify-between gap-4"><dt data-dl="total" class="text-mute"></dt><dd data-dv="total" class="m-0 text-right font-semibold text-ink"></dd></div><div class="flex justify-between gap-4"><dt data-dl="ref" class="text-mute"></dt><dd data-dv="ref" class="m-0 text-right font-semibold text-ink"></dd></div></dl><p data-next hidden class="m-0 mt-4 text-center text-sm font-semibold leading-snug text-primary"></p>
-<div data-pay hidden class="mt-4 text-left">${payMp ? '<button type="button" data-mp-btn hidden class="tw-btn tw-btn--primary min-h-14 w-full text-base"><span></span></button><p data-mp-note hidden class="m-0 mb-3 mt-1.5 text-center text-xs text-mute">En pesos argentinos: tarjeta de crédito o débito, o dinero en Mercado Pago.</p>' : ""}<button type="button" data-pay-btn class="tw-btn tw-btn--primary min-h-14 w-full text-base"><span></span></button></div>
+<div data-pay hidden class="mt-4 text-left">${mpBtn ? `<button type="button" data-mp-btn hidden class="tw-btn tw-btn--primary min-h-14 w-full text-base"><span></span></button><p data-mp-note hidden class="m-0 mb-3 mt-1.5 text-center text-xs text-mute">${pick(L.lang, "Em pesos argentinos: cartão de crédito ou débito, ou saldo no Mercado Pago.", "En pesos argentinos: tarjeta de crédito o débito, o dinero en Mercado Pago.", "In Argentine pesos: credit or debit card, or Mercado Pago balance.")}</p>` : ""}<button type="button" data-pay-btn class="tw-btn tw-btn--primary min-h-14 w-full text-base"><span></span></button></div>
 <a data-wa-again data-gv-nolog href="#" target="_blank" rel="noopener" class="tw-btn tw-btn--wa mt-5 min-h-14 w-full">${WA_ICON}<span>${esc(L.sentOpen)}</span></a>
 <a data-ics hidden href="#" class="tw-btn tw-btn--line mt-3 min-h-12 w-full"><span></span></a>
 <button type="button" data-release hidden class="tw-link mt-1 min-h-11 cursor-pointer border-0 bg-transparent px-4 text-sm font-semibold text-mute"></button>
@@ -856,13 +858,14 @@ async function handlePt(ctx) {
             googleBlock(env, "reviews").catch(() => ""),
             rows(env, PHOTOS_SQL + " LIMIT 8"),
             // Mercado Pago Argentina (pesos): solo en la ficha en español, con el token cargado y la cotización puesta en el panel.
-            reqLang === ES && mparEnabled(env) ? mparRate(env.DB).catch(() => 0) : 0,
+            // Con las monedas por país encendidas, el botón (oculto) va en todos los idiomas: la reserva decide si mostrarlo (visitas desde Argentina).
+            mparEnabled(env) ? (reqLang === ES ? mparRate(env.DB, env) : fxArsRate(env)).catch(() => 0) : 0,
             relatedPkgRows(env, p),
           ]);
           const bySlug = new Map(got.map((x) => [x.slug, x]));
           const inBundles = inB.filter((x) => partsOf(x).includes(p.slug)).slice(0, 3);
           const items = parts0 ? bundleItems(p, parts0) : [];
-          extra = { parts: slugs.map((x) => bySlug.get(x)).filter(Boolean), inBundles, sub, items, quote: items.length ? bundleQuote(p, items) : null, g, gBlock, fotosCli, mpOn: rate > 0, relRows };
+          extra = { parts: slugs.map((x) => bySlug.get(x)).filter(Boolean), inBundles, sub, items, quote: items.length ? bundleQuote(p, items) : null, g, gBlock, fotosCli, mpOn: rate > 0 && reqLang === ES, mpBtn: rate > 0, relRows };
         } else if (adj) extra = { adj };
         const relPk = isPost ? null : loc(pickRelated(extra.relRows, [...extra.parts, ...extra.inBundles].map((x) => x.slug)));
         if (!isPost && trm) { extra.parts = loc(extra.parts); extra.inBundles = loc(extra.inBundles); if (extra.sub) extra.sub = catL(extra.sub); }

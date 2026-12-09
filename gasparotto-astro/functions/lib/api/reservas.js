@@ -5,7 +5,8 @@ import { BOOKING_STATUS, addDays, bookingConfig, createBooking, expireHolds, hol
 import { timesOf, baseTimes, optionsOf, normTime, normTimes, parseMeta } from "../ficha.js";
 import { bookingItin, bundleItems, bundleMonth, bundleStart, createBundleBooking, isBundle, loadParts } from "../bundle.js";
 import { canPayPix, cancelPix, createPix, pixPayee, pixProvider, setPixPayee, syncPayment, verifyWebhook, wooviRefOf } from "../pix.js";
-import { canPayMpar, cancelMpar, createMpar, mparEnabled, mparRate, setMparRate, syncMparPayment, syncMparRef, toArsCents, verifyMparWebhook } from "../mpar.js";
+import { fxQuote, setFxCfg, refreshFx, curFor } from "../fx.js";
+import { canPayMpar, cancelMpar, createMpar, mparEnabled, mparRate, mparManualRate, setMparRate, syncMparPayment, syncMparRef, toArsCents, verifyMparWebhook } from "../mpar.js";
 import { ensureSchema } from "../schema.js";
 import { leadLimited, lockedOut, noteFail } from "./guard.js";
 import { cleanTxt, json, sameOrigin } from "./http.js";
@@ -33,6 +34,7 @@ async function publicAvail(url, env) {
 }
 
 
+const online0 = (p) => bookingConfig(p).pay === "pix";
 // ---------- Reserva (público, fase 2): crea una reserva pendiente y retiene el cupo unos minutos ----------
 // La respuesta trae id + token: con el token el cliente puede liberar su propia retención (POST /api/book/cancel).
 async function publicBook(request, env) {
@@ -65,7 +67,10 @@ async function publicBook(request, env) {
       .bind(cleanTxt(b.name, 80), cleanTxt(b.phone, 40), String(b.date), pax, `Reserva #${r.id} (pendiente)${r.option ? ` · ${r.option}` : ""}${r.time ? ` · ${r.time} h` : ""}${itinTxt ? ` · Itinerario: ${itinTxt}` : ""}${r.children ? ` · ${r.adults} adultos + ${r.children} niños${r.ages && r.ages.length ? ` (${r.ages.join(", ")} años)` : ""}` : ""}`, p.title, p.slug, cleanTxt(b.page, 200), "form").run();
   } catch {}
   // Mercado Pago Argentina: solo desde el sitio en español y en paquetes con pago online.
-  const online = bookingConfig(p).pay === "pix", rate = online && b.lang === "es" ? await mparRate(env.DB) : 0;
+  // Con las monedas por país encendidas, también a quien entra desde Argentina en cualquier idioma (cobra con la cotización de pantalla).
+  const pais = String(request.headers.get("cf-ipcountry") || "").toUpperCase();
+  const mpPais = online0(p) && pais === "AR" && b.lang !== "es" && mparEnabled(env) ? (await fxQuote(env).catch(() => ({ on: false }))).on : false;
+  const online = bookingConfig(p).pay === "pix", rate = online && (b.lang === "es" || mpPais) ? await mparRate(env.DB, env) : 0;
   const mp = rate && canPayMpar(env, { currency: r.currency, total: r.total }, rate) ? toArsCents(r.total, rate) / 100 : 0;
   return json({ ok: true, id: r.id, token: r.token, total: r.total / 100, currency: r.currency, hold_minutes: r.hold_minutes, expires_in: r.expires_in, pay: online && canPayPix(env, { currency: r.currency, total: r.total }) ? "pix" : "", mp, package: p.title, option: r.option || "", date: String(b.date), time: r.time || "", pax, itin: r.itin || [] });
 }
@@ -126,7 +131,7 @@ async function publicBookMp(request, env) {
   if (!row || !row.id) return json({ error: "No existe la reserva.", code: "gone" }, 404);
   if (row.status === "pagada") return json({ ok: true, paid: true });
   if (row.status !== "pendiente" || row.hold_left <= 0) return json({ error: "La reserva ya no está vigente.", code: "expired" }, 409);
-  const rate = await mparRate(env.DB);
+  const rate = await mparRate(env.DB, env);
   if (!canPayMpar(env, row, rate)) return json({ error: "El pago con Mercado Pago no está disponible para esta reserva.", code: "off" }, 409);
   const p = await env.DB.prepare("SELECT title, pay_mode FROM packages WHERE id=?").bind(row.package_id).first();
   if (!p || bookingConfig(p).pay !== "pix") return json({ error: "Este paquete se confirma por WhatsApp.", code: "off" }, 409);
@@ -266,6 +271,14 @@ async function mparWebhook(request, url, env) {
 // Rutas públicas de reservas: /api/avail, /api/book[/cancel|/pay|/mp|/status|/gracias], /api/pay/webhook (Mercado Pago Pix), /api/pay/mpar (Mercado Pago Argentina) y /api/pay/woovi.
 export async function manejarReservasPublicas({ request, env, url, res, id, method }) {
   if (res === "avail" && method === "GET") return publicAvail(url, env);
+  // Monedas por país (público): si está encendido, la cotización y la moneda sugerida para el país del visitante. Nunca se guarda en caché.
+  if (res === "fx" && method === "GET") {
+    if (!env.DB) return json({ on: false });
+    try { await ensureSchema(env.DB); await refreshFx(env); } catch {}
+    const q = await fxQuote(env).catch(() => ({ on: false }));
+    if (!q.on) return json({ on: false }, 200, { "cache-control": "no-store" });
+    return json({ on: true, cur: curFor(String(request.headers.get("cf-ipcountry") || "").toUpperCase()), rates: q.rates, at: q.market.at }, 200, { "cache-control": "no-store" });
+  }
   if (res === "book" && method === "POST") {
     const origin = request.headers.get("origin");
     if (origin && sameOrigin(origin, url) === false) return json({ error: "Origen no permitido", code: "origin" }, 403);
@@ -285,13 +298,20 @@ export async function manejarReservas({ request, env, url, res, id, method }) {
   // Mercado Pago Argentina: si está conectado y la cotización (pesos por real) con la que se cobra desde /es/.
   if (res === "pay-config") {
     try { await ensureSchema(env.DB); } catch { return json({ error: "base no disponible" }, 503); }
-    const cfg = async () => ({ mpar: mparEnabled(env), rate: await mparRate(env.DB), pix: pixProvider(env), payee: await pixPayee(env.DB) });
+    const cfg = async () => {
+      const q = await fxQuote(env);
+      return { mpar: mparEnabled(env), rate: await mparManualRate(env.DB), pix: pixProvider(env), payee: await pixPayee(env.DB),
+        fx: { on: q.cfg.on, active: q.on, margin: q.cfg.margin, manual: q.cfg.manual, market: q.market, rates: q.rates, off_env: String(env.FX_OFF || "") === "1" } };
+    };
     if (method === "GET") return json(await cfg());
     if (method === "PUT") {
       const b = await request.json().catch(() => ({}));
       // Cada tarjeta del panel manda solo su dato: la cotización de Mercado Pago Argentina o el nombre que se ve en el banco al pagar con Pix.
       if (b.rate !== undefined && !(await setMparRate(env.DB, b.rate))) return json({ error: "Cotización inválida: poné cuántos pesos vale 1 real (ej. 210)." }, 400);
       if (b.payee !== undefined) await setPixPayee(env.DB, b.payee);
+      // Monedas por país: encender/apagar, margen, cotización fija a mano y "actualizar ahora".
+      if (b.fx !== undefined && !(await setFxCfg(env.DB, b.fx || {}))) return json({ error: "Datos de monedas inválidos: margen entre 0 y 30 %, pesos por real hasta 100000, dólares por real hasta 10." }, 400);
+      if (b.fx_refresh) { const r = await refreshFx(env, true); if (!r.ok) return json({ error: "No se pudo actualizar la cotización: " + (r.error || "sin respuesta") }, 502); }
       return json({ ok: true, ...(await cfg()) });
     }
   }

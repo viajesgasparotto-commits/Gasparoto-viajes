@@ -443,12 +443,26 @@ async function mpCfg(v){
   let c;try{c=await api('pay-config')}catch{return}
   const box=document.createElement('section');box.className='card';box.style.marginTop='16px';
   box.innerHTML=`<h3 style="margin:0 0 4px">Mercado Pago Argentina <small class="muted">· pago en pesos, solo en la web en español</small></h3>
-    <p class="muted" style="margin:0 0 10px">${c.mpar?'Conectado.':'Falta conectar la cuenta (secret <b>MPAR_ACCESS_TOKEN</b>, ver ADMIN.md › Mercado Pago Argentina).'} Los precios están en reales: al cliente argentino se le cobra el total × esta cotización. Con 0 no se ofrece.</p>
+    <p class="muted" style="margin:0 0 10px">${c.mpar?'Conectado.':'Falta conectar la cuenta (secret <b>MPAR_ACCESS_TOKEN</b>, ver ADMIN.md › Mercado Pago Argentina).'} Los precios están en reales: al cliente argentino se le cobra el total × esta cotización. Con 0 no se ofrece.${c.fx?.active?' <b>Ahora se cobra con la cotización de Monedas por país (abajo)</b>, que también lo ofrece a quien entra desde Argentina en cualquier idioma; este valor queda de respaldo.':''}</p>
     <div class="row" style="gap:8px;align-items:end;flex-wrap:wrap"><label>1 real = <input id="mp-rate" type="number" min="0" step="0.01" inputmode="decimal" style="width:8rem" value="${c.rate||''}" aria-label="Pesos argentinos por 1 real"> pesos</label><button type="button" class="btn" id="mp-save">Guardar cotización</button><span id="mp-ex" class="muted"></span></div>`;
   v.appendChild(box);
   const ex=()=>{const r=+$('#mp-rate').value;$('#mp-ex').textContent=r>0?'Ej.: R$ 150 → $ '+Math.ceil(150*r).toLocaleString('es-AR'):''};ex();
   $('#mp-rate').oninput=ex;
   $('#mp-save').onclick=async()=>{try{const r=await api('pay-config','PUT',{rate:+$('#mp-rate').value||0});$('#mp-rate').value=r.rate||'';ex();toast(r.rate?'Cotización guardada':'Mercado Pago desactivado (cotización en 0)')}catch{}};
+  // Monedas por país (functions/lib/fx.js): los precios se cargan en reales y se muestran en pesos (Argentina) o dólares (resto del mundo).
+  const f=c.fx||{},mk=f.market||{},rt=f.rates||{},when=mk.at?new Date(mk.at).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}):'todavía no';
+  const fx=document.createElement('section');fx.className='card';fx.style.marginTop='16px';
+  fx.innerHTML=`<h3 style="margin:0 0 4px">Monedas por país <small class="muted">· ${f.off_env?'apagado por la variable FX_OFF':f.active?'encendido':'apagado'}</small></h3>
+    <p class="muted" style="margin:0 0 10px">Vos cargás los precios en reales. Con esto encendido, quien entra desde Argentina los ve en pesos y el resto del mundo en dólares (Brasil sigue en reales); cada visitante puede cambiar la moneda. Lo que se cobra no cambia: Pix en reales y Mercado Pago en pesos con esta misma cotización. Apagado, la web queda exactamente como siempre.</p>
+    <label style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><input type="checkbox" id="fx-on" ${f.on?'checked':''}> Mostrar los precios en la moneda de cada país</label>
+    <div class="row" style="gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:8px"><label>Margen sobre la cotización <input id="fx-mg" type="number" min="0" max="30" step="0.5" style="width:5rem" value="${f.margin??4}"> %</label></div>
+    <p class="muted" style="margin:0 0 6px">Cotización de mercado (se actualiza sola cada 12 h · última: ${when}): 1 real = ${mk.ARS||'—'} pesos · ${mk.USD||'—'} dólares.<br>Con el margen (lo que ve y paga el cliente): <b>1 real = ${rt.ARS||'—'} pesos · ${rt.USD||'—'} dólares</b>. Ej.: R$ 150 → $ ${rt.ARS?Math.ceil(150*rt.ARS).toLocaleString('es-AR'):'—'} · US$ ${rt.USD?Math.ceil(150*rt.USD):'—'}</p>
+    <details style="margin:0 0 10px"><summary class="muted">Fijar la cotización a mano (0 = automática)</summary><div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><label>1 real = <input id="fx-ars" type="number" min="0" step="0.01" style="width:7rem" value="${f.manual?.ARS||0}"> pesos</label><label>1 real = <input id="fx-usd" type="number" min="0" step="0.0001" style="width:7rem" value="${f.manual?.USD||0}"> dólares</label></div></details>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="fx-save">Guardar</button><button type="button" class="s" id="fx-now">Actualizar cotización ahora</button></div>`;
+  v.appendChild(fx);
+  const fxBody=()=>({on:$('#fx-on').checked,margin:+$('#fx-mg').value||0,manual:{ARS:+$('#fx-ars').value||0,USD:+$('#fx-usd').value||0}});
+  $('#fx-save').onclick=async()=>{try{const r=await api('pay-config','PUT',{fx:fxBody()});toast(r.fx?.active?'Monedas por país encendidas':r.fx?.on?'Guardado (falta la cotización: tocá Actualizar)':'Monedas por país apagadas: la web muestra reales');fx.remove();px.remove();box.remove();mpCfg(v)}catch{}};
+  $('#fx-now').onclick=async()=>{try{await api('pay-config','PUT',{fx_refresh:1});toast('Cotización actualizada');fx.remove();px.remove();box.remove();mpCfg(v)}catch{}};
   // Pix: nombre que el cliente ve en la app del banco (se muestra en la ventana de pago para que no desconfíe si no dice el nombre de la agencia).
   const px=document.createElement('section');px.className='card';px.style.marginTop='16px';
   px.innerHTML=`<h3 style="margin:0 0 4px">Pago con Pix <small class="muted">· ${c.pix==='woovi'?'conectado con Woovi':c.pix==='mp'?'conectado con Mercado Pago':'sin conectar'}</small></h3>

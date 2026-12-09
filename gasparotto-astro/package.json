@@ -20,6 +20,7 @@
     "audit": "node scripts/audit-links.mjs",
     "test:reservas": "node --no-warnings scripts/test-reservas.mjs",
     "test:pix": "node --no-warnings scripts/test-pix.mjs",
+    "test:fx": "node --no-warnings scripts/test-fx.mjs",
     "test:users": "node --no-warnings scripts/test-users.mjs",
     "test:equipo": "node --no-warnings scripts/test-equipo.mjs",
     "test:seguridad": "node --no-warnings scripts/test-seguridad.mjs",
@@ -48,7 +49,7 @@
     "test:ia": "node --no-warnings scripts/test-ia.mjs",
     "test:ia-reservas": "node scripts/test-ia-reservas.mjs",
     "test:clientes": "node --no-warnings scripts/test-clientes.mjs",
-    "test": "npm run test:rutas && npm run test:reservas && npm run test:pix && npm run test:users && npm run test:equipo && npm run test:seguridad && npm run test:cache && npm run test:consultas && npm run test:analitica && npm run test:google && npm run test:i18n && npm run test:blog-idiomas && npm run test:autoria && npm run test:blog-busqueda && npm run test:horarios && npm run test:reservas-horario && npm run test:reservas-horario-api && npm run test:anticipacion-horas && npm run test:formulario-horario && npm run test:horarios-panel && npm run test:horario-cerrado && npm run test:seo-paquetes && npm run test:reagendar && npm run test:reservas-antiabuso && npm run test:opciones && npm run test:mcp && npm run test:ia && npm run test:ia-reservas && npm run test:clientes",
+    "test": "npm run test:rutas && npm run test:reservas && npm run test:pix && npm run test:fx && npm run test:users && npm run test:equipo && npm run test:seguridad && npm run test:cache && npm run test:consultas && npm run test:analitica && npm run test:google && npm run test:i18n && npm run test:blog-idiomas && npm run test:autoria && npm run test:blog-busqueda && npm run test:horarios && npm run test:reservas-horario && npm run test:reservas-horario-api && npm run test:anticipacion-horas && npm run test:formulario-horario && npm run test:horarios-panel && npm run test:horario-cerrado && npm run test:seo-paquetes && npm run test:reagendar && npm run test:reservas-antiabuso && npm run test:opciones && npm run test:mcp && npm run test:ia && npm run test:ia-reservas && npm run test:clientes",
     "new-agency": "node scripts/new-agency.mjs",
     "translate:blog": "node scripts/translate-blog.mjs"
   },

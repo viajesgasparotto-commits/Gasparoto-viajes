@@ -5,7 +5,7 @@ import { BRAND } from "./seo.js";
 import { pick } from "./i18n.js";
 
 // Subir este número cuando cambie conv.js (los /assets/* se cachean un año).
-export const ASSET_V = "31";
+export const ASSET_V = "32";
 
 const hex = (v, fallback) => (/^#[0-9a-f]{3,8}$/i.test(String(v || "").trim()) ? String(v).trim() : fallback);
 
@@ -51,7 +51,7 @@ export function bodyInject(env, L) {
     waAria: L.waBook,
     leads: !!env.DB,
   };
-  return `<script>window.__GV=${JSON.stringify(cfg).replace(/</g, "\\u003c")}</script><script defer src="/assets/conv.js?v=${ASSET_V}"></script>${consentTag(env)}`;
+  return `<script>window.__GV=${JSON.stringify(cfg).replace(/</g, "\\u003c")}</script><script defer src="/assets/conv.js?v=${ASSET_V}"></script><script defer src="/assets/moneda.js?v=${ASSET_V}"></script>${consentTag(env)}`;
 }
 
 // Inyecta head + body en un HTML ya armado como texto (páginas dinámicas).

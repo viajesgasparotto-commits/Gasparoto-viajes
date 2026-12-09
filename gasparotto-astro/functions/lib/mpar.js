@@ -8,6 +8,7 @@
 // Configuración (secrets de Cloudflare): MPAR_ACCESS_TOKEN (Access Token de producción de la cuenta argentina) y, opcional,
 // MPAR_WEBHOOK_SECRET (clave secreta de los webhooks de la aplicación, para verificar la firma de los avisos).
 import { markPaid } from "./pix.js";
+import { fxArsRate } from "./fx.js";
 
 const MP = "https://api.mercadopago.com";
 export const MPAR_MINUTES = 35; // retención del cupo mientras paga (igual que el Pix); la preferencia vence al mismo tiempo
@@ -22,8 +23,13 @@ const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const safeEq = (a, b) => a.length === b.length && [...a].reduce((x, c, i) => x | (c.charCodeAt(0) ^ b.charCodeAt(i)), 0) === 0;
 
-// Cotización guardada en el panel (pesos por real). 0 = sin cargar.
-export async function mparRate(db) {
+// Cotización con la que se cobra (pesos por real). Con las monedas por país encendidas (functions/lib/fx.js) y env pasado,
+// es la misma que ve el cliente en pantalla; si no, la que se cargó a mano en el panel. 0 = sin cargar.
+export async function mparRate(db, env = null) {
+  if (env) { const fx = await fxArsRate(env).catch(() => 0); if (fx > 0) return fx; }
+  return mparManualRate(db);
+}
+export async function mparManualRate(db) {
   const r = await db.prepare("SELECT value FROM settings WHERE key=?").bind(RATE_KEY).first().catch(() => null);
   const n = Number(r && r.value);
   return Number.isFinite(n) && n > 0 && n < 100000 ? n : 0;

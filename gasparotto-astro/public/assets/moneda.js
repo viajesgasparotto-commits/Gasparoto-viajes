@@ -1,0 +1,82 @@
+/* Monedas por país (ver functions/lib/fx.js). Sin dependencias.
+   Si el panel lo tiene apagado, /api/fx responde { on: false } y este archivo no toca nada.
+   Convierte en pantalla los "R$ 150" a pesos (Argentina) o dólares (el resto); Brasil sigue en reales.
+   No convierte el formulario de reserva ni la ventana de pago: ahí se ve lo que realmente se cobra. */
+(function () {
+  "use strict";
+  var KEY = "gv_fx", PICK = "gv_cur", TTL = 30 * 60e3;
+  var G = window.__GV || {}, LOC = G.lang === "es" ? "es-AR" : G.lang === "en" ? "en-US" : "pt-BR";
+  var RE = /R\$\s?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)/g;
+  var SKIP = "script,style,textarea,input,select,option,form,[data-pay],[data-psheet],[data-fx-skip],.gv-fx";
+  var FX = null, CUR = "BRL", busy = false;
+
+  function store(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { return null; } }
+  function pref(v) { try { if (v === undefined) return localStorage.getItem(PICK); localStorage.setItem(PICK, v); } catch (e) { return null; } }
+  // "1.234,50" → 1234.5
+  function brl(s) { return Number(String(s).replace(/\./g, "").replace(",", ".")); }
+  function fmt(v, cur) {
+    var n = Math.ceil(v); // siempre hacia arriba, igual que el cobro de Mercado Pago
+    try { return new Intl.NumberFormat(cur === "ARS" ? "es-AR" : LOC, { style: "currency", currency: cur, currencyDisplay: cur === "USD" ? "symbol" : "narrowSymbol", maximumFractionDigits: 0 }).format(n).replace(/^\$\s?(?=\d)/, cur === "USD" ? "US$ " : "$ "); }
+    catch (e) { return cur + " " + n; }
+  }
+  function conv(text) {
+    if (CUR === "BRL") return text;
+    var r = FX.rates[CUR];
+    return text.replace(RE, function (m, n) { return fmt(brl(n) * r, CUR); });
+  }
+  function apply(root) {
+    if (!FX || busy) return;
+    busy = true;
+    var w = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT, null), n, list = [];
+    while ((n = w.nextNode())) {
+      var orig = n.__gvO !== undefined && n.nodeValue === n.__gvS ? n.__gvO : n.nodeValue;
+      if (!orig || orig.indexOf("R$") < 0) continue;
+      var el = n.parentElement;
+      if (!el || el.closest(SKIP)) continue;
+      list.push([n, orig]);
+    }
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i][0], o = list[i][1], v = conv(o);
+      t.__gvO = o; t.__gvS = v;
+      if (t.nodeValue !== v) t.nodeValue = v;
+    }
+    busy = false;
+  }
+  function pill() {
+    var lab = { pt: ["Moeda", "Valores aproximados. Você paga em reais com Pix ou em pesos com Mercado Pago."], es: ["Moneda", "Valores aproximados. Pagás en reales con Pix o en pesos con Mercado Pago."], en: ["Currency", "Approximate amounts. You pay in Brazilian reais with Pix or in Argentine pesos with Mercado Pago."] }[G.lang === "es" ? "es" : G.lang === "en" ? "en" : "pt"];
+    var d = document.createElement("label");
+    d.className = "gv-fx"; d.title = lab[1];
+    d.setAttribute("style", "position:fixed;left:12px;bottom:12px;z-index:40;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.15);font:600 13px/1 system-ui,sans-serif;color:#1d2b3a");
+    var s = document.createElement("select");
+    s.setAttribute("aria-label", lab[0]);
+    s.setAttribute("style", "border:0;background:transparent;font:inherit;color:inherit;cursor:pointer");
+    [["BRL", "R$ BRL"], ["ARS", "$ ARS"], ["USD", "US$ USD"]].forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; if (o[0] === CUR) op.selected = true; s.appendChild(op); });
+    s.addEventListener("change", function () { CUR = s.value; pref(CUR); apply(); });
+    d.appendChild(s);
+    document.body.appendChild(d);
+  }
+  function start(j) {
+    if (!j || !j.on || !j.rates || !(j.rates.ARS > 0) || !(j.rates.USD > 0)) return;
+    FX = j;
+    var p = pref();
+    CUR = p === "BRL" || p === "ARS" || p === "USD" ? p : j.cur || "BRL";
+    pill();
+    apply();
+    // Lo que se dibuja después (filtros, calendario, relacionados) también se convierte.
+    var t = null;
+    new MutationObserver(function () { if (busy) return; clearTimeout(t); t = setTimeout(function () { apply(); }, 60); })
+      .observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  function load() {
+    var c = store(KEY), j = null;
+    try { j = c ? JSON.parse(c) : null; } catch (e) { j = null; }
+    if (j && j.t && Date.now() - j.t < TTL) return start(j);
+    fetch("/api/fx", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j) return;
+      j.t = Date.now(); store(KEY, JSON.stringify(j));
+      start(j);
+    }).catch(function () {});
+  }
+  if (/^\/admin/.test(location.pathname)) return;
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", load); else load();
+})();

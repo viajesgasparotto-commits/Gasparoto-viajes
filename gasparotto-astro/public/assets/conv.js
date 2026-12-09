@@ -913,7 +913,17 @@
       if (ps) {
         doc.body.appendChild(ps); // fuera del formulario: position:fixed no depende de las animaciones de la ficha
         Array.prototype.forEach.call(ps.querySelectorAll("[data-ps-close]"), function (el) { el.addEventListener("click", psClose); });
-        doc.addEventListener("keydown", function (e) { if (e.key === "Escape" && !ps.hidden) psClose(); });
+        doc.addEventListener("keydown", function (e) {
+          if (ps.hidden) return;
+          if (e.key === "Escape") { psClose(); return; }
+          // Ventana modal: Tab no sale de la ventana de pago (vuelve al primer o al último control visible).
+          if (e.key !== "Tab") return;
+          var els = Array.prototype.filter.call(ps.querySelectorAll("button, a[href], [tabindex]:not([tabindex='-1'])"), function (el) { return el.offsetParent !== null && !el.disabled; });
+          if (!els.length) return;
+          var first = els[0], last = els[els.length - 1], act = doc.activeElement;
+          if (e.shiftKey && (act === first || !ps.contains(act))) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && (act === last || !ps.contains(act))) { e.preventDefault(); first.focus(); }
+        });
         psQ("[data-ps-copy]").addEventListener("click", psCopy);
         psQ("[data-ps-qrtoggle]").addEventListener("click", function () { psQrShow(psQ("[data-ps-qrbox]").hidden); });
         psQ("[data-ps-retry]").addEventListener("click", startPix);

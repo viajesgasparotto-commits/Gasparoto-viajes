@@ -5,7 +5,7 @@ import { BRAND } from "./seo.js";
 import { pick } from "./i18n.js";
 
 // Subir este número cuando cambie conv.js (los /assets/* se cachean un año).
-export const ASSET_V = "30";
+export const ASSET_V = "31";
 
 const hex = (v, fallback) => (/^#[0-9a-f]{3,8}$/i.test(String(v || "").trim()) ? String(v).trim() : fallback);
 
@@ -22,15 +22,6 @@ export function brandColors(env) {
 export function themeVars(env) {
   const { primary, accent, cta } = brandColors(env);
   return `:root{--gv-primary:${primary};--gv-accent:${accent};--gv-cta:${cta}}`;
-}
-
-// Textos de confianza de la ficha de paquete. BRAND_PERKS = "texto 1|texto 2|texto 3" (opcional).
-export function perks(env, L) {
-  const custom = String(env.BRAND_PERKS || "").split("|").map((s) => s.trim()).filter(Boolean).slice(0, 4);
-  if (custom.length) return custom;
-  return pick(L.lang, ["Atendimento 100% personalizado", "Reserve fácil e rápido pelo WhatsApp", "Montamos o roteiro sob medida"],
-    ["Atención 100% personalizada", "Reservá fácil y rápido por WhatsApp", "Te armamos el plan a tu medida"],
-    ["100% personal service", "Book quickly and easily on WhatsApp", "We tailor the plan to you"]);
 }
 
 // <head>: variables de marca (las usa tw.css: --color-primary, --color-accent, --color-cta).

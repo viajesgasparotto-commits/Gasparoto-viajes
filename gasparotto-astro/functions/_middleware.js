@@ -116,12 +116,13 @@ async function searchPosts(env, q) {
   return dbAll(env, sql, ...like, ...like);
 }
 
+// Columnas que usan las tarjetas de paquete (pkgCard, traducción y tipo/horarios salen de meta): sin el contenido HTML,
+// que es lo más pesado de cada fila y las tarjetas no muestran.
+const PKG_CARD_COLS = "id, slug, title, excerpt, image, image_alt, meta, price, price_old, booking_enabled, category, featured, created_at";
 // Paquetes relacionados (ficha de paquete): misma categoría primero, después los destacados / más recientes.
-async function relatedPkgsFor(env, p, skip = []) {
-  // skip = productos que la ficha ya muestra arriba (servicios incluidos / paquetes que lo contienen): no se repiten acá.
-  const rows = (await env.DB.prepare("SELECT * FROM packages WHERE published=1 AND id != ? ORDER BY (category = ?) DESC, featured DESC, created_at DESC, id DESC LIMIT 12").bind(p.id, p.category || "").all().catch(() => ({ results: [] }))).results;
-  return rows.filter((x) => !skip.includes(x.slug)).slice(0, 3);
-}
+// Se piden 12 y después se sacan los que la ficha ya muestra arriba (servicios incluidos / paquetes que lo contienen).
+const relatedPkgRows = (env, p) => env.DB.prepare(`SELECT ${PKG_CARD_COLS} FROM packages WHERE published=1 AND id != ? ORDER BY (category = ?) DESC, featured DESC, created_at DESC, id DESC LIMIT 12`).bind(p.id, p.category || "").all().then((r) => r.results).catch(() => []);
+const pickRelated = (list, skip = []) => list.filter((x) => !skip.includes(x.slug)).slice(0, 3);
 // Cantidad de elementos publicados por categoría: en el sitio solo se muestran las categorías con contenido.
 async function liveCounts(db) {
   const rows = (await db.prepare(`SELECT kind, category, COUNT(*) n FROM (SELECT 'posts' kind, category FROM posts WHERE published=1 AND ${LIVE} UNION ALL SELECT 'packages', category FROM packages WHERE published=1) GROUP BY kind, category`).all().catch(() => ({ results: [] }))).results;
@@ -818,35 +819,49 @@ async function handlePt(ctx) {
       const hit = await itemForLang(env.DB, table, table, m[1], reqLang);
       const p = hit?.p;
       if (p) {
-        const cat0 = (await rows(env, "SELECT * FROM categories WHERE kind=? AND slug=?", table, p.category))[0];
-        const cat = table === "packages" && cat0 ? catL(cat0) : cat0;
         const isPost = table === "posts";
-        if (isPost) Object.assign(p, await peopleFor(env.DB, p));
         // En inglés no se muestran notas relacionadas: el blog está en portugués y quedarían títulos en otro idioma dentro de la página.
         const noExtras = reqLang === EN;
-        const blogPkgs = loc(isPost ? await rows(env, "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC LIMIT 3") : []);
+        // Categoría y, en una nota, autor, paquetes de la barra, relacionadas y anterior/siguiente: consultas independientes, en paralelo.
+        const [cat0, people, blogPk, relPosts, adj] = await Promise.all([
+          rows(env, "SELECT * FROM categories WHERE kind=? AND slug=?", table, p.category).then((r) => r[0]),
+          isPost ? peopleFor(env.DB, p) : null,
+          isPost ? rows(env, `SELECT ${PKG_CARD_COLS} FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC LIMIT 3`) : [],
+          isPost && !noExtras ? relatedFor(env, p) : [],
+          isPost && reqLang === PT ? adjacentFor(env, p) : null, // anterior / siguiente (los títulos están en portugués: no se muestran en /es/ ni /en/)
+        ]);
+        const cat = table === "packages" && cat0 ? catL(cat0) : cat0;
+        if (people) Object.assign(p, people);
+        const blogPkgs = loc(blogPk);
         let extra;
         if (!isPost) {
           // Paquete → sus servicios (en el orden elegido). Servicio → los paquetes que lo incluyen.
           const slugs = partsOf(p).filter((x) => x !== p.slug).slice(0, 12);
-          const got = slugs.length ? await rows(env, `SELECT * FROM packages WHERE published=1 AND slug IN (${slugs.map(() => "?").join(",")})`, ...slugs) : [];
+          // Todo lo que arma la ficha es independiente entre sí: se pide en paralelo (antes eran ~9 viajes a D1 y a Google uno detrás de otro).
+          const [got, inB, sub, parts0, g, gBlock, fotosCli, rate, relRows] = await Promise.all([
+            slugs.length ? rows(env, `SELECT * FROM packages WHERE published=1 AND slug IN (${slugs.map(() => "?").join(",")})`, ...slugs) : [],
+            // Servicio → paquetes que lo incluyen (la tarjeta no necesita el contenido).
+            rows(env, `SELECT ${PKG_CARD_COLS} FROM packages WHERE published=1 AND slug != ? AND meta LIKE ? ORDER BY featured DESC, created_at DESC, id DESC LIMIT 12`, p.slug, `%"${p.slug}"%`),
+            // Subcategoría (si la tiene): aparece en la ruta de navegación y lleva al listado filtrado.
+            p.subcategory ? rows(env, "SELECT * FROM subcategories WHERE parent=? AND slug=?", p.category, p.subcategory).then((r) => r[0] || null) : null,
+            // Paquete que combina servicios: itinerario completo (incluye servicios no publicados) y precio automático para el desglose.
+            isBundle(p) ? loadParts(env.DB, p) : null,
+            // Reseñas de Google en la ficha: la calificación arriba (junto al título y en la tarjeta) y los comentarios al final.
+            placesData(env).catch(() => null),
+            googleBlock(env, "reviews").catch(() => ""),
+            rows(env, PHOTOS_SQL + " LIMIT 8"),
+            // Mercado Pago Argentina (pesos): solo en la ficha en español, con el token cargado y la cotización puesta en el panel.
+            reqLang === ES && mparEnabled(env) ? mparRate(env.DB).catch(() => 0) : 0,
+            relatedPkgRows(env, p),
+          ]);
           const bySlug = new Map(got.map((x) => [x.slug, x]));
-          const inBundles = (await rows(env, "SELECT * FROM packages WHERE published=1 AND slug != ? AND meta LIKE ? ORDER BY featured DESC, created_at DESC, id DESC LIMIT 12", p.slug, `%"${p.slug}"%`)).filter((x) => partsOf(x).includes(p.slug)).slice(0, 3);
-          // Subcategoría (si la tiene): aparece en la ruta de navegación y lleva al listado filtrado.
-          const sub = p.subcategory ? (await rows(env, "SELECT * FROM subcategories WHERE parent=? AND slug=?", p.category, p.subcategory))[0] || null : null;
-          // Paquete que combina servicios: itinerario completo (incluye servicios no publicados) y precio automático para el desglose.
-          const items = isBundle(p) ? bundleItems(p, await loadParts(env.DB, p)) : [];
-          // Reseñas de Google en la ficha: la calificación arriba (junto al título y en la tarjeta) y los comentarios al final.
-          const g = await placesData(env).catch(() => null);
-          const gBlock = await googleBlock(env, "reviews").catch(() => "");
-          const fotosCli = await rows(env, PHOTOS_SQL + " LIMIT 8");
-          // Mercado Pago Argentina (pesos): solo en la ficha en español, con el token cargado y la cotización puesta en el panel.
-          const mpOn = reqLang === ES && mparEnabled(env) && (await mparRate(env.DB).catch(() => 0)) > 0;
-          extra = { parts: slugs.map((x) => bySlug.get(x)).filter(Boolean), inBundles, sub, items, quote: items.length ? bundleQuote(p, items) : null, g, gBlock, fotosCli, mpOn };
-        } else if (reqLang === PT) extra = { adj: await adjacentFor(env, p) }; // anterior / siguiente (los títulos están en portugués: no se muestran en /es/ ni /en/)
-        const relPk = isPost ? null : loc(await relatedPkgsFor(env, p, [...extra.parts, ...extra.inBundles].map((x) => x.slug)));
+          const inBundles = inB.filter((x) => partsOf(x).includes(p.slug)).slice(0, 3);
+          const items = parts0 ? bundleItems(p, parts0) : [];
+          extra = { parts: slugs.map((x) => bySlug.get(x)).filter(Boolean), inBundles, sub, items, quote: items.length ? bundleQuote(p, items) : null, g, gBlock, fotosCli, mpOn: rate > 0, relRows };
+        } else if (adj) extra = { adj };
+        const relPk = isPost ? null : loc(pickRelated(extra.relRows, [...extra.parts, ...extra.inBundles].map((x) => x.slug)));
         if (!isPost && trm) { extra.parts = loc(extra.parts); extra.inBundles = loc(extra.inBundles); if (extra.sub) extra.sub = catL(extra.sub); }
-        return itemResponse(env, reqLang, hit, table, html(render(env, stubShell(env), p, isPost ? (noExtras ? [] : await relatedFor(env, p)) : relPk, cat, blogPkgs, catMap, extra), 200, env));
+        return itemResponse(env, reqLang, hit, table, html(render(env, stubShell(env), p, isPost ? relPosts : relPk, cat, blogPkgs, catMap, extra), 200, env));
       }
       const rd = (await rows(env, "SELECT to_path FROM redirects WHERE from_path=?", path))[0];
       if (rd) return Response.redirect(url.origin + rd.to_path, 301);

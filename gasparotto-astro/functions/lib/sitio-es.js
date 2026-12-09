@@ -16,7 +16,6 @@ export function fixedPage(path) {
     || SITE.listings.some((l) => l.listing === path)
     || /^\/paquetes\/categoria\/[^/]+\/$/.test(path);
 }
-export const esFixedPage = fixedPage; // nombre anterior
 
 // Traducciones publicadas (se guardan 60 s): slugs portugués ↔ idioma y los textos de las fichas en cada idioma.
 //  pkgTo[lang]: slug pt → slug del idioma · pkgToPt: "lang:slug" → slug pt · pkgTr[lang]: id → { slug, data }
@@ -74,7 +73,6 @@ export function catLabel(c, lang = ES) {
   const label = CAT_SLUG[lang][c.slug] || CAT_WORDS[lang].reduce((s, [re, to]) => s.replace(re, to), String(c.label || ""));
   return { ...c, label, description: "" }; // la descripción está en portugués: en otro idioma no se muestra
 }
-export const catLabelEs = (c) => catLabel(c, ES);
 
 // Enlaces internos de una página traducida → /<idioma>/. Fichas: a la traducción si existe; si no, quedan en la versión portuguesa.
 // No se tocan: blog (su índice está solo en portugués; las notas traducidas ya vienen con su enlace), archivos, panel y API.
@@ -90,7 +88,6 @@ export function langLinks(html, map, lang = ES) {
     return `href="/${lang}/${rest}"`;
   });
 }
-export const esLinks = (html, map) => langLinks(html, map, ES);
 
 // Versiones de la página actual en cada idioma, para la banderita: [{ lang, href }] (portugués, español e inglés).
 export function altsFor(lang, path, search, map) {

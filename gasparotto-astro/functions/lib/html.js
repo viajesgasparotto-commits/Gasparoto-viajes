@@ -282,11 +282,11 @@ export function pkgSection(pkgs, chips, wa, L, title = "") {
 }
 
 // Fotos subidas (/media/) en varios tamaños: el celular baja la de 480 u 800 px en vez de la de 1200 (PageSpeed: ~700 KB menos por ficha).
-// Usa las transformaciones de imágenes de Cloudflare, que hay que activar en la zona (Images → Transformations) y después
-// prender con la variable IMG_RESIZE=1. Sin la variable, las imágenes quedan como siempre.
+// Usa las transformaciones de imágenes de Cloudflare (activadas en la zona: Images → Transformations).
+// Prendido por defecto; para apagarlo, variable IMG_RESIZE=0.
 const RESIZE_W = [480, 800, 1200];
 export function responsiveImgs(body, env) {
-  if (!env || String(env.IMG_RESIZE || "") !== "1") return body;
+  if (!env || String(env.IMG_RESIZE ?? "1") === "0") return body;
   return body.replace(/<img\b([^>]*?)\ssrc="(\/media\/[^"?#]+\.(?:webp|jpe?g|png))"([^>]*)>/gi, (m, a, src, b) => {
     if (/\ssrcset=/i.test(a + b)) return m;
     const set = RESIZE_W.map((w) => `/cdn-cgi/image/width=${w},quality=80,format=auto${src} ${w}w`).join(", ");

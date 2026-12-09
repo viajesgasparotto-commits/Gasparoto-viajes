@@ -233,7 +233,7 @@ export function fichaHtml(p, incl, L, polsIn = null) {
     return `<a href="${esc(u)}" data-gvi${isVideo(u) ? " data-video" : ""}${hid ? " hidden" : ""} class="gvg-t" aria-label="${esc(p.title)} · ${i + 1}/${gal.length}${last ? ` (+${extra})` : ""}">${inner}${ic}${more}</a>`;
   };
   const ga = gal.length
-    ? `<div data-fx="hero" class="gvg-hero"><div class="gvg gvg-n${vis}" data-gvg data-title="${esc(p.title)}">${gal.map(tile).join("")}</div>${vis > 1 ? `<button type="button" data-gvg-all class="gvg-all">${esc(/^en/i.test(L.lang || "") ? "See all photos" : L.lang === "es" ? "Ver todas las fotos" : "Ver todas as fotos")} (${gal.length})</button>` : ""}</div><link rel="stylesheet" href="/assets/gallery.css?v=2"><script src="/assets/gallery.js?v=2" defer></script>`
+    ? `<div data-fx="hero" class="gvg-hero"><div class="gvg gvg-n${vis}" data-gvg data-title="${esc(p.title)}">${gal.map(tile).join("")}</div>${vis > 1 ? `<button type="button" data-gvg-all class="gvg-all">${esc(/^en/i.test(L.lang || "") ? "See all photos" : L.lang === "es" ? "Ver todas las fotos" : "Ver todas as fotos")} (${gal.length})</button>` : ""}</div><script src="/assets/gallery.js?v=2" defer></script>`
     : "";
 
   // Preguntas frecuentes
@@ -244,7 +244,7 @@ export function fichaHtml(p, incl, L, polsIn = null) {
   // Políticas (menores, cancelación, etc.): las generales primero; las de una opción llevan "Solo para: <opción>". Párrafos por línea.
   const pol = (polsIn || policiesOf(p, L)).slice().sort((a, b) => (a.option ? 1 : 0) - (b.option ? 1 : 0));
   const pl = pol.length
-    ? `<section id="politicas" data-fx="up" class="mt-16 scroll-mt-24"><h2 class="${H2}">${esc(L.policies || "Políticas")}</h2><dl class="gvp">${pol.map((x) => `<div><dt>${esc(x.title)}${x.option ? `<span class="gvp-only">${esc(L.policyOnly || "Solo para")}: ${esc(x.option)}</span>` : ""}</dt><dd>${x.text.split(/\n+/).map((t) => t.trim()).filter(Boolean).map((t) => `<p>${esc(t).replace(/\*\*([^*]+?)\*\*/g, "<strong>$1</strong>").replace(/\*\*/g, "")}</p>`).join("")}</dd></div>`).join("")}</dl><link rel="stylesheet" href="/assets/options.css?v=2"></section>`
+    ? `<section id="politicas" data-fx="up" class="mt-16 scroll-mt-24"><h2 class="${H2}">${esc(L.policies || "Políticas")}</h2><dl class="gvp">${pol.map((x) => `<div><dt>${esc(x.title)}${x.option ? `<span class="gvp-only">${esc(L.policyOnly || "Solo para")}: ${esc(x.option)}</span>` : ""}</dt><dd>${x.text.split(/\n+/).map((t) => t.trim()).filter(Boolean).map((t) => `<p>${esc(t).replace(/\*\*([^*]+?)\*\*/g, "<strong>$1</strong>").replace(/\*\*/g, "")}</p>`).join("")}</dd></div>`).join("")}</dl></section>`
     : "";
 
   return { top: top + hor, inc, st, tb, ga, fq, pl, ld: faqLd(faq) };

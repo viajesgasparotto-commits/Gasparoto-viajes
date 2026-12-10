@@ -69,7 +69,9 @@ async function publicBook(request, env) {
   // Mercado Pago Argentina: solo desde el sitio en español y en paquetes con pago online.
   // Con las monedas por país encendidas, también a quien entra desde Argentina en cualquier idioma (cobra con la cotización de pantalla).
   const pais = String(request.headers.get("cf-ipcountry") || "").toUpperCase();
-  const mpPais = online0(p) && pais === "AR" && b.lang !== "es" && mparEnabled(env) ? (await fxQuote(env).catch(() => ({ on: false }))).on : false;
+  // También a quien eligió ver pesos o dólares (cur): el Pix es solo para quien paga en reales.
+  const curV = String(b.cur || "").toUpperCase();
+  const mpPais = online0(p) && (pais === "AR" || curV === "ARS" || curV === "USD") && b.lang !== "es" && mparEnabled(env) ? (await fxQuote(env).catch(() => ({ on: false }))).on : false;
   const online = bookingConfig(p).pay === "pix", rate = online && (b.lang === "es" || mpPais) ? await mparRate(env.DB, env) : 0;
   const mp = rate && canPayMpar(env, { currency: r.currency, total: r.total }, rate) ? toArsCents(r.total, rate) / 100 : 0;
   return json({ ok: true, id: r.id, token: r.token, total: r.total / 100, currency: r.currency, hold_minutes: r.hold_minutes, expires_in: r.expires_in, pay: online && canPayPix(env, { currency: r.currency, total: r.total }) ? "pix" : "", mp, package: p.title, option: r.option || "", date: String(b.date), time: r.time || "", pax, itin: r.itin || [] });
@@ -277,7 +279,9 @@ export async function manejarReservasPublicas({ request, env, url, res, id, meth
     try { await ensureSchema(env.DB); await refreshFx(env); } catch {}
     const q = await fxQuote(env).catch(() => ({ on: false }));
     if (!q.on) return json({ on: false }, 200, { "cache-control": "no-store" });
-    return json({ on: true, cur: curFor(String(request.headers.get("cf-ipcountry") || "").toUpperCase()), rates: q.rates, at: q.market.at }, 200, { "cache-control": "no-store" });
+    // mp: hay cobro en pesos (Mercado Pago Argentina conectado). Sin eso, quien ve pesos igual paga con Pix en reales.
+    const mp = mparEnabled(env) && (await mparRate(env.DB, env).catch(() => 0)) > 0;
+    return json({ on: true, cur: curFor(String(request.headers.get("cf-ipcountry") || "").toUpperCase()), rates: q.rates, at: q.market.at, mp }, 200, { "cache-control": "no-store" });
   }
   if (res === "book" && method === "POST") {
     const origin = request.headers.get("origin");

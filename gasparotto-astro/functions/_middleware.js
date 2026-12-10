@@ -865,7 +865,7 @@ async function handlePt(ctx) {
           const bySlug = new Map(got.map((x) => [x.slug, x]));
           const inBundles = inB.filter((x) => partsOf(x).includes(p.slug)).slice(0, 3);
           const items = parts0 ? bundleItems(p, parts0) : [];
-          extra = { parts: slugs.map((x) => bySlug.get(x)).filter(Boolean), inBundles, sub, items, quote: items.length ? bundleQuote(p, items) : null, g, gBlock, fotosCli, mpOn: rate > 0 && reqLang === ES, mpBtn: rate > 0, relRows };
+          extra = { parts: slugs.map((x) => bySlug.get(x)).filter(Boolean), inBundles, sub, items, quote: items.length ? bundleQuote(p, items) : null, g, gBlock, fotosCli, mpOn: rate > 0 && reqLang === ES, mpBtn: mparEnabled(env), relRows };
         } else if (adj) extra = { adj };
         const relPk = isPost ? null : loc(pickRelated(extra.relRows, [...extra.parts, ...extra.inBundles].map((x) => x.slug)));
         if (!isPost && trm) { extra.parts = loc(extra.parts); extra.inBundles = loc(extra.inBundles); if (extra.sub) extra.sub = catL(extra.sub); }

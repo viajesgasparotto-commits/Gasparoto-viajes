@@ -51,9 +51,14 @@
     s.setAttribute("aria-label", lab[0]);
     s.setAttribute("style", "border:0;background:transparent;font:inherit;color:inherit;cursor:pointer");
     [["BRL", "R$ BRL"], ["ARS", "$ ARS"], ["USD", "US$ USD"]].forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; if (o[0] === CUR) op.selected = true; s.appendChild(op); });
-    s.addEventListener("change", function () { CUR = s.value; pref(CUR); apply(); });
+    s.addEventListener("change", function () { CUR = s.value; pref(CUR); share(); apply(); });
     d.appendChild(s);
     document.body.appendChild(d);
+  }
+  // El formulario de reserva (conv.js) lee esto: en pesos, y sin Pix, solo si hay cobro en pesos (j.mp).
+  function share() {
+    window.__GVFX = { cur: CUR, rates: FX.rates, mp: !!FX.mp };
+    try { document.dispatchEvent(new CustomEvent("gv-fx")); } catch (e) {}
   }
   function start(j) {
     if (!j || !j.on || !j.rates || !(j.rates.ARS > 0) || !(j.rates.USD > 0)) return;
@@ -61,6 +66,7 @@
     var p = pref();
     CUR = p === "BRL" || p === "ARS" || p === "USD" ? p : j.cur || "BRL";
     pill();
+    share();
     apply();
     // Lo que se dibuja después (filtros, calendario, relacionados) también se convierte.
     var t = null;

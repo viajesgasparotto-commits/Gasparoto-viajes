@@ -248,7 +248,8 @@ await new Promise((ok) => setTimeout(ok, 0));
 const esMp = await (await ask("/es/paquetes/tigre-en-un-dia/")).text();
 assert.ok(esMp.includes("data-mp-btn") && esMp.includes("Pago seguro con Mercado Pago"), "ficha en español con Mercado Pago");
 const ptMp = await (await ask("/paquetes/tigre-dia/")).text();
-assert.ok(!ptMp.includes("data-mp-btn"), "la ficha en portugués no ofrece Mercado Pago");
+// En portugués no se ofrece: el botón va oculto y solo lo muestra la reserva si el visitante paga en pesos (monedas por país, ver test-fx).
+assert.ok(!ptMp.includes("Pago seguro con Mercado Pago") && !/data-mp-btn(?![^>]*hidden)/.test(ptMp) && !/<p data-mp-note(?![^>]*hidden)/.test(ptMp), "la ficha en portugués no ofrece Mercado Pago a la vista");
 const dayMp = new Date(Date.now() + 5 * 864e5 - 3 * 3600e3).toISOString().slice(0, 10);
 const bookBody = (lang) => ({ lang, slug: "tigre-dia", date: dayMp, pax: 2, name: "Juan Pérez", phone: "+54 11 5555 0000" });
 const bEs = await apiCall("POST", "book", bookBody("es"));

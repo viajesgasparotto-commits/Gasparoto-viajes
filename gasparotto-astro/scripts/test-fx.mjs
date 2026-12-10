@@ -133,6 +133,10 @@ console.log("✓ Mercado Pago para visitas desde Argentina en cualquier idioma, 
   let sp = await systemPrompt(sinMp, { contact: "5491155550001" });
   assert.ok(!/MONEDAS|MERCADO PAGO|PAÍS del número/.test(sp), "apagado y sin Mercado Pago: nada de monedas");
   await call("PUT", "pay-config", { fx: { on: true } }, { cookie: admin });
+  sp = await systemPrompt(sinMp, { contact: "5491155550001" });
+  assert.ok(/NO se puede cobrar en pesos/.test(sp) && !/MERCADO PAGO \(/.test(sp), "monedas encendidas sin Mercado Pago: no promete pesos");
+  await call("PUT", "pay-config", { fx: { on: false } }, { cookie: admin });
+  await call("PUT", "pay-config", { fx: { on: true } }, { cookie: admin });
   const A = (await fxQuote(env)).rates.ARS;
   sp = await systemPrompt(env, { contact: "5491155550001" });
   assert.ok(sp.includes(`1 real = ${A} pesos argentinos`) && /MERCADO PAGO/.test(sp));

@@ -23,10 +23,11 @@ export function translationMap(env) {
   if (!env.DB) return Promise.resolve(emptyMap());
   return memoize("i18n-map", 60e3, async () => {
     const q = (sql) => env.DB.prepare(sql).all().then((r) => r.results || []).catch(() => []);
-    const [pk, po] = await Promise.all([
+    // Las filas se comparten entre instancias (caché del datacenter); los Map se arman en cada instancia.
+    const [pk, po] = await memoize("i18n-rows", 60e3, () => Promise.all([
       q("SELECT p.id, p.slug AS pt, t.slug AS tslug, t.lang, t.data FROM translations t JOIN packages p ON p.id=t.ref_id WHERE t.kind='packages' AND t.status='publicada' AND p.published=1"),
       q("SELECT p.slug AS pt, t.slug AS tslug, t.lang FROM translations t JOIN posts p ON p.id=t.ref_id WHERE t.kind='posts' AND t.status='publicada' AND p.published=1"),
-    ]);
+    ]), (v) => v[0].length + v[1].length > 0, true);
     const m = emptyMap();
     for (const r of pk) {
       if (!TRANSLATED.includes(r.lang)) continue;

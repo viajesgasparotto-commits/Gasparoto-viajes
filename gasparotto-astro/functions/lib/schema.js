@@ -102,6 +102,10 @@ export const SCHEMA = [
     ext_id TEXT DEFAULT '', at TEXT DEFAULT CURRENT_TIMESTAMP)`,
   `CREATE INDEX IF NOT EXISTS ia_messages_chat ON ia_messages (chat_id, id)`,
   `CREATE INDEX IF NOT EXISTS ia_messages_ext ON ia_messages (ext_id) WHERE ext_id <> ''`,
+  // Topes y seguimientos de Gaspi: cuántas respuestas en el día (role, at) y lo último de cada rol en cada charla (chat_id, role, at).
+  // Sin estos, cada revisión recorría todos los mensajes guardados (lo que más leía de D1).
+  `CREATE INDEX IF NOT EXISTS ia_messages_role_at ON ia_messages (role, at)`,
+  `CREATE INDEX IF NOT EXISTS ia_messages_chat_role ON ia_messages (chat_id, role, at)`,
   `CREATE INDEX IF NOT EXISTS ia_chats_updated ON ia_chats (updated_at)`,
   // Entrega de cada mensaje que sale por la API de WhatsApp: enviado (Meta lo aceptó) → entregado → leído, o fallido con el motivo.
   `CREATE TABLE IF NOT EXISTS wa_estados (wamid TEXT PRIMARY KEY, contact TEXT NOT NULL, kind TEXT DEFAULT '', status TEXT NOT NULL, error TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)`,

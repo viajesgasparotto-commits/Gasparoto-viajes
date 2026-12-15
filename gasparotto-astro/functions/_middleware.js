@@ -13,7 +13,7 @@ import { SITE, legacyTarget, staticRedirect } from "./lib/site.js";
 import { renderPage, initLayout, stubShell, postCardHtml, waUrl, tr, stripTags, postDay, langOf } from "./lib/render.js";
 import { blogText, blogIndexBody, postBody, authorBody, rssXml, catIn, searchBody } from "./lib/blog.js";
 import { peopleFor, authorBySlug } from "./lib/autores.js";
-import { memoize, edgeGet, edgePut, EDGE_RE, purge } from "./lib/edge.js";
+import { memoize, edgeGet, edgePut, edgeable, purge, setOrigin, sharedTick } from "./lib/edge.js";
 import { restoreExpired } from "./lib/ofertas.js";
 import { CLIENTES_PATH, PHOTOS_SQL, clientesBody, clientesStrip, clientesText } from "./lib/clientes.js";
 import { ensureSchema } from "./lib/schema.js";
@@ -126,9 +126,12 @@ const relatedPkgRows = (env, p) => env.DB.prepare(`SELECT ${PKG_CARD_COLS} FROM 
 const pickRelated = (list, skip = []) => list.filter((x) => !skip.includes(x.slug)).slice(0, 3);
 // Cantidad de elementos publicados por categoría: en el sitio solo se muestran las categorías con contenido.
 async function liveCounts(db) {
-  const rows = (await db.prepare(`SELECT kind, category, COUNT(*) n FROM (SELECT 'posts' kind, category FROM posts WHERE published=1 AND ${LIVE} UNION ALL SELECT 'packages', category FROM packages WHERE published=1) GROUP BY kind, category`).all().catch(() => ({ results: [] }))).results;
+  // Se guardan las filas (no el Map) para poder compartirlas entre instancias por el caché del datacenter.
+  const rows = await memoize("counts", 60e3, async () => (await db.prepare(`SELECT kind, category, COUNT(*) n FROM (SELECT 'posts' kind, category FROM posts WHERE published=1 AND ${LIVE} UNION ALL SELECT 'packages', category FROM packages WHERE published=1) GROUP BY kind, category`).all().catch(() => ({ results: [] }))).results || [], (v) => v.length > 0, true);
   return new Map(rows.map((r) => [r.kind + ":" + r.category, r.n]));
 }
+// Todas las categorías (las dos clases): se leen en cada página, así que se guardan 60 s como el conteo.
+const allCats = (db) => memoize("cats", 60e3, () => listCategories(db), (v) => Array.isArray(v) && v.length > 0, true);
 const publicCats = (cats, counts, kind, keep = "") => cats.filter((c) => c.kind === kind && (counts.get(kind + ":" + c.slug) || c.slug === keep));
 const toChips = (kind, list) => list.map((c) => ({ label: c.label, path: catPath(kind, c) }));
 // Blog: cada entrada se arma sola con un diseño fijo (functions/lib/blog.js). El redactor solo escribe el contenido.
@@ -508,7 +511,7 @@ async function sitemap(env) {
       catch { return (await env.DB.prepare(`SELECT ${cols.replace(", updated_at", "")} FROM ${table} WHERE published=1`).all()).results; }
     };
     try {
-      const cats = new Map((await listCategories(env.DB)).map((c) => [c.kind + ":" + c.slug, c]));
+      const cats = new Map((await allCats(env.DB)).map((c) => [c.kind + ":" + c.slug, c]));
       const catDate = new Map();
       const note = (kind, slug, d) => { const k = kind + ":" + slug; d = ymd(d); if (d && d > (catDate.get(k) || "")) catDate.set(k, d); };
       for (const r of await read("posts", "slug, category, created_at, updated_at, image", " AND " + LIVE)) {
@@ -713,9 +716,9 @@ async function handlePt(ctx) {
   const trm = reqLang !== PT ? await translationMap(env) : null;
   const loc = (list) => (trm ? overlayPkgs(list, trm, reqLang) : list);
   const catL = (c) => (trm ? catLabel(c, reqLang) : c);
-  const cats = (await listCategories(env.DB).catch(() => [])).map(catL);
+  const cats = (await allCats(env.DB).catch(() => [])).map(catL);
   // Conteo por categoría: se guarda 60 s (recorre toda la tabla de notas; sin esto se repetía en cada visita).
-  const counts = env.DB ? await memoize("counts", 60e3, () => liveCounts(env.DB), (v) => v.size > 0) : new Map();
+  const counts = env.DB ? await liveCounts(env.DB) : new Map();
   const catMap = new Map(cats.filter((x) => x.kind === "posts").map((x) => [x.slug, x]));
   const pkgChips = (cur, active) => chipsRow(toChips("packages", publicCats(cats, counts, "packages", cur)), active);
 
@@ -732,14 +735,14 @@ async function handlePt(ctx) {
       // Blog en la portada: siempre las 3 últimas notas (las destacadas van primero).
       const ps = await rows(env, `SELECT * FROM posts WHERE published=1 AND ${LIVE} ORDER BY featured DESC, COALESCE(NULLIF(publish_date,''),created_at) DESC, id DESC LIMIT 3`);
       return { pk, ps };
-    }, (v) => v.pk.length > 0 || v.ps.length > 0);
+    }, (v) => v.pk.length > 0 || v.ps.length > 0, true);
     // A/B del botón principal: la variante se fija con cookie (así la misma persona siempre ve lo mismo).
     const cur = (request.headers.get("cookie") || "").match(/gv_ab=([ab])/)?.[1];
     const v = cur || (Math.random() < 0.5 ? "a" : "b");
     if (ctx.stat) ctx.stat.ab = v; // ctx llega copiado ({...ctx}): la variante vuelve por este objeto compartido
     const blogHead = `<div data-fx="up" class="mb-12 flex flex-wrap items-end justify-between gap-x-8 gap-y-3"><h2 class="m-0 font-display text-h2 font-semibold text-ink">${esc(tr(env).blog)}</h2><a href="/blog/" class="tw-link font-semibold text-primary">${esc(pick(L.lang, "Ver todo o blog", "Ver todo el blog", "See the whole blog"))}</a></div>`;
     // Fotos de clientes (franja "Nossos clientes"): también se guardan 60 s; al subir o borrar una foto se limpia la caché.
-    const fotos = await memoize("clientes", 60e3, () => rows(env, PHOTOS_SQL + " LIMIT 8"), () => true);
+    const fotos = await memoize("clientes", 60e3, () => rows(env, PHOTOS_SQL + " LIMIT 8"), () => true, true);
     const r = await staticPage(env, url, "home", 200, (b) => putPanel(putPanel(putPanel(b, "clientes", clientesStrip(fotos, L.lang)), "featured", pk.length ? pkgSection(loc(pk), "", wa, L, "") : `<p class="m-0 text-lg text-mute">${esc(L.empty)}</p>`), "posts", ps.length && !trm ? `<section class="tw tw-section bg-white"><div class="tw-wrap">${blogHead}<div class="${CARD_GRID}">${ps.map((p) => postCardHtml(p, catMap.get(p.category))).join("")}</div></div></section>` : "")
       .replaceAll("{{AB_CTA}}", (AB_CTA_TR[reqLang] || AB_CTA)[v]).replaceAll("{{AB}}", v));
     if (!r) return next();
@@ -967,6 +970,7 @@ let offersAt = 0;
 async function offersTick(env, origin) {
   if (Date.now() - offersAt < 60e3) return;
   offersAt = Date.now();
+  if (!(await sharedTick("offers", 60e3))) return; // otra instancia de este datacenter ya lo revisó en el último minuto
   try { const paths = await restoreExpired(env.DB); if (paths.length) await purge(origin, ["/", "/paquetes/", "/servicios/", ...paths]); } catch { /* sin base todavía */ }
 }
 
@@ -974,11 +978,13 @@ export async function onRequest(ctx) {
   initBrand(ctx.env, new URL(ctx.request.url).origin);
   initLayout(ctx.env);
   const url0 = new URL(ctx.request.url);
+  setOrigin(url0.origin);
   ctx.stat = {};
   await offersTick(ctx.env, url0.origin);
   // Páginas públicas de contenido: si hay copia reciente (60 s) se sirve sin tocar D1; si no, se arma y se guarda.
-  // El caché se arma por ruta e ignora el ?query: las páginas con query (buscador, ?categoria=, ?tipo=) se arman siempre.
-  const edge = ctx.request.method === "GET" && EDGE_RE.test(url0.pathname) && !url0.search;
+  // El caché se arma por ruta: las páginas con query (buscador, ?categoria=, ?tipo=) se arman siempre; los parámetros de
+  // anuncios (?fbclid=, ?utm_…) no cuentan, porque no cambian la página.
+  const edge = edgeable(ctx.request, url0);
   let res = edge ? await edgeGet(url0) : null;
   if (res) { res = new Response(res.body, res); res.headers.set("cache-control", NO_CACHE); res.headers.set("x-edge-cache", "HIT"); }
   else {

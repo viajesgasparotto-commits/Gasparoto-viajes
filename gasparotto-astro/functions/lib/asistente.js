@@ -604,7 +604,7 @@ const flag = (db, chat, reason) => run(db, "UPDATE ia_chats SET handoff=1, hando
 async function entrada(env, { channel, contact, name = "", text, extId = "", referral = null }) {
   const db = env.DB;
   await ensureSchema(db);
-  if (extId && (await one(db, "SELECT 1 x FROM ia_messages WHERE ext_id=?", extId))) return { skip: "repetido" }; // Meta reintenta envíos
+  if (extId && (await one(db, "SELECT 1 x FROM ia_messages WHERE ext_id=? AND ext_id<>''", extId))) return { skip: "repetido" }; // Meta reintenta envíos
   let chat = await chatDe(db, channel, contact, name);
   const msgId = await guardarMensaje(db, chat.id, "user", text, extId);
   if (chat.msgs === 0 || referral || !chat.origin) {
@@ -822,7 +822,7 @@ export async function recibirBoton(env, { channel, contact, name = "", id, title
 export async function respuestaDelCelular(env, { channel, contact, text, extId = "" }) {
   const db = env.DB;
   await ensureSchema(db);
-  if (extId && (await one(db, "SELECT 1 x FROM ia_messages WHERE ext_id=?", extId))) return { skip: "repetido" };
+  if (extId && (await one(db, "SELECT 1 x FROM ia_messages WHERE ext_id=? AND ext_id<>''", extId))) return { skip: "repetido" };
   const chat = await chatDe(db, channel, contact, "");
   // Relevo: el equipo mandó desde la app la respuesta que escribió Gaspi (porque por la API no llegaba). No se duplica en la charla
   // ni se pausa la IA: Gaspi sigue preparando las respuestas.

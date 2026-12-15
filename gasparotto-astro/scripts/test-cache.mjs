@@ -64,3 +64,29 @@ console.log("✓ portada: cada visita se cuenta con su variante del A/B");
   assert.ok(out.includes('<img src="https://x.test/b.jpg">') && out.includes('<img src="/media/c.jpg" srcset="/media/c.jpg 1x">'));
   console.log("✓ fotos en varios tamaños (prendido por defecto, IMG_RESIZE=0 lo apaga, solo /media/)");
 }
+
+// Parámetros de anuncios (?fbclid=, ?utm_…) usan el caché; los que cambian la página (?q=, ?categoria=) no.
+{
+  r = await get("/blog/n7/"); await new Promise((ok) => setTimeout(ok, 20));
+  r = await get("/blog/n7/?fbclid=abc123&utm_source=ig"); assert.equal(r.headers.get("x-edge-cache"), "HIT", "con fbclid/utm sale del caché");
+  assert.doesNotMatch(await r.text(), /abc123/);
+  r = await get("/blog/?q=nota"); assert.equal(r.headers.get("x-edge-cache"), null, "el buscador se arma siempre");
+  const { edgeable } = await import("../functions/lib/edge.js");
+  const ok = (p) => edgeable(new Request("https://x.test" + p), new URL("https://x.test" + p));
+  assert.ok(ok("/es/blog/una-nota/") && ok("/en/paquetes/classic-city-tour/") && ok("/paquetes/?gclid=1"));
+  assert.ok(!ok("/") && !ok("/es/") && !ok("/paquetes/?tipo=servicio") && !ok("/blog/?q=x&fbclid=1") && !ok("/api/fx"));
+  console.log("✓ anuncios (?fbclid, ?utm_…) y páginas en español/inglés usan el caché; buscador y filtros no");
+}
+// Lecturas compartidas entre instancias: una instancia nueva (memoria vacía) toma el dato del caché del datacenter sin ir a D1.
+{
+  const { memoize, clearMemo, setOrigin, purge, sharedTick } = await import("../functions/lib/edge.js");
+  setOrigin("https://x.test"); let n = 0;
+  const f = () => memoize("prueba-k", 60e3, async () => { n++; return [{ slug: "a" }]; }, (v) => v.length > 0, true);
+  await f(); clearMemo(); const v = await f();
+  assert.equal(n, 1, "la segunda instancia no volvió a leer"); assert.deepEqual(v, [{ slug: "a" }]);
+  await purge("https://x.test", []); await f(); assert.equal(n, 2, "al guardar en el panel se vuelve a leer");
+  let m = 0; const g = () => memoize("vacio", 60e3, async () => { m++; return []; }, (x) => x.length > 0, true);
+  await g(); clearMemo(); await g(); assert.equal(m, 2, "un resultado vacío no se guarda");
+  assert.equal(await sharedTick("t1", 60e3), true); assert.equal(await sharedTick("t1", 60e3), false);
+  console.log("✓ lecturas compartidas entre instancias (y se limpian al guardar); tareas por minuto una sola vez por datacenter");
+}

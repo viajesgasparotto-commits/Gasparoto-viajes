@@ -71,8 +71,11 @@ export async function createMpar(db, env, b, p, rate) {
   try {
     r = await fetch(`${MP}/checkout/preferences`, { method: "POST", headers: { ...auth(env), "X-Idempotency-Key": `${ref}-${Math.floor(Date.now() / 60e3)}` }, body: JSON.stringify(body) });
     j = await r.json().catch(() => ({}));
-  } catch { return { error: "No pudimos conectar con Mercado Pago.", status: 502 }; }
-  if (!r.ok || !j.id || !j.init_point) return { error: "No pudimos generar el pago con Mercado Pago.", status: 502, detail: j && (j.message || j.error) };
+  } catch (e) { return { error: "No pudimos conectar con Mercado Pago.", status: 502, detail: String((e && e.message) || e) }; }
+  if (!r.ok || !j.id || !j.init_point) {
+    const why = j && [j.message, j.error, ...(Array.isArray(j.cause) ? j.cause.map((c) => c && (c.description || c.code)) : [])].filter(Boolean).join(" · ");
+    return { error: "No pudimos generar el pago con Mercado Pago.", status: 502, detail: `HTTP ${r.status}${why ? " · " + why : ""}` };
+  }
   // El cupo se retiene mientras la preferencia esté vigente.
   await db.prepare("UPDATE bookings SET mpar_ref=?, mpar_pref=?, mpar_amount=?, mpar_url=?, hold_until=MAX(hold_until, datetime('now', ?)), updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pendiente'")
     .bind(ref, String(j.id), amount, j.init_point, `+${MPAR_MINUTES} minutes`, b.id).run();

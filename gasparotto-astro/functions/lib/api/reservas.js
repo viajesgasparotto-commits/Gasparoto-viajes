@@ -116,8 +116,18 @@ async function publicBookPay(request, env) {
   const p = await env.DB.prepare("SELECT title, pay_mode FROM packages WHERE id=?").bind(row.package_id).first();
   if (!p || bookingConfig(p).pay !== "pix") return json({ error: "Este paquete se confirma por WhatsApp.", code: "off" }, 409);
   const r = await createPix(env.DB, env, row, p);
-  if (!r.ok) return json({ error: r.error, code: "mp" }, r.status || 502);
+  if (!r.ok) { await payErr(env, "pix", r); return json({ error: r.error, code: "mp" }, failStatus(r)); }
   return json({ ok: true, code: r.code, qr: r.qr_base64, expires_in: r.expires_in || 0, total: row.total / 100, currency: row.currency, payee: await pixPayee(env.DB) });
+}
+
+// Falla del proveedor de pago: 424 (no 502, que Cloudflare tapa con su propia página de error) y el motivo queda guardado
+// para el panel (pay-config → pay_errors), sin mostrárselo al cliente.
+const failStatus = (r) => (!r.status || r.status >= 500 ? 424 : r.status);
+async function payErr(env, who, r) {
+  try {
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+      .bind(`pay_err_${who}`, JSON.stringify({ at: new Date().toISOString(), error: r.error || "", detail: String(r.detail || "").slice(0, 300) })).run();
+  } catch {}
 }
 
 // POST /api/book/mp {id, token}: crea el pago con Mercado Pago Argentina (en pesos) y devuelve el enlace. Es idempotente mientras siga vigente.
@@ -138,7 +148,7 @@ async function publicBookMp(request, env) {
   const p = await env.DB.prepare("SELECT title, pay_mode FROM packages WHERE id=?").bind(row.package_id).first();
   if (!p || bookingConfig(p).pay !== "pix") return json({ error: "Este paquete se confirma por WhatsApp.", code: "off" }, 409);
   const r = await createMpar(env.DB, env, row, p, rate);
-  if (!r.ok) return json({ error: r.error, code: "mp" }, r.status || 502);
+  if (!r.ok) { await payErr(env, "mpar", r); return json({ error: r.error, code: "mp" }, failStatus(r)); }
   return json({ ok: true, url: r.url, amount: r.amount, currency: "ARS", expires_in: r.expires_in || 0 });
 }
 
@@ -305,6 +315,7 @@ export async function manejarReservas({ request, env, url, res, id, method }) {
     const cfg = async () => {
       const q = await fxQuote(env);
       return { mpar: mparEnabled(env), rate: await mparManualRate(env.DB), pix: pixProvider(env), payee: await pixPayee(env.DB),
+        pay_errors: Object.fromEntries(((await env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('pay_err_pix','pay_err_mpar')").all()).results || []).map((x) => { try { return [x.key.slice(8), JSON.parse(x.value)]; } catch { return [x.key.slice(8), null]; } })),
         fx: { on: q.cfg.on, active: q.on, margin: q.cfg.margin, manual: q.cfg.manual, market: q.market, rates: q.rates, off_env: String(env.FX_OFF || "") === "1" } };
     };
     if (method === "GET") return json(await cfg());

@@ -82,6 +82,19 @@ export async function createMpar(db, env, b, p, rate) {
   return { ok: true, url: j.init_point, amount: amount / 100, expires_in: MPAR_MINUTES * 60 };
 }
 
+// Diagnóstico para el panel: ¿la clave cargada es válida y de qué cuenta es? Nunca devuelve la clave, solo su forma.
+export async function mparCheck(env) {
+  const t = token(env);
+  if (!t) return { ok: false, why: "sin clave (MPAR_ACCESS_TOKEN)" };
+  const shape = { prefix: t.slice(0, 8), length: t.length, spaces: /\s/.test(t), looks_ok: /^APP_USR-\d+-\d{6}-[0-9a-f]{32}-\d+$/.test(t) };
+  try {
+    const r = await fetch(`${MP}/users/me`, { headers: auth(env) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, http: r.status, why: j.message || j.error || "", shape };
+    return { ok: true, http: r.status, shape, account: { id: j.id, nickname: j.nickname, site: j.site_id, country: j.country_id, test: !!(j.tags || []).includes("test_user"), status: j.status && (j.status.site_status || j.status) } };
+  } catch (e) { return { ok: false, why: String((e && e.message) || e), shape }; }
+}
+
 // La reserva se liberó: la preferencia vence ya, para que no se pueda pagar un cupo que ya no existe. Mejor esfuerzo.
 export async function cancelMpar(env, pref) {
   if (!mparEnabled(env) || !pref) return;

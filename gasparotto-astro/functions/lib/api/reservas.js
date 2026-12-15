@@ -6,7 +6,7 @@ import { timesOf, baseTimes, optionsOf, normTime, normTimes, parseMeta } from ".
 import { bookingItin, bundleItems, bundleMonth, bundleStart, createBundleBooking, isBundle, loadParts } from "../bundle.js";
 import { canPayPix, cancelPix, createPix, pixPayee, pixProvider, setPixPayee, syncPayment, verifyWebhook, wooviRefOf } from "../pix.js";
 import { fxQuote, setFxCfg, refreshFx, curFor } from "../fx.js";
-import { canPayMpar, cancelMpar, createMpar, mparEnabled, mparRate, mparManualRate, setMparRate, syncMparPayment, syncMparRef, toArsCents, verifyMparWebhook } from "../mpar.js";
+import { canPayMpar, cancelMpar, createMpar, mparCheck, mparEnabled, mparRate, mparManualRate, setMparRate, syncMparPayment, syncMparRef, toArsCents, verifyMparWebhook } from "../mpar.js";
 import { ensureSchema } from "../schema.js";
 import { leadLimited, lockedOut, noteFail } from "./guard.js";
 import { cleanTxt, json, sameOrigin } from "./http.js";
@@ -312,6 +312,8 @@ export async function manejarReservas({ request, env, url, res, id, method }) {
   // Mercado Pago Argentina: si está conectado y la cotización (pesos por real) con la que se cobra desde /es/.
   if (res === "pay-config") {
     try { await ensureSchema(env.DB); } catch { return json({ error: "base no disponible" }, 503); }
+    // GET /api/pay-config?check=mp: prueba la clave de Mercado Pago contra su API (solo panel).
+    if (method === "GET" && url.searchParams.get("check") === "mp") return json(await mparCheck(env));
     const cfg = async () => {
       const q = await fxQuote(env);
       return { mpar: mparEnabled(env), rate: await mparManualRate(env.DB), pix: pixProvider(env), payee: await pixPayee(env.DB),

@@ -871,13 +871,8 @@ export async function seguimientos(env, { enviar, max = 10 } = {}) {
   for (const c of rows) {
     if (out.length >= max) break;
     if (!c.last_user || c.last_role !== "assistant") continue; // la última palabra tiene que ser de Gaspi (no del cliente ni del equipo)
-    // Si alguien del equipo escribió en las últimas 24 h, la charla la lleva una persona: no se mete el seguimiento.
-    if ((await one(db, "SELECT COUNT(*) n FROM ia_messages WHERE chat_id=? AND role='agent' AND at > datetime('now','-24 hours')", c.id))?.n) continue;
-    // Si lo último que se le mandó por la API no le llegó por un bloqueo que no se va solo (país sin verificar en Meta 130497,
-    // número sin WhatsApp 131026 o fuera de la lista de prueba 131030), el seguimiento tampoco le va a llegar: no se intenta.
-    // (Pasaba con clientes de Brasil: el equipo contestaba desde el celular, la charla volvía a "sin atender" y el seguimiento fallaba.)
-    const ultEnvio = await one(db, "SELECT status, error FROM wa_estados WHERE contact=? ORDER BY updated_at DESC, created_at DESC LIMIT 1", c.contact).catch(() => null);
-    if (ultEnvio && ultEnvio.status === "fallido" && /código (130497|131026|131030)\b/.test(String(ultEnvio.error || ""))) continue;
+    // Primero las cuentas que no leen la base (tiempo de silencio y seguimientos ya hechos): así las consultas de abajo corren
+    // solo para las pocas charlas a las que les toca un seguimiento ahora (antes corrían para todas, cada 5 minutos).
     const silencio = (Date.now() - Date.parse(c.last_user.replace(" ", "T") + "Z")) / 3600e3;
     // Hasta 2 mensajes por silencio, siempre dentro de la ventana de 24 h de WhatsApp:
     // el 1.º a las N horas (panel) y el 2.º, el último, entre las 16 y las 23 h, con al menos 3 h de distancia del primero.
@@ -886,6 +881,13 @@ export async function seguimientos(env, { enviar, max = 10 } = {}) {
     if (enEste >= 2) continue;
     if (enEste === 0 && (silencio < horas || silencio > 22)) continue;
     if (enEste === 1 && (silencio < 16 || silencio > 23 || desdeAnterior < 3)) continue;
+    // Si alguien del equipo escribió en las últimas 24 h, la charla la lleva una persona: no se mete el seguimiento.
+    if ((await one(db, "SELECT COUNT(*) n FROM ia_messages WHERE chat_id=? AND role='agent' AND at > datetime('now','-24 hours')", c.id))?.n) continue;
+    // Si lo último que se le mandó por la API no le llegó por un bloqueo que no se va solo (país sin verificar en Meta 130497,
+    // número sin WhatsApp 131026 o fuera de la lista de prueba 131030), el seguimiento tampoco le va a llegar: no se intenta.
+    // (Pasaba con clientes de Brasil: el equipo contestaba desde el celular, la charla volvía a "sin atender" y el seguimiento fallaba.)
+    const ultEnvio = await one(db, "SELECT status, error FROM wa_estados WHERE contact=? ORDER BY updated_at DESC, created_at DESC LIMIT 1", c.contact).catch(() => null);
+    if (ultEnvio && ultEnvio.status === "fallido" && /código (130497|131026|131030)\b/.test(String(ultEnvio.error || ""))) continue;
     const reservas = await reservasDe(db, c.contact);
     const hace2 = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
     if (reservas.some((r) => r.status === "pagada" && String(r.day) >= hace2)) continue; // ya compró: no se lo molesta

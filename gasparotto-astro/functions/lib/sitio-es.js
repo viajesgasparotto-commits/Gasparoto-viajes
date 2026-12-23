@@ -17,14 +17,14 @@ export function fixedPage(path) {
     || /^\/paquetes\/categoria\/[^/]+\/$/.test(path);
 }
 
-// Traducciones publicadas (se guardan 60 s): slugs portugués ↔ idioma y los textos de las fichas en cada idioma.
+// Traducciones publicadas (se guardan 5 min, compartidas entre instancias; el panel las limpia al guardar): slugs portugués ↔ idioma y los textos de las fichas en cada idioma.
 //  pkgTo[lang]: slug pt → slug del idioma · pkgToPt: "lang:slug" → slug pt · pkgTr[lang]: id → { slug, data }
 export function translationMap(env) {
   if (!env.DB) return Promise.resolve(emptyMap());
-  return memoize("i18n-map", 60e3, async () => {
+  return memoize("i18n-map", 300e3, async () => {
     const q = (sql) => env.DB.prepare(sql).all().then((r) => r.results || []).catch(() => []);
     // Las filas se comparten entre instancias (caché del datacenter); los Map se arman en cada instancia.
-    const [pk, po] = await memoize("i18n-rows", 60e3, () => Promise.all([
+    const [pk, po] = await memoize("i18n-rows", 300e3, () => Promise.all([
       q("SELECT p.id, p.slug AS pt, t.slug AS tslug, t.lang, t.data FROM translations t JOIN packages p ON p.id=t.ref_id WHERE t.kind='packages' AND t.status='publicada' AND p.published=1"),
       q("SELECT p.slug AS pt, t.slug AS tslug, t.lang FROM translations t JOIN posts p ON p.id=t.ref_id WHERE t.kind='posts' AND t.status='publicada' AND p.published=1"),
     ]), (v) => v[0].length + v[1].length > 0, true);

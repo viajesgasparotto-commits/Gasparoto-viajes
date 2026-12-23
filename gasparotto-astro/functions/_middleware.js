@@ -91,9 +91,10 @@ async function adjacentFor(env, p) {
   const key = String(p.publish_date || p.created_at || "");
   if (!key || !env.DB) return null;
   const base = `SELECT slug,title FROM posts WHERE published=1 AND ${LIVE}`;
+  // Rango sobre la fecha (<= / >=) para que el índice arranque en esta nota; con "< ? OR (= ? AND id <)" SQLite recorría desde la punta.
   const [older, newer] = await Promise.all([
-    dbAll(env, `${base} AND (${POST_KEY} < ? OR (${POST_KEY} = ? AND id < ?)) ORDER BY ${POST_KEY} DESC, id DESC LIMIT 1`, key, key, p.id),
-    dbAll(env, `${base} AND (${POST_KEY} > ? OR (${POST_KEY} = ? AND id > ?)) ORDER BY ${POST_KEY} ASC, id ASC LIMIT 1`, key, key, p.id),
+    dbAll(env, `${base} AND ${POST_KEY} <= ? AND NOT (${POST_KEY} = ? AND id >= ?) ORDER BY ${POST_KEY} DESC, id DESC LIMIT 1`, key, key, p.id),
+    dbAll(env, `${base} AND ${POST_KEY} >= ? AND NOT (${POST_KEY} = ? AND id <= ?) ORDER BY ${POST_KEY} ASC, id ASC LIMIT 1`, key, key, p.id),
   ]);
   return { older: older[0] || null, newer: newer[0] || null };
 }
@@ -122,16 +123,21 @@ async function searchPosts(env, q) {
 const PKG_CARD_COLS = "id, slug, title, excerpt, image, image_alt, meta, price, price_old, booking_enabled, category, featured, created_at";
 // Paquetes relacionados (ficha de paquete): misma categoría primero, después los destacados / más recientes.
 // Se piden 12 y después se sacan los que la ficha ya muestra arriba (servicios incluidos / paquetes que lo contienen).
-const relatedPkgRows = (env, p) => env.DB.prepare(`SELECT ${PKG_CARD_COLS} FROM packages WHERE published=1 AND id != ? ORDER BY (category = ?) DESC, featured DESC, created_at DESC, id DESC LIMIT 12`).bind(p.id, p.category || "").all().then((r) => r.results).catch(() => []);
+// Todas las tarjetas publicadas se guardan 5 min (compartidas entre instancias) y el orden se arma acá: antes cada ficha recorría la tabla.
+const allPkgCards = (env) => memoize("cards", 300e3, () => env.DB.prepare(`SELECT ${PKG_CARD_COLS} FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC`).all().then((r) => r.results || []), (v) => v.length > 0, true);
+const relatedPkgRows = (env, p) => allPkgCards(env).then((list) => {
+  const cat = p.category || "", same = (x) => ((x.category || "") === cat ? 0 : 1);
+  return list.filter((x) => x.id !== p.id).sort((a, b) => same(a) - same(b)).slice(0, 12); // sort estable: dentro de cada grupo queda el orden de arriba
+}).catch(() => []);
 const pickRelated = (list, skip = []) => list.filter((x) => !skip.includes(x.slug)).slice(0, 3);
 // Cantidad de elementos publicados por categoría: en el sitio solo se muestran las categorías con contenido.
 async function liveCounts(db) {
   // Se guardan las filas (no el Map) para poder compartirlas entre instancias por el caché del datacenter.
-  const rows = await memoize("counts", 60e3, async () => (await db.prepare(`SELECT kind, category, COUNT(*) n FROM (SELECT 'posts' kind, category FROM posts WHERE published=1 AND ${LIVE} UNION ALL SELECT 'packages', category FROM packages WHERE published=1) GROUP BY kind, category`).all().catch(() => ({ results: [] }))).results || [], (v) => v.length > 0, true);
+  const rows = await memoize("counts", 600e3, async () => (await db.prepare(`SELECT kind, category, COUNT(*) n FROM (SELECT 'posts' kind, category FROM posts WHERE published=1 AND ${LIVE} UNION ALL SELECT 'packages', category FROM packages WHERE published=1) GROUP BY kind, category`).all().catch(() => ({ results: [] }))).results || [], (v) => v.length > 0, true);
   return new Map(rows.map((r) => [r.kind + ":" + r.category, r.n]));
 }
 // Todas las categorías (las dos clases): se leen en cada página, así que se guardan 60 s como el conteo.
-const allCats = (db) => memoize("cats", 60e3, () => listCategories(db), (v) => Array.isArray(v) && v.length > 0, true);
+const allCats = (db) => memoize("cats", 600e3, () => listCategories(db), (v) => Array.isArray(v) && v.length > 0, true);
 const publicCats = (cats, counts, kind, keep = "") => cats.filter((c) => c.kind === kind && (counts.get(kind + ":" + c.slug) || c.slug === keep));
 const toChips = (kind, list) => list.map((c) => ({ label: c.label, path: catPath(kind, c) }));
 // Blog: cada entrada se arma sola con un diseño fijo (functions/lib/blog.js). El redactor solo escribe el contenido.
@@ -728,7 +734,7 @@ async function handlePt(ctx) {
     // Favoritos: primero los que se ordenaron a mano en el panel (home_order), después por demanda. Si la columna todavía no existe, se usa solo la demanda.
     const demandSql = "SELECT p.*, (SELECT COUNT(*) FROM leads l WHERE l.package_title = p.title AND l.created_at >= date('now', '-60 days')) AS demand FROM packages p WHERE p.published=1 AND p.featured=1 ORDER BY ";
     // Paquetes favoritos y últimas notas: se guardan 60 s (misma lectura para todas las visitas).
-    const { pk, ps } = await memoize("home", 60e3, async () => {
+    const { pk, ps } = await memoize("home", 300e3, async () => {
       let pk = await rows(env, demandSql + "(p.home_order = 0), p.home_order, demand DESC, p.created_at DESC, p.id DESC LIMIT 3");
       if (!pk.length) pk = await rows(env, demandSql + "demand DESC, p.created_at DESC, p.id DESC LIMIT 3");
       if (!pk.length) pk = await rows(env, "SELECT * FROM packages WHERE published=1 AND featured=1 ORDER BY created_at DESC, id DESC LIMIT 3");
@@ -742,7 +748,7 @@ async function handlePt(ctx) {
     if (ctx.stat) ctx.stat.ab = v; // ctx llega copiado ({...ctx}): la variante vuelve por este objeto compartido
     const blogHead = `<div data-fx="up" class="mb-12 flex flex-wrap items-end justify-between gap-x-8 gap-y-3"><h2 class="m-0 font-display text-h2 font-semibold text-ink">${esc(tr(env).blog)}</h2><a href="/blog/" class="tw-link font-semibold text-primary">${esc(pick(L.lang, "Ver todo o blog", "Ver todo el blog", "See the whole blog"))}</a></div>`;
     // Fotos de clientes (franja "Nossos clientes"): también se guardan 60 s; al subir o borrar una foto se limpia la caché.
-    const fotos = await memoize("clientes", 60e3, () => rows(env, PHOTOS_SQL + " LIMIT 8"), () => true, true);
+    const fotos = await memoize("clientes", 600e3, () => rows(env, PHOTOS_SQL + " LIMIT 8"), () => true, true);
     const r = await staticPage(env, url, "home", 200, (b) => putPanel(putPanel(putPanel(b, "clientes", clientesStrip(fotos, L.lang)), "featured", pk.length ? pkgSection(loc(pk), "", wa, L, "") : `<p class="m-0 text-lg text-mute">${esc(L.empty)}</p>`), "posts", ps.length && !trm ? `<section class="tw tw-section bg-white"><div class="tw-wrap">${blogHead}<div class="${CARD_GRID}">${ps.map((p) => postCardHtml(p, catMap.get(p.category))).join("")}</div></div></section>` : "")
       .replaceAll("{{AB_CTA}}", (AB_CTA_TR[reqLang] || AB_CTA)[v]).replaceAll("{{AB}}", v));
     if (!r) return next();
@@ -859,7 +865,7 @@ async function handlePt(ctx) {
             // Reseñas de Google en la ficha: la calificación arriba (junto al título y en la tarjeta) y los comentarios al final.
             placesData(env).catch(() => null),
             googleBlock(env, "reviews").catch(() => ""),
-            rows(env, PHOTOS_SQL + " LIMIT 8"),
+            memoize("clientes", 600e3, () => rows(env, PHOTOS_SQL + " LIMIT 8"), () => true, true),
             // Mercado Pago Argentina (pesos): solo en la ficha en español, con el token cargado y la cotización puesta en el panel.
             // Con las monedas por país encendidas, el botón (oculto) va en todos los idiomas: la reserva decide si mostrarlo (visitas desde Argentina).
             mparEnabled(env) ? (reqLang === ES ? mparRate(env.DB, env) : fxArsRate(env)).catch(() => 0) : 0,
@@ -965,7 +971,7 @@ async function notFound(env, url) {
   return (await staticPage(env, url, "404", 404)) || new Response("Not found", { status: 404 });
 }
 
-// Ofertas vencidas: como mucho una vez por minuto (por instancia) se reponen los precios de antes y se limpia la caché de esas páginas.
+// Ofertas vencidas: como mucho una vez por minuto por datacenter se reponen los precios de antes y se limpia la caché de esas páginas.
 let offersAt = 0;
 async function offersTick(env, origin) {
   if (Date.now() - offersAt < 60e3) return;

@@ -21,7 +21,7 @@ let origin0 = "";
 export const setOrigin = (o) => { if (o) origin0 = o; };
 const MEMO_PATH = "/__memo/v1/";
 // Claves compartidas conocidas: purge() las borra aunque esta instancia todavía no las haya usado.
-const SHARED = new Set(["counts", "home", "clientes", "i18n-rows", "cats"]);
+const SHARED = new Set(["counts", "home", "clientes", "i18n-rows", "cats", "cards"]);
 
 const memo = new Map();
 export async function memoize(key, ttlMs, fn, keep = (v) => v != null, shared = false) {

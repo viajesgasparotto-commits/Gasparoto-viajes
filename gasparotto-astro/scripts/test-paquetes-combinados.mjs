@@ -187,4 +187,21 @@ assert.equal(r.data.total, 470 + 125 + 110, "4 años: 50% en los dos");
 }
 console.log("✓ niños por servicio en paquetes, fecha distinta para cada servicio y políticas unificadas solas");
 
+// Pago con Pix de un paquete: los servicios retienen su cupo lo mismo que el paquete (35 min), no los 20 min de la reserva.
+{
+  env.MP_ACCESS_TOKEN = "TEST-TOKEN";
+  const fetch0 = globalThis.fetch;
+  globalThis.fetch = async (u) => String(u).endsWith("/v1/payments") ? Response.json({ id: 987654, point_of_interaction: { transaction_data: { qr_code: "000201PIX", qr_code_base64: "" } } }) : new Response("{}", { status: 404 });
+  await call("PUT", "booking-config/" + pk.id, cfg({ daily_capacity: 50, pay_mode: "pix" }), admin);
+  const dp = addDays(todayBA(), 20);
+  const b = await call("POST", "book", { slug: "buenos-aires-completo", date: dp, pax: 1, name: "Pix Paquete", phone: "+55 11 97777-1234", plan: [{ slug: "tango", time: "20:00" }] });
+  assert.equal(b.status, 200, JSON.stringify(b.data));
+  const pay = await call("POST", "book/pay", { id: b.data.id, token: b.data.token });
+  assert.equal(pay.status, 200, JSON.stringify(pay.data));
+  const head = await one("SELECT hold_until FROM bookings WHERE id=?", b.data.id), kids = await all("SELECT hold_until FROM bookings WHERE parent_id=?", b.data.id);
+  assert.ok(kids.length > 0 && kids.every((k) => k.hold_until === head.hold_until), JSON.stringify({ head, kids }));
+  globalThis.fetch = fetch0; delete env.MP_ACCESS_TOKEN;
+  console.log("✓ paquete con Pix: los servicios retienen el cupo mientras se paga, igual que el paquete");
+}
+
 console.log("\nTodo OK");

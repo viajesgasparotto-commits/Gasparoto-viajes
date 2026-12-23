@@ -9,11 +9,11 @@ import { SITE } from "./site.js";
 import { bundleItems, bundlePolicies, curOf, isBundle, kidsText, servicePolicies } from "./bundle.js";
 import { kidsPolicy, kidsScope, kidsTiersFor, bookingConfig, monthState, expireHolds } from "./booking.js";
 import { pixManual } from "./pix-manual.js";
-import { pixEnabled } from "./pix.js";
+import { pixEnabled, syncPayment } from "./pix.js";
 import { ensureSchema } from "./schema.js";
 import { enviarPlantilla } from "./whatsapp.js";
 import { fxQuote } from "./fx.js";
-import { mparEnabled, mparRate } from "./mpar.js";
+import { mparEnabled, mparRate, syncMparRef } from "./mpar.js";
 import { DISP_RE, RES_RE, disponibilidad, reservar } from "./herramientas.js";
 
 // Marcas que la IA agrega al final (nunca le llegan al cliente).
@@ -937,7 +937,7 @@ export async function recuperarPix(env, { max = 10 } = {}) {
   const h = horaBA(env);
   if (h < 9 || h >= 21) return { recupero: "fuera de horario (9 a 21 h)" };
   await expireHolds(db);
-  const rows = (await db.prepare(`SELECT b.id, b.day, b.time, b.pax, b.name, b.phone, b.option_name, b.lang, b.created_at, p.title
+  const rows = (await db.prepare(`SELECT b.id, b.day, b.time, b.pax, b.name, b.phone, b.option_name, b.lang, b.created_at, b.payment_ref, b.mpar_ref, p.title
     FROM bookings b JOIN packages p ON p.id = b.package_id
     WHERE p.pay_mode = 'pix' AND b.status = 'vencida' AND COALESCE(b.parent_id, 0) = 0 AND COALESCE(b.recover_at, '') = '' AND b.phone <> ''
       AND b.created_at <= datetime('now', '-30 minutes') AND b.created_at >= datetime('now', '-20 hours') AND b.day >= date('now', '-3 hours')
@@ -953,6 +953,9 @@ export async function recuperarPix(env, { max = 10 } = {}) {
     const tel = String(b.phone).replace(/\D/g, ""), t8 = tail8(tel);
     const salta = (why) => out.push({ id: b.id, ok: false, why });
     if (tel.length < 10) { salta("teléfono incompleto"); continue; }
+    // Antes de decirle "no se completó el pago": se le pregunta al medio de pago. Si pagó tarde (o el aviso se perdió), la reserva queda pagada y no se le escribe.
+    const pagoTarde = (b.payment_ref && (await syncPayment(db, env, b.payment_ref).catch(() => ({}))).paid) || (b.mpar_ref && (await syncMparRef(db, env, b.mpar_ref).catch(() => ({}))).paid);
+    if (pagoTarde) { salta("ya había pagado: la reserva quedó pagada"); continue; }
     if (vistos.has(t8)) { salta("ya se le escribió por otra reserva"); continue; }
     vistos.add(t8);
     if (vivas.some((v) => tail8(v.phone) === t8 && v.created_at >= b.created_at)) { salta("volvió a reservar"); continue; }

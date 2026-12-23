@@ -156,3 +156,35 @@ console.log("✓ Mercado Pago para visitas desde Argentina en cualquier idioma, 
   assert.ok(x.texto.includes(Math.ceil(500 * A).toLocaleString("es-AR")), "monto en pesos con la cotización de hoy");
   console.log("✓ Gaspi: cotización y moneda por país en el prompt; a un número de Argentina le manda el enlace de Mercado Pago");
 }
+
+// 7) Fuente caída o saltos grandes: sin pedir la cotización en cada visita, la devaluación real se confirma sola y un dato viejo no se usa
+{
+  const put = (k, v) => env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(k, v).run();
+  const get = async (k) => (await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(k).first())?.value;
+  await call("PUT", "pay-config", { fx: { on: true, margin: 0, manual: { ARS: 0, USD: 0 } } }, { cookie: admin });
+  await put("fx_rates", JSON.stringify({ ARS: 300, USD: 0.18, at: Date.now() - 13 * 3600e3 })); // vencida (más de 12 h)
+  await put("fx_try", "0"); await put("fx_cand", "{}");
+  srcFail = true; let n0 = srcCalls;
+  await refreshFx(env); await refreshFx(env); await refreshFx(env);
+  assert.equal(srcCalls - n0, 1, "con la fuente caída se intenta una vez cada 30 min, no en cada visita");
+  srcFail = false;
+  // Devaluación: 300 → 450 (+50%). El primer intento la guarda como candidata; el segundo, 30 min después, la confirma.
+  market = { ARS: 450, USD: 0.18 }; await put("fx_try", "0");
+  let x = await refreshFx(env); assert.equal(x.ok, false); assert.equal((await fxQuote(env)).market.ARS, 300);
+  const cand = JSON.parse(await get("fx_cand")); assert.equal(cand.ARS, 450);
+  await put("fx_cand", JSON.stringify({ ...cand, at: Date.now() - 31 * 60e3 })); await put("fx_try", "0");
+  market = { ARS: 452, USD: 0.18 }; x = await refreshFx(env);
+  assert.equal(x.ok, true); assert.equal((await fxQuote(env)).market.ARS, 452, "la devaluación confirmada entra sola");
+  // Un dato roto que no se repite no entra: 452 → 2000, y en el intento siguiente vuelve a 455.
+  await put("fx_rates", JSON.stringify({ ARS: 452, USD: 0.18, at: Date.now() - 13 * 3600e3 })); await put("fx_try", "0");
+  market = { ARS: 2000, USD: 0.18 }; await refreshFx(env);
+  await put("fx_try", "0"); market = { ARS: 455, USD: 0.18 }; x = await refreshFx(env);
+  assert.equal(x.ok, true); assert.equal((await fxQuote(env)).market.ARS, 455);
+  // Cotización de más de 3 días: no se muestra ni se cobra en pesos (salvo cotización a mano)
+  await put("fx_rates", JSON.stringify({ ARS: 455, USD: 0.18, at: Date.now() - 4 * 864e5 })); await put("fx_try", String(Date.now()));
+  assert.equal((await fxQuote(env)).on, false, "dato viejo: la web vuelve a reales");
+  assert.equal(await mparRate(env.DB, env), 0, "y Mercado Pago no cobra con un dato viejo");
+  await call("PUT", "pay-config", { fx: { manual: { ARS: 460, USD: 0.2 } } }, { cookie: admin });
+  assert.equal((await fxQuote(env)).rates.ARS, 460, "con cotización a mano sigue andando");
+  console.log("✓ fuente caída: un intento cada 30 min; devaluación confirmada entra sola; dato roto no; dato de más de 3 días no se usa");
+}

@@ -308,7 +308,7 @@ export async function manejarReservasPublicas({ request, env, url, res, id, meth
 }
 
 // Panel: /api/bookings (listado y estados), /api/slots (cupos por día) y /api/booking-config (reglas del paquete).
-export async function manejarReservas({ request, env, url, res, id, method }) {
+export async function manejarReservas({ request, env, url, res, id, method, user }) {
   // Mercado Pago Argentina: si está conectado y la cotización (pesos por real) con la que se cobra desde /es/.
   if (res === "pay-config") {
     try { await ensureSchema(env.DB); } catch { return json({ error: "base no disponible" }, 503); }
@@ -322,6 +322,8 @@ export async function manejarReservas({ request, env, url, res, id, method }) {
     };
     if (method === "GET") return json(await cfg());
     if (method === "PUT") {
+      // Lo que cambia cuánto y a quién se cobra (cotización, monedas, nombre de la cuenta Pix) lo toca solo un administrador.
+      if (user && user.role !== "admin") return json({ error: "Solo un administrador puede cambiar la configuración de cobro." }, 403);
       const b = await request.json().catch(() => ({}));
       // Cada tarjeta del panel manda solo su dato: la cotización de Mercado Pago Argentina o el nombre que se ve en el banco al pagar con Pix.
       if (b.rate !== undefined && !(await setMparRate(env.DB, b.rate))) return json({ error: "Cotización inválida: poné cuántos pesos vale 1 real (ej. 210)." }, 400);

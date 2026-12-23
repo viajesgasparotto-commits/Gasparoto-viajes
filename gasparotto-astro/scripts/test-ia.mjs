@@ -423,7 +423,7 @@ await env.DB.prepare("UPDATE ia_chats SET handoff=0 WHERE id=?").bind(bloq).run(
 await env.DB.prepare("INSERT OR REPLACE INTO wa_estados (wamid, contact, kind, status, error) VALUES ('wamid.bloq', '5521040400000', 'text', 'fallido', 'Business account is restricted from messaging users in this country. (código 130497)')").run();
 reset(); aiReply = "Oi Nina! Conseguiu escolher o dia? Se quiser, te ajudo a reservar: https://gasparottoviajes.com/paquetes/city-tour-zona-sur/";
 r = await cron();
-assert.equal(r.status, 200); assert.equal(r.data.enviados, 1, "solo a Nina");
+assert.equal(r.status, 200); assert.equal(r.data.enviados, 1, "solo a Nina " + JSON.stringify(r.data));
 const fu = of("graph.facebook.com").filter((c) => c.body.type === "interactive")[0];
 assert.equal(fu.body.to, "5511010100000"); assert.equal(fu.body.interactive.type, "cta_url", "con botón Reservar");
 assert.ok(/MENSAJE DE SEGUIMIENTO/.test(of("generativelanguage")[0].body.system_instruction.parts[0].text));

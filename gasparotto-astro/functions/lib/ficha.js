@@ -23,6 +23,10 @@ export function normTimes(raw) {
 // Precio escrito a mano: "R 150", "R$150", "r$ 150" → "R$ 150" (la moneda de Brasil lleva "$"; sin él el cliente lee mal el precio).
 export const precio = (s) => String(s ?? "").trim().replace(/^R\s*\$?\s*(?=\d)/i, "R$ ");
 
+// Número de un precio escrito a mano ("R$ 1.250,50", "R$ 150", "150.00"): toma el PRIMER número del texto, igual que parsePrice (seo.js),
+// que es con lo que se cobra. Antes la tabla por cantidad y Gaspi juntaban todos los dígitos ("R$ 300 (R$ 150 cada)" daba 300150).
+export const priceNum = (s) => { const m = String(s || "").match(/\d[\d.,]*/); if (!m) return null; let n = m[0]; if (/,\d{1,2}$/.test(n)) n = n.replace(/\./g, "").replace(",", "."); else if (!/^\d+\.\d{1,2}$/.test(n)) n = n.replace(/[.,]/g, ""); return Number.isFinite(Number(n)) ? Number(n) : null; };
+export const priceCents = (s) => { const n = priceNum(s); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0; };
 // Tabla de precio por cantidad de personas (panel, ej. 2x1): Map personas → { cents, txt }, o null si no hay.
 // Con opciones: la tabla de esa opción; si no tiene, la general (filas sin opción). Sin opciones: la general.
 export function qtyTable(p, option = "") {
@@ -31,7 +35,7 @@ export function qtyTable(p, option = "") {
   const rows = own.length ? own : all.filter((r) => !String((r && r[2]) || "").trim());
   if (!rows.length) return null;
   const t = new Map();
-  for (const r of rows) { const n = Math.round(Number(r && r[0])), c = Math.round((Number(String((r && r[1]) || "").replace(/[^\d,.]/g, "").replace(/\.(?=\d{3}\b)/g, "").replace(",", ".")) || 0) * 100); if (n >= 1 && c > 0) t.set(n, { cents: c, txt: String(r[1]) }); }
+  for (const r of rows) { const n = Math.round(Number(r && r[0])), c = priceCents(r && r[1]); if (n >= 1 && c > 0) t.set(n, { cents: c, txt: String(r[1]) }); }
   return t.size ? t : null;
 }
 
@@ -121,7 +125,7 @@ export function galleryOf(p) {
 }
 // Opciones con precio: [{ i, name, price, old, note, cents }] en el orden del panel. cents = precio por persona en centavos (0 si no es numérico).
 // La reserva guarda el nombre; el índice solo identifica la opción dentro del formulario.
-export function optionsOf(p, parse = (s) => { const m = String(s || "").match(/\d[\d.,]*/); if (!m) return null; let n = m[0]; if (/,\d{1,2}$/.test(n)) n = n.replace(/\./g, "").replace(",", "."); else if (!/^\d+\.\d{1,2}$/.test(n)) n = n.replace(/[.,]/g, ""); return Number.isFinite(Number(n)) ? Number(n) : null; }) {
+export function optionsOf(p, parse = priceNum) {
   const o = parseMeta(p.meta).options;
   return (Array.isArray(o) ? o : []).filter((r) => Array.isArray(r) && r[0] && r[1]).slice(0, 12).map((r, i) => {
     const n = parse(r[1]);

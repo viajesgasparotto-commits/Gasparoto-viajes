@@ -268,3 +268,12 @@ assert.equal(r.status, 400); assert.ok(/Somente Show/.test(r.data.error));
 console.log("✓ Disponibilidad: horario por opción se ve y se guarda ahí también");
 
 console.log("\nTodo OK");
+
+// Precio por cantidad escrito con texto de más: cuenta el primer número, igual que el precio de la ficha (antes juntaba todos los dígitos).
+{
+  const { qtyTable, priceCents } = await import("../functions/lib/ficha.js");
+  const t = qtyTable({ meta: JSON.stringify({ qty: [[2, "R$ 300 (R$ 150 cada)"], [3, "R$ 1.250,50"], [4, "R$ 1,250"]] }) });
+  assert.deepEqual([t.get(2).cents, t.get(3).cents, t.get(4).cents], [30000, 125050, 125000]);
+  assert.equal(priceCents("A partir de R$ 99 / 2 pessoas"), 9900);
+  console.log("✓ precio por cantidad con texto de más: toma el primer número");
+}

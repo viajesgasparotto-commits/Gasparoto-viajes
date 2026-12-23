@@ -42,6 +42,10 @@ export async function verifyWebhook(env, request, dataId) {
 
 const host = (env) => { try { return new URL(env.SITE_URL).hostname.replace(/^www\./, ""); } catch { return "reservas.invalid"; } };
 
+// Paquete que combina servicios: al alargar la retención del paquete mientras se paga, los servicios (reservas hijas) se alargan igual.
+// Antes quedaban con los 20 min de la reserva y soltaban su cupo a mitad de los 35 min del pago (otro cliente podía tomarlo).
+export const holdKids = (db, id) => db.prepare("UPDATE bookings SET hold_until=(SELECT hold_until FROM bookings WHERE id=?), updated_at=CURRENT_TIMESTAMP WHERE parent_id=? AND status='pendiente'").bind(id, id).run().catch(() => {});
+
 // Crea (o devuelve, si ya existe) el cobro Pix de una reserva pendiente. b = fila de bookings, p = fila de packages.
 // Devuelve { ok, code, qr, qr_base64, expires_in } o { error, status }.
 export async function createPix(db, env, b, p) {
@@ -67,6 +71,7 @@ export async function createPix(db, env, b, p) {
   // El cupo se retiene mientras el código esté vigente (pisa la retención corta de la fase 2, una sola vez por reserva).
   await db.prepare("UPDATE bookings SET payment_ref=?, pix_code=?, pix_qr=?, hold_until=datetime('now', ?), updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pendiente'")
     .bind(String(j.id), tx.qr_code, tx.qr_code_base64 || "", `+${PIX_MINUTES} minutes`, b.id).run();
+  await holdKids(db, b.id);
   return { ok: true, code: tx.qr_code, qr_base64: tx.qr_code_base64 || "", ref: String(j.id), expires_in: PIX_MINUTES * 60 };
 }
 
@@ -153,6 +158,7 @@ async function createWoovi(db, env, b, p) {
   }
   await db.prepare("UPDATE bookings SET payment_ref=?, pix_code=?, pix_qr=?, hold_until=datetime('now', ?), updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pendiente'")
     .bind(ref, code, qr, `+${PIX_MINUTES} minutes`, b.id).run();
+  await holdKids(db, b.id);
   return { ok: true, code, qr_base64: qr, ref, expires_in: PIX_MINUTES * 60 };
 }
 

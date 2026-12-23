@@ -5,7 +5,7 @@
 //      → crea la reserva pendiente (retiene el cupo, igual que la web) y, si el producto cobra con Pix, genera el código copia e cola.
 // asistente.js › pensar() corre las marcas, le devuelve los resultados a la IA y ella le escribe al cliente.
 import { addDays, bookingConfig, createBooking, isDay, kidsTiersFor, monthState, priceTotal, tiersFor, todayBA } from "./booking.js";
-import { optionsOf, optionTimes, normTime, qtyTable } from "./ficha.js";
+import { optionsOf, optionTimes, normTime, priceCents, qtyTable } from "./ficha.js";
 import { isBundle } from "./bundle.js";
 import { canPayPix, createPix } from "./pix.js";
 import { canPayMpar, createMpar, mparEnabled, mparRate } from "./mpar.js";
@@ -114,7 +114,7 @@ export async function reservar(env, body, ctx = {}) {
   if (cfg.byTime && opt && !optionTimes(p, opt.name).includes(datos.time)) return { texto: `RESERVA NO CREADA: ${opt.name} sale a las ${optionTimes(p, opt.name).join(" o ")}, no a las ${datos.time}. Proponele ese horario al cliente.` };
   if (!isDay(datos.day)) return { texto: "RESERVA NO CREADA: falta la fecha (AAAA-MM-DD)." };
   if (datos.pax < cfg.min_pax || datos.pax > cfg.max_pax) return { texto: `RESERVA NO CREADA: se reserva para ${cfg.min_pax} a ${cfg.max_pax} personas.` };
-  const unitC = opt ? opt.cents : Math.round((Number(String(p.price).replace(/[^\d,.]/g, "").replace(/\.(?=\d{3}\b)/g, "").replace(",", ".")) || 0) * 100);
+  const unitC = opt ? opt.cents : priceCents(p.price); // mismo cálculo que createBooking (parsePrice)
   const tiers = kidsTiersFor(p, opt ? opt.name : "");
   let totalC = priceTotal(unitC, adultos, ninos && tiers.length ? edades : Array(ninos).fill(99), tiersFor(tiers, unitC));
   const qt = qtyTable(p, opt ? opt.name : "");

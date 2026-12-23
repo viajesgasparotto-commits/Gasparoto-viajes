@@ -3,6 +3,7 @@
 import { recibir, recibirAdjunto, recibirBoton, recibirSinTexto, respuestaDelCelular, seguimientos, reintentos, recuperarPix, BTN_SI, BTN_NO } from "../asistente.js";
 import { firmaValida, mensajesDe, ecosDe, estadosDe, guardarEstados, enviarBotonLink, enviarTexto, enviarBotones, marcarLeido, waReady } from "../whatsapp.js";
 import { json } from "./http.js";
+import { safeEq } from "./sesion.js";
 
 // Si la respuesta lleva el enlace de UN paquete, sale con un botón "Reservar" (más fácil de tocar que un enlace suelto).
 // Si WhatsApp rechaza el botón, se manda como texto normal.
@@ -65,7 +66,8 @@ export async function procesarWhatsapp(env, body) {
 // POST /api/ia-seguimiento (lo llama el cron "gasparotto-ia-cron" con la cabecera x-cron-key = IA_CRON_KEY).
 async function manejarSeguimiento(request, env) {
   const key = String(env.IA_CRON_KEY || "").trim();
-  if (!key || request.headers.get("x-cron-key") !== key) return json({ error: "No autorizado" }, 401);
+  const got = String(request.headers.get("x-cron-key") || "");
+  if (!key || !safeEq(got, key)) return json({ error: "No autorizado" }, 401);
   if (!env.DB || !waReady(env)) return json({ error: "WhatsApp no está configurado" }, 503);
   // Una sola pasada a la vez: si la anterior sigue (muchas charlas o la IA lenta), esta no arranca. Así nadie recibe dos seguimientos.
   const db = env.DB, ahora = Date.now();

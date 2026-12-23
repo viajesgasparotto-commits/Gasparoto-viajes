@@ -7,7 +7,7 @@
 // servidor y se comparan referencia, estado, moneda y monto.
 // Configuración (secrets de Cloudflare): MPAR_ACCESS_TOKEN (Access Token de producción de la cuenta argentina) y, opcional,
 // MPAR_WEBHOOK_SECRET (clave secreta de los webhooks de la aplicación, para verificar la firma de los avisos).
-import { markPaid } from "./pix.js";
+import { holdKids, markPaid } from "./pix.js";
 import { fxArsRate } from "./fx.js";
 
 const MP = "https://api.mercadopago.com";
@@ -79,6 +79,7 @@ export async function createMpar(db, env, b, p, rate) {
   // El cupo se retiene mientras la preferencia esté vigente.
   await db.prepare("UPDATE bookings SET mpar_ref=?, mpar_pref=?, mpar_amount=?, mpar_url=?, hold_until=MAX(hold_until, datetime('now', ?)), updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pendiente'")
     .bind(ref, String(j.id), amount, j.init_point, `+${MPAR_MINUTES} minutes`, b.id).run();
+  await holdKids(db, b.id);
   return { ok: true, url: j.init_point, amount: amount / 100, expires_in: MPAR_MINUTES * 60 };
 }
 

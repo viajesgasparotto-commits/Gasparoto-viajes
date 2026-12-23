@@ -36,25 +36,41 @@ export async function fxMarket(db) {
   return { ARS: num(r.ARS, 1, 100000), USD: num(r.USD, 0.01, 10), at: Number(r.at) || 0 };
 }
 // Renueva la cotización si tiene más de 12 h (o si force). Nunca rompe nada: si la fuente falla, queda la anterior.
+// - Si falla, no se reintenta en cada visita: como mucho un intento cada 30 min (antes cada carga de página volvía a pedirla).
+// - Un salto de más del 30% no se toma de una: queda como "candidata" y se acepta si un intento posterior (30 min o más después)
+//   la confirma dentro de un 5%. Así una devaluación real entra sola en ~30 min y un dato roto de la fuente no.
+const RETRY_MS = 30 * 60e3, FX_TRY = "fx_try", FX_CAND = "fx_cand";
 export async function refreshFx(env, force = false) {
   const db = env.DB, m = await fxMarket(db);
   if (!force && m.at && Date.now() - m.at < STALE_MS) return { ok: true, cached: true, ...m };
+  if (!force && Date.now() - (Number(await get(db, FX_TRY)) || 0) < RETRY_MS) return { ok: false, error: "esperando para reintentar", ...m };
+  await put(db, FX_TRY, String(Date.now())).catch(() => {});
   try {
     const r = await fetch(FX_SRC, { signal: AbortSignal.timeout(8000) });
     const j = await r.json();
     const ARS = num(j?.rates?.ARS, 1, 100000), USD = num(j?.rates?.USD, 0.01, 10);
     if (!r.ok || j?.result !== "success" || !ARS || !USD) return { ok: false, error: "respuesta inválida", ...m };
-    // Un salto de más del 30% contra la guardada es sospechoso: no se toma (se puede fijar a mano en el panel).
-    if (m.ARS && Math.abs(ARS / m.ARS - 1) > 0.3) return { ok: false, error: `salto sospechoso de la cotización (${m.ARS} → ${ARS})`, ...m };
+    if (m.ARS && Math.abs(ARS / m.ARS - 1) > 0.3) {
+      const c = parse(await get(db, FX_CAND)), age = Date.now() - (Number(c.at) || 0);
+      const confirma = c.ARS > 0 && Math.abs(ARS / c.ARS - 1) <= 0.05 && age >= RETRY_MS && age < 48 * 3600e3;
+      if (!confirma) {
+        if (!(c.ARS > 0 && Math.abs(ARS / c.ARS - 1) <= 0.05 && age < 48 * 3600e3)) await put(db, FX_CAND, JSON.stringify({ ARS, USD, at: Date.now() })).catch(() => {});
+        return { ok: false, error: `salto grande de la cotización (${m.ARS} → ${ARS}): se confirma en el próximo intento`, ...m };
+      }
+    }
     const out = { ARS: Math.round(ARS * 100) / 100, USD: Math.round(USD * 10000) / 10000, at: Date.now() };
     await put(db, FX_RATES, JSON.stringify(out));
     return { ok: true, ...out };
   } catch (e) { return { ok: false, error: String(e?.message || e).slice(0, 120), ...m }; }
 }
+// Cotización de mercado de más de 3 días (la fuente no responde): no se usa para mostrar ni para cobrar en pesos,
+// salvo que esa moneda tenga una cotización fijada a mano. Con la inflación argentina, un dato viejo vende barato.
+const OLD_MS = 3 * 864e5;
 // Cotización efectiva (con margen o la fijada a mano). on = encendido y con las dos monedas disponibles.
 export async function fxQuote(env) {
   const db = env.DB, [c, m] = await Promise.all([fxCfg(db), fxMarket(db)]);
-  const eff = (k, dec) => (c.manual[k] > 0 ? c.manual[k] : m[k] ? Math.round(m[k] * (1 + c.margin / 100) * 10 ** dec) / 10 ** dec : 0);
+  const fresh = m.at > 0 && Date.now() - m.at < OLD_MS;
+  const eff = (k, dec) => (c.manual[k] > 0 ? c.manual[k] : m[k] && fresh ? Math.round(m[k] * (1 + c.margin / 100) * 10 ** dec) / 10 ** dec : 0);
   const rates = { BRL: 1, ARS: eff("ARS", 2), USD: eff("USD", 4) };
   const off = String(env.FX_OFF || "") === "1";
   return { on: !off && c.on && rates.ARS > 0 && rates.USD > 0, cfg: c, market: m, rates };

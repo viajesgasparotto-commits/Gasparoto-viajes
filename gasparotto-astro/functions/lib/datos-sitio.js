@@ -8,29 +8,37 @@ export const rows = async (env, sql, ...b) => (env.DB ? await env.DB.prepare(sql
 // Notas ya publicadas: sin fecha, o con fecha de hoy o anterior en Buenos Aires.
 export const LIVE = "(publish_date='' OR publish_date<=date('now','-3 hours'))";
 
-// Entradas relacionadas: las elegidas en el panel; si no hay, las de la misma categoría; si no, las más recientes.
 const POST_CARD_COLS = "id,slug,title,excerpt,image,image_alt,category,publish_date,created_at,read_mins,CASE WHEN read_mins>0 THEN 0 ELSE LENGTH(content) END AS content_len";
 const POST_KEY = "COALESCE(NULLIF(publish_date,''),created_at)";
 
-// "Seguí leyendo": las que se eligieron a mano en el panel y, si no hay (o ya no están publicadas), las más nuevas de la misma categoría.
-// Siempre se completan hasta 3 con las últimas del blog. Solo se leen las columnas de la tarjeta (nunca el texto completo) para que el costo no crezca con la cantidad de notas.
+// Índice liviano de las notas publicadas (dirección, título y categoría), del más viejo al más nuevo. Se guarda 30 min, compartido entre instancias.
+export const postIndex = (env) => memoize("postidx", 1800e3, () => rows(env, `SELECT id,slug,title,category FROM posts WHERE published=1 AND ${LIVE} ORDER BY id`), (v) => v.length > 0, true);
+
+// Palabras que están en casi todas las notas o no dicen de qué trata.
+const STOP = new Set("buenos aires argentina argentino argentina argentinos argentinas para como onde quando qual quais quanto mais melhor melhores guia dicas completo vale pena fazer saindo ficar visita preco precos horario horarios com sem dos das uma por que nao esta seus sua entre sobre desde los las una del con sin que".split(" "));
+const temas = (p) => new Set(foldText(`${p.slug} ${p.title}`).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w) && !/^20\d\d$/.test(w)).map((w) => w.replace(/s$/, "")));
+
+// "Seguí leyendo": las que se eligieron a mano en el panel y, si no hay (o ya no están publicadas), las dos más parecidas por tema
+// (palabras en común del título, las raras pesan más) y la nota que le sigue en su categoría. Esa tercera arma una cadena: así toda nota
+// recibe al menos un enlace y ninguna queda suelta para Google. Solo se leen las 3 tarjetas que se muestran.
 export async function relatedFor(env, p) {
-  const cols = `SELECT ${POST_CARD_COLS} FROM posts WHERE published=1 AND id != ? AND ${LIVE}`;
-  const ids = String(p.related_ids || "").split(",").map(Number).filter(Boolean).slice(0, 30); // con 30 alcanza para saltear las que ya no están publicadas
-  if (ids.length) {
-    const got = await rows(env, `${cols} AND id IN (${ids.map(() => "?").join(",")})`, p.id, ...ids);
+  const get = async (ids) => {
+    const got = ids.length ? await rows(env, `SELECT ${POST_CARD_COLS} FROM posts WHERE published=1 AND id != ? AND ${LIVE} AND id IN (${ids.map(() => "?").join(",")})`, p.id, ...ids) : [];
     const byId = new Map(got.map((x) => [x.id, x]));
-    const manual = ids.map((i) => byId.get(i)).filter(Boolean).slice(0, 3);
-    if (manual.length) return manual;
-  }
-  const order = (n) => ` ORDER BY ${POST_KEY} DESC, id DESC LIMIT ${n}`;
-  let out = p.category ? await rows(env, `${cols} AND category = ?${order(3)}`, p.id, p.category) : [];
-  if (out.length < 3) {
-    const have = out.map((x) => x.id);
-    const more = await rows(env, `${cols}${have.length ? ` AND id NOT IN (${have.map(() => "?").join(",")})` : ""}${order(3 - out.length)}`, p.id, ...have);
-    out = out.concat(more);
-  }
-  return out;
+    return ids.map((i) => byId.get(i)).filter(Boolean).slice(0, 3);
+  };
+  const manual = await get(String(p.related_ids || "").split(",").map(Number).filter(Boolean).slice(0, 30)); // con 30 alcanza para saltear las que ya no están publicadas
+  if (manual.length) return manual;
+  const all = await postIndex(env), rest = all.filter((x) => x.id !== p.id);
+  if (!rest.length) return [];
+  const words = new Map(rest.map((x) => [x.id, temas(x)])), freq = new Map();
+  for (const w of words.values()) for (const k of w) freq.set(k, (freq.get(k) || 0) + 1);
+  const mine = [...temas(p)];
+  const score = (x) => mine.reduce((s, k) => s + (words.get(x.id).has(k) ? Math.log(1 + rest.length / freq.get(k)) : 0), 0) + (x.category === p.category ? 0.5 : 0);
+  const best = rest.map((x) => ({ x, s: score(x) })).sort((a, b) => b.s - a.s || b.x.id - a.x.id).map((r) => r.x.id);
+  const same = all.filter((x) => x.category === p.category && x.id !== p.id), next = same.find((x) => x.id > p.id) || same[0];
+  const two = best.filter((i) => i !== next?.id).slice(0, next ? 2 : 3);
+  return get(next ? [...two, next.id] : two);
 }
 
 // Nota anterior (más vieja) y siguiente (más nueva) en el orden del blog. Usa el índice posts_order: una lectura por lado, sin importar cuántas notas haya.

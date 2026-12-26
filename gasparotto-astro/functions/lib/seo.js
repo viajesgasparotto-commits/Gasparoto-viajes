@@ -249,12 +249,14 @@ export function packageLd(env, p, { url, desc, image, listing, lang, times = [],
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": isService ? "Service" : "Product",
+        // Google muestra precio y disponibilidad en el resultado solo para Product: un servicio va con los dos tipos.
+        "@type": isService ? ["Product", "Service"] : "Product",
         "@id": url + (isService ? "#service" : "#product"),
         name: p.title,
         description: desc,
         ...(image ? { image: [image] } : {}),
-        ...(isService ? { provider: orgRef(env) } : { brand: { "@type": "Brand", name: BRAND } }),
+        brand: { "@type": "Brand", name: BRAND },
+        ...(isService ? { provider: orgRef(env) } : {}),
         ...(listing ? { category: listing.label } : {}),
         ...(times.length ? { additionalProperty: [{ "@type": "PropertyValue", name: /^en/i.test(lang) ? "Departure times" : lang === "es" ? "Horarios de salida" : "Horários de saída", value: times.join(", ") }] } : {}),
         url,

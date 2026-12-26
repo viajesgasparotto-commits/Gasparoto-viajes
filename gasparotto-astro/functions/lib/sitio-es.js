@@ -69,7 +69,10 @@ const CAT_WORDS = {
   [EN]: [[/\bPasseios\b/g, "Tours"], [/\bPasseio\b/g, "Tour"], [/\bPacotes\b/g, "Packages"], [/\bPacote\b/g, "Package"], [/\bServiços\b/g, "Services"], [/\bExperiências\b/g, "Experiences"],
     [/\bIngressos\b/g, "Tickets"], [/\bGastronomia\b/g, "Food and drink"], [/\bBate-volta\b/gi, "Day trips"], [/\bVinícolas\b/g, "Wineries"], [/\bTraslados?\b/g, "Transfers"], [/\bShows? de tango\b/gi, "Tango shows"], [/\bem\b/g, "in"], [/\be\b/g, "and"], [/\bdo\b/g, "of"], [/\bda\b/g, "of"]],
 };
+// En el panel algunas quedaron escritas en español o en minúscula: en la web en portugués se muestran bien. Cualquier otro nombre se respeta.
+const CAT_PT = { paseos: "Passeios", "shows de tango": "Shows de tango", uruguay: "Uruguai", "solo show": "Somente show" };
 export function catLabel(c, lang = ES) {
+  if (c && lang === PT) { const l = CAT_PT[String(c.label || "").trim().toLowerCase()]; return l ? { ...c, label: l } : c; }
   if (!c || !CAT_SLUG[lang]) return c;
   const label = CAT_SLUG[lang][c.slug] || CAT_WORDS[lang].reduce((s, [re, to]) => s.replace(re, to), String(c.label || ""));
   return { ...c, label, description: "" }; // la descripción está en portugués: en otro idioma no se muestra

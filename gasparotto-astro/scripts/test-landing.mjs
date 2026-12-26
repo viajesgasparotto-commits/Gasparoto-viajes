@@ -1,0 +1,46 @@
+// Páginas de categoría para Google (título, precios, preguntas), notas relacionadas por tema y productos retirados.
+// Uso: npm run test:landing
+import { DatabaseSync } from "node:sqlite";
+import assert from "node:assert/strict";
+import { onRequest as pages } from "../functions/_middleware.js";
+import { onRequest as api } from "../functions/api/[[path]].js";
+const db = new DatabaseSync(":memory:");
+const mk = (sql, args = []) => ({ bind: (...a) => mk(sql, a), run: async () => { const r = db.prepare(sql).run(...args); return { meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; }, first: async () => db.prepare(sql).get(...args) ?? null, all: async () => ({ results: db.prepare(sql).all(...args) }) });
+const env = { DB: { prepare: (s) => mk(s), batch: async (l) => { for (const x of l) await x.run(); return []; } }, SITE_URL: "https://x.test", ADMIN_PASSWORD: "clave-general-123", SITE_LANG: "pt-BR", WHATSAPP_NUMBER: "5491155551234", MP_ACCESS_TOKEN: "T", MPAR_ACCESS_TOKEN: "APP_USR-1", ASSETS: { fetch: async () => new Response("", { status: 404 }) } };
+let cookie = "";
+const call = async (method, path, body) => { const r = await api({ request: new Request("https://x.test/api/" + path, { method, headers: { "content-type": "application/json", cookie, "cf-connecting-ip": "10.1.1.1" }, body: body && JSON.stringify(body) }), env, params: { path: path.split("/") } }); const c = (r.headers.get("set-cookie") || "").match(/gv_admin=[\w.]+/); if (c) cookie = c[0]; return r.json(); };
+await call("POST", "login", { password: "clave-general-123" }); await call("GET", "categories"); await call("POST", "categories", { kind: "packages", slug: "uruguay", label: "Uruguay" }); for (const [slug, label] of [["city-tour", "City tour"], ["show-de-tango", "Show de tango"], ["paseos", "Paseos"]]) await call("POST", "categories", { kind: "packages", slug, label });
+const page = async (p) => { const r = await pages({ request: new Request("https://x.test" + p, { headers: { "user-agent": "Mozilla/5.0" } }), env, next: async () => new Response("", { status: 404 }), waitUntil: (x) => x }); return { status: r.status, to: r.headers.get("location"), h: await r.text() }; };
+const add = (title, category, price, options = []) => call("POST", "packages", { title, category, price, published: 1, content: "<p>x</p>", price_old: "", meta: JSON.stringify({ kind: "servicio", options }) });
+await add("Catulo", "show-de-tango", "R$ 120", [["Só show", "R$ 120", "", "Sem jantar"], ["Jantar", "R$ 1.290", "", "Com jantar"]]);
+await add("Tango Porteño", "show-de-tango", "R$ 210"); const col = await add("Colonia del Sacramento", "uruguay", "R$ 580"); await add("Transfer AEP", "paseos", "R$ 90"); await add("Tigre", "paseos", "R$ 200");
+
+// 1) Título, encabezado, precios calculados y solo lo que está publicado
+let r = await page("/paquetes/categoria/show-de-tango/");
+assert.match(r.h, /<title>Show de tango em Buenos Aires: preços e reserva<\/title>/); assert.match(r.h, /<h1[^>]*>Shows de tango em Buenos Aires<\/h1>/);
+assert.match(r.h, /name="description" content="Compare 2 shows de tango em Buenos Aires a partir de R\$ 120/);
+assert.ok(r.h.includes("vão de R$ 120 a R$ 1.290 por pessoa"), "el mínimo y el máximo salen de las opciones");
+assert.ok(r.h.includes("Catulo Tango</a>: no Abasto") && !r.h.includes("Michelangelo"), "solo habla de lo publicado");
+const ld = [...r.h.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].flatMap((m) => JSON.parse(m[1])["@graph"] || []);
+assert.deepEqual(ld.map((x) => x["@type"]), ["CollectionPage", "ItemList", "BreadcrumbList", "FAQPage"]); assert.equal(ld[1].numberOfItems, 2);
+r = await page("/paquetes/categoria/paseos/"); assert.ok(r.h.includes(">Passeios<") && !r.h.includes(">Paseos<"), "en portugués no quedan nombres en español"); assert.ok(r.h.includes("a partir de R$ 200:"), "un traslado no fija el 'a partir de'");
+r = await page("/es/paquetes/categoria/uruguay/"); assert.match(r.h, /<h1[^>]*>Excursiones a Colonia del Sacramento desde Buenos Aires/); assert.ok(r.h.includes('"url":"https://x.test/es/paquetes/'), "datos estructurados en su idioma"); assert.ok(!/Perguntas|O que inclui/.test(r.h));
+assert.match((await page("/en/paquetes/categoria/city-tour/")).h, /noindex/, "una categoría vacía no se indexa");
+for (const u of ["/paquetes/", "/servicios/", "/es/paquetes/"]) { const h = (await page(u)).h, d = h.match(/name="description" content="([^"]*)"/)[1]; assert.ok(d.length >= 90 && d.length <= 160, `${u}: descripción de ${d.length}`); }
+console.log("✓ categorías: título, precios reales, preguntas, datos estructurados e idiomas");
+
+// 2) Producto retirado: lleva a su categoría; un borrador que nadie vio sigue en 404
+const slug = db.prepare("SELECT slug FROM packages WHERE id=?").get(col.id).slug;
+db.prepare("UPDATE packages SET published=0 WHERE id=?").run(col.id);
+assert.equal((await page(`/paquetes/${slug}/`)).status, 404);
+db.prepare("INSERT INTO page_views (path, variant, day, n) VALUES (?, '', date('now'), 1)").run(`/paquetes/${slug}/`);
+r = await page(`/paquetes/${slug}/`); assert.equal(r.status, 302); assert.ok(r.to.endsWith("/paquetes/categoria/uruguay/"));
+console.log("✓ producto retirado: redirige a su categoría");
+
+// 3) Relacionadas: por tema, y todas las notas reciben al menos un enlace
+const T = ["Onde comer em Tigre", "Passeio de barco no Delta do Tigre", "Puerto de Frutos em Tigre", "Melhores parrillas", "Cortes de carne na parrilla", "Clima em janeiro", "Clima em julho", "Museu Evita"];
+T.forEach((t, i) => db.prepare("INSERT INTO posts (slug,title,excerpt,content,category,published,created_at,image) VALUES (?,?,'r','<p>x</p>','tips',1,?,'')").run(t.toLowerCase().replace(/ /g, "-"), t, `2026-11-0${i + 1} 10:00:00`));
+const got = new Set(); let tigre = "";
+for (const { slug: s } of db.prepare("SELECT slug FROM posts").all()) { const h = (await page(`/blog/${s}/`)).h, rel = [...h.slice(h.indexOf("</article>")).matchAll(/href="\/blog\/([\w-]+)\/"/g)].map((m) => m[1]); assert.ok(!rel.includes(s)); rel.forEach((x) => got.add(x)); if (s === "onde-comer-em-tigre") tigre = rel.join(" "); }
+assert.ok(/barco/.test(tigre) && /frutos/.test(tigre), "las parecidas primero: " + tigre); assert.equal(got.size, T.length, "ninguna nota queda sin enlaces");
+console.log("✓ relacionadas por tema y sin notas huérfanas");

@@ -67,7 +67,7 @@ assert.match(h, /"@type":"Product"/, "un paquete sigue siendo Product");
 console.log("✓ paquete: título", JSON.stringify(titleOf(h)), "· descripción armada");
 
 h = await page("cena");
-assert.match(h, /"@type":"Service"/, "un servicio se marca como Service");
+assert.match(h, /"@type":\["Product","Service"\]/, "un servicio se marca como Product (precio en Google) y Service");
 assert.match(h, /"provider":\{"@id"/, "el servicio tiene proveedor");
 assert.match(meta(h, "description"), /Servicio Cena show desde R\$ 445/);
 console.log("✓ servicio: JSON-LD Service con proveedor y descripción propia del tipo");

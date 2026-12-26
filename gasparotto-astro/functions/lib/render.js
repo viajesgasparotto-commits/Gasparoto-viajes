@@ -1,5 +1,6 @@
 // Layout único del sitio público: cabecera, pie, SEO. Todas las páginas pasan por renderPage().
 import { asset } from "./assets.js";
+import { footLinks } from "./landing.js";
 import { esc } from "./html.js";
 import { BRAND, LOGO, siteUrl, absUrl, clip } from "./seo.js";
 
@@ -69,12 +70,13 @@ function siteHeader(t) {
 </header>`;
 }
 
-function siteFooter(t) {
+function siteFooter(t, lang) {
   const col = (title, items) => `<div><p class="m-0 mb-4 text-[0.9375rem] font-semibold text-celeste">${title}</p><ul class="m-0 grid list-none gap-2.5 p-0">${items.map(([h, l, ext]) => `<li><a href="${h}"${ext ? ' rel="noopener me"' : ""} class="no-underline"><span class="text-white/75 transition duration-200 hover:text-white">${l}</span></a></li>`).join("")}</ul></div>`;
   return `<footer class="bg-night text-white">
-<div class="tw-wrap grid gap-14 py-16 sm:py-24 md:grid-cols-[1.6fr_1fr_1fr]">
+<div class="tw-wrap grid gap-14 py-16 sm:py-24 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
 <div><a href="/" aria-label="${esc(BRAND)}" class="block no-underline"><span class="block text-white">${wordmark("text-[clamp(2.75rem,6vw,4.75rem)] !tracking-[-0.03em]", "text-celeste")}</span></a><p class="m-0 mt-8 max-w-xs leading-relaxed text-white/75">${t.addr}</p><a href="tel:+541164199083" class="mt-3 inline-block no-underline"><span class="font-semibold text-white">+54 11 6419-9083</span></a></div>
 ${col(t.explore, [["/paquetes/", t.nav1 || t.pk], ["/paquetes/?tipo=paquete", t.pk], ["/servicios/", t.sv], ["/traslados/", t.tr || "Traslados"], ["/nosotros/", t.about], ["/clientes/", t.clients], ["/contacto/", t.contact], ["/blog/", t.blog]])}
+${col(t.nav1 || t.pk, footLinks(lang))}
 ${col(t.follow, [["https://www.instagram.com/gasparottoviajes/", "Instagram", 1], ["https://www.facebook.com/profile.php?id=61578579680087", "Facebook", 1], ["https://www.tiktok.com/@gasparotto.viajes", "TikTok", 1]])}
 </div>
 <div class="border-t border-white/15"><p class="tw-wrap m-0 py-5 text-sm text-white/60">© ${new Date().getFullYear()} ${esc(BRAND)}</p></div>
@@ -97,7 +99,7 @@ export function renderPage(_shell, m) {
 <body><a href="#contenido" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[99] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow-soft"><span class="font-bold text-primary">${t.skip}</span></a>
 ${siteHeader(t)}
 <main id="contenido">${m.body}</main>
-${siteFooter(t)}
+${siteFooter(t, lang)}
 <script defer src="${asset("fx.js")}"></script></body></html>`;
 }
 

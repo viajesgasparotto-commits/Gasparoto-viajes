@@ -18,8 +18,9 @@ import { itemForLang, liveTranslations } from "./lib/translations.js";
 import { mparEnabled, mparRate } from "./lib/mpar.js";
 import { fxArsRate } from "./lib/fx.js";
 import { packagePage } from "./lib/pagina-ficha.js";
+import { landing, landingBody, landingLd } from "./lib/landing.js";
 import { sitemap, feed, metaCatalog } from "./lib/feeds.js";
-import { rows, LIVE, relatedFor, adjacentFor, searchPosts, PKG_CARD_COLS, relatedPkgRows, pickRelated, liveCounts, allCats, publicCats, toChips } from "./lib/datos-sitio.js";
+import { rows, LIVE, relatedFor, postIndex, adjacentFor, searchPosts, PKG_CARD_COLS, relatedPkgRows, pickRelated, liveCounts, allCats, publicCats, toChips } from "./lib/datos-sitio.js";
 import { fixedPage as trFixedPage, translationMap, overlayPkgs, catLabel, langLinks, altsFor, langSwitch, LANG_CSS } from "./lib/sitio-es.js";
 
 const NO_CACHE = "no-cache, must-revalidate";
@@ -229,7 +230,7 @@ async function handlePt(ctx) {
   // En español e inglés: tarjetas con los textos de la traducción (si la hay) y categorías con nombre en ese idioma.
   const trm = reqLang !== PT ? await translationMap(env) : null;
   const loc = (list) => (trm ? overlayPkgs(list, trm, reqLang) : list);
-  const catL = (c) => (trm ? catLabel(c, reqLang) : c);
+  const catL = (c) => catLabel(c, reqLang);
   const cats = (await allCats(env.DB).catch(() => [])).map(catL);
   // Conteo por categoría: se guarda 60 s (recorre toda la tabla de notas; sin esto se repetía en cada visita).
   const counts = env.DB ? await liveCounts(env.DB) : new Map();
@@ -298,7 +299,7 @@ async function handlePt(ctx) {
         : "";
       const canonical = siteUrl(env) + path;
       const ld = { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: T.sv, item: canonical }] };
-      return listPage(env, T.sv, lead, path, listShell(T.sv, lead, `${pkgSection(list, chips + filterBar(list.length, L.lang), wa, L, "")}${banner}`), "servicios", ld);
+      return listPage(env, pick(L.lang, "Serviços turísticos em Buenos Aires e preços", "Servicios turísticos en Buenos Aires y precios", "Buenos Aires tours and services: prices"), pick(L.lang, "Reserve cada serviço por separado: city tour, shows de tango, passeios de um dia e traslados em Buenos Aires, com preço por pessoa.", "Reservá cada servicio por separado: city tour, shows de tango, excursiones de un día y traslados en Buenos Aires, con precio por persona.", "Book each service separately: city tours, tango shows, day trips and transfers in Buenos Aires, with per-person prices."), path, listShell(T.sv, lead, `${pkgSection(list, chips + filterBar(list.length, L.lang), wa, L, "")}${banner}`), "servicios", ld);
     }
     // Paquetes: todos, por categoría (incluye los listados fijos de site.js) y ficha
     if (path === "/paquetes/" || SITE.listings.some((l) => l.listing === path) || /^\/paquetes\/categoria\/[^/]+\/$/.test(path)) {
@@ -310,7 +311,8 @@ async function handlePt(ctx) {
         return Response.redirect(url.origin + (rd ? rd.to_path : "/paquetes/"), rd ? 301 : 302);
       }
       if (c && c.listing && path !== c.listing) return Response.redirect(url.origin + c.listing, 301);
-      const every = loc(await rows(env, c ? "SELECT * FROM packages WHERE published=1 AND category=? ORDER BY featured DESC, created_at DESC, id DESC" : "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC", ...(c ? [c.slug] : [])));
+      const found = await rows(env, c ? "SELECT * FROM packages WHERE published=1 AND category=? ORDER BY featured DESC, created_at DESC, id DESC" : "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC", ...(c ? [c.slug] : []));
+      const every = loc(found);
       // ?tipo=paquete | servicio filtra el listado (los paquetes combinan varios servicios; los servicios se venden solos).
       const tipo = ["paquete", "servicio"].includes(url.searchParams.get("tipo")) ? url.searchParams.get("tipo") : "";
       // Subcategorías de la categoría (solo las que tienen algo publicado): segunda fila de botones y filtro ?sub=.
@@ -322,12 +324,23 @@ async function handlePt(ctx) {
       const kinds = new Set(every.map((x) => (kindOf(x) === "paquete" ? "paquete" : "servicio")));
       // Sin categoría: "Passeios e pacotes" (lista todo); con ?tipo=paquete, "Pacotes". Antes decía "Pacotes" y mostraba servicios sueltos.
       const label = c ? c.label : tipo === "paquete" ? tr(env).pk : tr(env).all || tr(env).pk;
+      // Categorías con página propia (shows de tango, city tour…): textos, tabla de precios y preguntas (functions/lib/landing.js).
+      const P = c && !tipo && !subOn ? landing(c.slug, L.lang, list, new Map(found.map((x) => [x.id, x.slug]))) : null;
+      const cardsOf = (n) => `${kindSwitch(path, kinds, tipo, L)}${pkgSection(list, pkgChips(c?.slug || "", path) + subChips + n, wa, L, "")}`;
+      if (P) {
+        const bySlug = P.posts.length ? new Map((await postIndex(env)).map((x) => [x.slug, x])) : new Map();
+        const posts = P.posts.map((s) => bySlug.get(s)).filter(Boolean);
+        return listPage(env, P.title, P.desc, path, listShell(P.h1, P.lead, cardsOf("") + landingBody(P, list, posts)), undefined, landingLd(env, P, list, path, L.lang));
+      }
       // Categoría sin descripción propia: título y descripción armados con lo que hay publicado (antes repetían "Paseos | Gasparotto Viajes").
       // Una categoría vacía no se indexa (Google la toma como página vacía) pero sigue funcionando para quien llega por un enlace.
       const names = list.slice(0, 3).map((x) => x.title).join(", ");
-      const catTitle = c && !tipo && !subOn ? pick(L.lang, `${label}: preços e reserva online`, `${label}: precios y reserva online`, `${label}: prices and online booking`) : label;
-      const catDesc = c?.description || (c && list.length ? clip(pick(L.lang, `${label} com a ${BRAND}: ${list.length} opções com preço por pessoa e reserva online. ${names}.`, `${label} con ${BRAND}: ${list.length} opciones con precio por persona y reserva online. ${names}.`, `${label} with ${BRAND}: ${list.length} options with per-person prices and online booking. ${names}.`), 158) : `${label} | ${BRAND}`);
-      return listPage(env, catTitle, catDesc, path, listShell(label, c?.description, `${kindSwitch(path, kinds, tipo, L)}${pkgSection(list, pkgChips(c?.slug || "", path) + subChips + filterBar(list.length, L.lang), wa, L, "")}${c && !tipo ? compareTable(list, L) : ""}`), undefined, undefined, c && !every.length ? "noindex,follow" : undefined);
+      const allText = tipo === "paquete"
+        ? { title: pick(L.lang, "Pacotes em Buenos Aires: city tour, tango e mais", "Paquetes en Buenos Aires: city tour, tango y más", "Buenos Aires packages: city tour, tango and more"), desc: pick(L.lang, "Pacotes que juntam os melhores passeios e shows de Buenos Aires em uma única reserva, com preço por pessoa e atendimento em português.", "Paquetes que juntan los mejores paseos y shows de Buenos Aires en una sola reserva, con precio por persona y atención por WhatsApp.", "Packages that combine Buenos Aires tours and shows in a single booking, with per-person prices and support on WhatsApp."), lead: "" }
+        : { title: pick(L.lang, "Passeios em Buenos Aires: tours, tango e pacotes", "Paseos en Buenos Aires: tours, tango y paquetes", "Things to do in Buenos Aires: tours, tango, day trips"), desc: pick(L.lang, `Todos os passeios da ${BRAND} em Buenos Aires: city tour, shows de tango, Tigre, Colonia e traslados. Preços por pessoa e reserva online.`, `Todos los paseos de ${BRAND} en Buenos Aires: city tour, shows de tango, Tigre, Colonia y traslados. Precios por persona y reserva online.`, `All ${BRAND} tours in Buenos Aires: city tour, tango shows, Tigre, Colonia and transfers. Per-person prices and online booking.`), lead: pick(L.lang, "City tour, shows de tango, Delta do Tigre, Colonia e traslados, com preço por pessoa e reserva online.", "City tour, shows de tango, Delta del Tigre, Colonia y traslados, con precio por persona y reserva online.", "City tours, tango shows, the Tigre Delta, Colonia and transfers, with per-person prices and online booking.") };
+      const catTitle = c && !tipo && !subOn ? pick(L.lang, `${label}: preços e reserva online`, `${label}: precios y reserva online`, `${label}: prices and online booking`) : allText.title;
+      const catDesc = c?.description || (c && list.length ? clip(pick(L.lang, `${label} com a ${BRAND}: ${list.length} opções com preço por pessoa e reserva online. ${names}.`, `${label} con ${BRAND}: ${list.length} opciones con precio por persona y reserva online. ${names}.`, `${label} with ${BRAND}: ${list.length} options with per-person prices and online booking. ${names}.`), 158) : allText.desc);
+      return listPage(env, catTitle, catDesc, path, listShell(label, c?.description || (c ? "" : allText.lead), cardsOf(filterBar(list.length, L.lang)) + (c && !tipo ? compareTable(list, L) : "")), undefined, undefined, c && !every.length ? "noindex,follow" : undefined);
     }
     // Buscador del blog: /blog/buscar/?q=… (no se indexa y no entra al caché de páginas, que no distingue el ?q=).
     if (path === "/blog/buscar/") {
@@ -390,6 +403,13 @@ async function handlePt(ctx) {
       }
       const rd = (await rows(env, "SELECT to_path FROM redirects WHERE from_path=?", path))[0];
       if (rd) return Response.redirect(url.origin + rd.to_path, 301);
+      // Producto que estuvo publicado y se retiró (una cena de Navidad que ya pasó): quien llega de Google o de un enlace viejo va a su categoría.
+      // Es temporal (302): puede volver a publicarse. Un borrador que nunca se vio sigue dando 404.
+      if (table === "packages") {
+        const pre = reqLang === PT ? "" : "/" + reqLang;
+        const old = (await rows(env, "SELECT p.category FROM packages p LEFT JOIN translations t ON t.kind='packages' AND t.ref_id=p.id AND t.lang=? WHERE p.published=0 AND (p.slug=? OR t.slug=?) AND EXISTS (SELECT 1 FROM page_views v WHERE v.path IN (?,?)) LIMIT 1", reqLang, m[1], m[1], path, pre + path))[0];
+        if (old) return Response.redirect(`${url.origin}${pre}${cats.some((x) => x.kind === "packages" && x.slug === old.category) ? `/paquetes/categoria/${old.category}/` : "/paquetes/"}`, 302);
+      }
       return notFound(env, url);
     }
     // Autor: /autor/<slug>/ (solo perfiles públicos)
@@ -432,7 +452,7 @@ async function handlePt(ctx) {
       const tabs = publicCats(cats, counts, "posts", c?.slug || "").map((x) => ({ label: x.label, path: `/blog/categoria/${x.slug}/` }));
       const T = blogText(env), lang = langOf(env), canonical = siteUrl(env) + path;
       const pageTag = page > 1 ? ` | ${T.page} ${page}` : "";
-      const title = (c ? `${c.label} | Blog` : T.title) + pageTag, desc = c?.description || (c ? `${c.label} | ${BRAND}` : T.desc);
+      const title = (c ? `${c.label} | Blog` : T.title) + pageTag, desc = c?.description || (c ? pick(lang, `${c.label}: guias, roteiros e dicas práticas escritos pela equipe da ${BRAND}, agência de viagens em Buenos Aires desde 2006.`, `${c.label}: guías, itinerarios y consejos prácticos del equipo de ${BRAND}, agencia de viajes en Buenos Aires desde 2006.`, `${c.label}: guides, itineraries and practical tips from the team at ${BRAND}, a Buenos Aires travel agency since 2006.`) : T.desc);
       const ld = blogIndexLd(env, { url: canonical, title, desc, lang, posts: list, crumbs: [{ name: "Blog", path: "/blog/" }, ...(c ? [{ name: c.label, path: base }] : []), ...(page > 1 ? [{ name: `${T.page} ${page}`, path }] : [])] });
       return listPage(env, title, desc, path, blogIndexBody(env, { list, cat: c || null, catMap, tabs, active: base, wa: waUrl(env, "Hola, quiero consultar por sus experiencias"), page, pages, base, total }), "blog", ld);
     }

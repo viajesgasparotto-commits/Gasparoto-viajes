@@ -424,6 +424,9 @@ ${bk.enabled ? `<div data-psheet hidden class="gv-ps" role="dialog" aria-modal="
   const cli = (extra.fotosCli || []).length >= 4 ? `<ul class="gvcl">${extra.fotosCli.slice(0, 8).map((f, i) => `<li${i >= 4 ? ' class="hidden md:block"' : ""}><img src="${esc(f.image)}" alt="${esc(f.caption || pick(lg, "Cliente da Gasparotto Viajes", "Cliente de Gasparotto Viajes", "Gasparotto Viajes customer"))}" loading="lazy" decoding="async"></li>`).join("")}</ul><a class="gvcl-more" href="/clientes/">${esc(pick(lg, "Ver todas as fotos de clientes", "Ver todas las fotos de clientes", "See all customer photos"))}</a>` : "";
   const gSec = extra.gBlock || cli ? `<section id="avaliacoes" data-fx="up" class="tw-wrap mt-16 scroll-mt-24"><h2 class="m-0 mb-6 font-display text-h3 font-semibold text-ink">${esc(pick(lg, "Quem viajou com a gente", "Quienes viajaron con nosotros", "Travelers who went with us"))}</h2>${extra.gBlock || ""}${cli}</section>` : "";
   const card = `<div class="gvs" data-q>${ribbon}<div class="gvs-in"><div class="gvs-p">${priceHtml(p, L, true)}${pct ? `<span class="gvs-off">-${pct}%</span>` : ""}</div>${saveLine}${qOpts}${qPax}${qKids}${qTotal}<a href="#pedir" data-bk-open class="tw-btn tw-btn--primary gvs-cta"><span>${esc(TR.book)}</span><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><ul class="gvs-t">${ticks.map((t) => `<li>${TICK}<span>${esc(t)}</span></li>`).join("")}</ul><p class="gvs-proof">${esc(TR.proof)}</p>${gCard}<a href="${esc(waFor(p))}" data-gv-wa="${esc(p.title)}" target="_blank" rel="noopener" class="gvs-wa">${esc(TR.ask)}</a></div></div>`;
+  // Compra arriba, junto al título: precio, botón y 3 garantías (antes en la PC había que bajar hasta la tarjeta y en el celular
+  // el precio solo estaba en la barra de abajo). Abre la misma ventana de reserva (#pedir).
+  const heroBuy = `<div data-fx="hero" class="gvh-buy"><div class="gvh-buy-r"><div class="gvh-buy-p">${priceHtml(p, L, true)}${pct ? `<span class="gvs-off">-${pct}%</span>` : ""}</div><a href="#pedir" data-bk-open data-track="reservar-arriba" class="tw-btn tw-btn--primary gvh-buy-cta"><span>${esc(TR.book)}</span><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>${ticks.length ? `<ul class="gvh-buy-t">${ticks.slice(0, 3).map((t) => `<li>${TICK}<span>${esc(t)}</span></li>`).join("")}</ul>` : ""}</div>`;
   // Franja de beneficios debajo de la galería: lo que nos diferencia, bien visible antes de leer la ficha.
   const BI = { star: '<path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z"/>', shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>' };
   const benef = [
@@ -438,7 +441,7 @@ ${bk.enabled ? `<div data-psheet hidden class="gv-ps" role="dialog" aria-modal="
   const modal = `<div data-bk class="gvbk"><div class="gvbk-back" data-bk-close></div><div class="gvbk-panel" role="dialog" aria-modal="true" aria-labelledby="gvbk-t"><div class="gvbk-top"><div class="min-w-0"><p class="gvbk-k">${esc(L.formTitle)}</p><p id="gvbk-t" class="gvbk-t">${esc(p.title)}</p></div><button type="button" data-bk-close class="gvbk-x" aria-label="${esc(TR.close)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="gvbk-body">${lead}</div></div></div>`;
 
   const body = `<div class="tw tw-page bg-white">
-<link rel="stylesheet" href="/assets/ficha.css?v=7"><link rel="stylesheet" href="/assets/options.css?v=5"><link rel="stylesheet" href="/assets/gallery.css?v=2"><link rel="stylesheet" href="/assets/google.css?v=5">
+<link rel="stylesheet" href="/assets/ficha.css?v=8"><link rel="stylesheet" href="/assets/options.css?v=5"><link rel="stylesheet" href="/assets/gallery.css?v=2"><link rel="stylesheet" href="/assets/google.css?v=5">
 <div class="tw-wrap">
 ${crumb}
 <header class="gvh">
@@ -447,6 +450,7 @@ ${kindOf(p) === "paquete" ? `<p data-fx="hero" class="gvh-k">${esc(K.paquete)}${
 ${p.excerpt ? `<p data-fx="hero" class="gvh-e">${esc(p.excerpt)}</p>` : ""}
 ${gLine}
 ${quickRow}
+${heroBuy}
 </header>
 ${F.ga}
 ${benefits}

@@ -126,7 +126,7 @@ console.log("✓ blog: artículos traducidos siguen el mismo esquema");
 
 // Sin publicar la versión portuguesa, la española tampoco sale
 env.DB._raw.exec("UPDATE packages SET published=0 WHERE slug='tigre-dia'");
-assert.equal((await ask("/es/paquetes/tigre-en-un-dia/")).status, 404, "si la base se despublica, la española también");
+assert.equal((await ask("/es/paquetes/tigre-en-un-dia/")).status, 302, "si la base (ya vista) se despublica, la española tampoco se muestra: lleva al listado");
 env.DB._raw.exec("UPDATE packages SET published=1 WHERE slug='tigre-dia'");
 
 

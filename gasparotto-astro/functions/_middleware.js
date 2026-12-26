@@ -407,7 +407,7 @@ async function handlePt(ctx) {
       // Es temporal (302): puede volver a publicarse. Un borrador que nunca se vio sigue dando 404.
       if (table === "packages") {
         const pre = reqLang === PT ? "" : "/" + reqLang;
-        const old = (await rows(env, "SELECT p.category FROM packages p LEFT JOIN translations t ON t.kind='packages' AND t.ref_id=p.id AND t.lang=? WHERE p.published=0 AND (p.slug=? OR t.slug=?) AND EXISTS (SELECT 1 FROM page_views v WHERE v.path IN (?,?)) LIMIT 1", reqLang, m[1], m[1], path, pre + path))[0];
+        const old = (await rows(env, "SELECT p.category FROM packages p LEFT JOIN translations t ON t.kind='packages' AND t.ref_id=p.id AND t.lang=? WHERE p.published=0 AND (p.slug=? OR t.slug=?) AND EXISTS (SELECT 1 FROM page_views v WHERE v.path = '/paquetes/' || p.slug || '/') LIMIT 1", reqLang, m[1], m[1]))[0];
         if (old) return Response.redirect(`${url.origin}${pre}${cats.some((x) => x.kind === "packages" && x.slug === old.category) ? `/paquetes/categoria/${old.category}/` : "/paquetes/"}`, 302);
       }
       return notFound(env, url);

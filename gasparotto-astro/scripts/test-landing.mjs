@@ -35,6 +35,8 @@ db.prepare("UPDATE packages SET published=0 WHERE id=?").run(col.id);
 assert.equal((await page(`/paquetes/${slug}/`)).status, 404);
 db.prepare("INSERT INTO page_views (path, variant, day, n) VALUES (?, '', date('now'), 1)").run(`/paquetes/${slug}/`);
 r = await page(`/paquetes/${slug}/`); assert.equal(r.status, 302); assert.ok(r.to.endsWith("/paquetes/categoria/uruguay/"));
+db.prepare("INSERT INTO translations (kind, ref_id, lang, slug, status, data) VALUES ('packages', ?, 'es', 'colonia-en-espanol', 'publicada', '{}')").run(col.id); // solo se cuentan las visitas de la versión en portugués
+r = await page("/es/paquetes/colonia-en-espanol/"); assert.equal(r.status, 302); assert.ok(r.to.endsWith("/es/paquetes/categoria/uruguay/"), r.to);
 console.log("✓ producto retirado: redirige a su categoría");
 
 // 3) Relacionadas: por tema, y todas las notas reciben al menos un enlace

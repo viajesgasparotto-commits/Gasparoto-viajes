@@ -89,6 +89,7 @@
       var minus = f.querySelector('[data-pax="-1"]'), plus = f.querySelector('[data-pax="1"]');
       if (dateEl) dateEl.min = today();
 
+      var X = G.lang === "es" ? { cal: "Ver calendario completo", goPix: "Pagar con Pix", goMp: "Pagar con tarjeta" } : G.lang === "en" ? { cal: "See full calendar", goPix: "Pay with Pix", goMp: "Pay by card" } : { cal: "Ver calendário completo", goPix: "Pagar com Pix", goMp: "Pagar com cartão" };
       function setErr(el, text) {
         var p = errOf(el);
         if (!el || !p) return;
@@ -344,7 +345,35 @@
           return fetch("/api/avail?slug=" + encodeURIComponent(slug) + "&month=" + encodeURIComponent(m || "")).then(function (r) { return r.json(); })
             .then(function (d) { if (!d || !d.enabled) throw 0; cache[key] = cache[d.month] = d; return d; });
         }
+        // Próximas fechas con lugar, a un toque (el mes completo queda detrás de "Ver calendario").
+        var calEl = calBox.querySelector(".tw-cal"), strip = el("div", "gv-strip"), stripAll = el("button", "gv-strip-all", X.cal);
+        stripAll.type = "button"; calEl.insertBefore(strip, calEl.firstChild); calEl.insertBefore(stripAll, noteEl);
+        stripAll.addEventListener("click", function () { full(true); var b = gridEl.querySelector("button[data-day]"); if (b) b.focus(); });
+        function full(on) { calEl.classList.toggle("is-strip", !on); }
+        var nextDays = [], fMon = new Intl.DateTimeFormat(loc, { month: "short", timeZone: "UTC" });
+        function drawStrip() {
+          var all = {}; Object.keys(cache).forEach(function (k) { var d = cache[k].days || {}; Object.keys(d).forEach(function (x) { if (d[x] > 0) all[x] = d[x]; }); });
+          nextDays = Object.keys(all).sort().slice(0, 5).map(function (k) { return { day: k, left: all[k] }; });
+          strip.textContent = "";
+          nextDays.forEach(function (o) {
+            var dt = mdate(o.day.slice(0, 7), +o.day.slice(8)), b = el("button", "gv-sd");
+            b.type = "button"; b.setAttribute("data-day", o.day); b.setAttribute("aria-label", fFull.format(dt) + ". " + leftText(o.left));
+            b.appendChild(el("small", "", fWd.format(dt).replace(".", ""))); b.appendChild(el("b", "", String(+o.day.slice(8)))); b.appendChild(el("small", "", fMon.format(dt).replace(".", "")));
+            b.addEventListener("click", function () { choose(o.day, true); });
+            strip.appendChild(b);
+          });
+          strip.hidden = stripAll.hidden = !nextDays.length;
+          if (!nextDays.length) full(true);
+          mark(); f.__gvDays = nextDays; emit(f, "days", { days: nextDays });
+        }
+        // Elige un día aunque sea de otro mes que el dibujado (carga ese mes si hace falta).
+        function choose(day, user) {
+          return load(day.slice(0, 7)).then(function (d) { if (d.days[day] == null) return; if (d.month !== month) draw(d); pick(day, d.days[day], user); }).catch(function () { noteEl.textContent = L.calErr; });
+        }
+        f.addEventListener("gv:pickday", function (e) { if (e.detail && e.detail.day) choose(e.detail.day, false); });
         function mark() {
+          Array.prototype.forEach.call(strip.querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-day") === picked ? "true" : "false"); });
+          if (picked && !nextDays.some(function (o) { return o.day === picked; })) full(true);
           Array.prototype.forEach.call(gridEl.querySelectorAll("button[data-day]"), function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-day") === picked ? "true" : "false"); });
         }
         // Con reserva por horario el cupo vale por horario: "Quedan N lugares ese día" engañaría (N es el del mejor horario), así que ahí la nota la da cada horario.
@@ -357,6 +386,7 @@
           if (byT && curPax() < was) pickedNote = leftText(left); // el mejor horario de ese día no alcanza para todas las personas: se avisa
           noteEl.textContent = pickedNote; mark(); renderTimes(user); emit(f, "pax", { el: paxEl });
           if (BU) itinLoad(day, left);
+          emit(f, "day", { day: day });
         }
         // 1) Botones de horario del día elegido: hora + cuántos lugares quedan (solo cuando son pocos). Sin lugar = deshabilitado.
         //    Si a un horario le quedan menos lugares que las personas ya elegidas se marca ("Solo 2"): sigue elegible, pero al tocarlo se avisa que se ajustan las personas.
@@ -433,7 +463,9 @@
         function start(m, tries) {
           load(m).then(function (d) {
             if (!Object.keys(d.days).length && d.month < d.to_month && tries > 0) return start(shift(d.month, 1), tries - 1);
-            draw(d);
+            full(false); draw(d); drawStrip();
+            // A fin de mes quedan pocos días: se completan con los del mes siguiente.
+            if (nextDays.length < 5 && d.month < d.to_month) load(shift(d.month, 1)).then(drawStrip).catch(function () {});
           }).catch(function () { noteEl.textContent = L.calErr; });
         }
         Array.prototype.forEach.call(calBox.querySelectorAll("[data-cal-nav]"), function (b) {
@@ -450,14 +482,14 @@
         f.addEventListener("change", function (e) { if (e.target && e.target.name === "option" && timesBox && optTimes) renderTimes(); }); // horario propio de cada opción
         start("", 6);
         return {
-          reset: function () { if (BU) itinClear(); picked = ""; pickedNote = ""; dateEl.value = ""; pickTime(""); curMax = PMAX; if (meta) draw(meta); else noteEl.textContent = ""; },
+          reset: function () { if (BU) itinClear(); emit(f, "day", { day: "" }); picked = ""; pickedNote = ""; dateEl.value = ""; pickTime(""); curMax = PMAX; if (meta) draw(meta); else noteEl.textContent = ""; },
           // Vuelve a pedir los lugares al servidor (después de reservar, liberar o si el día se llenó) y avisa con una nota si hace falta.
           refresh: function (note, keep) {
             var was = keep ? picked : "", wasTime = keep && timeEl ? timeEl.value : "";
             if (BU) itinClear();
             cache = {}; picked = ""; pickedNote = ""; dateEl.value = ""; curMax = PMAX; paxEl.value = clampPax(); syncPax(); pickTime("");
             load(month || "").then(function (d) {
-              draw(d);
+              draw(d); drawStrip();
               if (was && d.days[was] != null) {
                 pick(was, d.days[was]); // conserva el día; si el horario elegido sigue con lugar, también se conserva
                 var s = (slotMap[was] || []).filter(function (x) { return x.t === wasTime && x.left > 0; })[0];
@@ -466,7 +498,7 @@
               if (note) noteEl.textContent = note;
             }).catch(function () { noteEl.textContent = L.calErr; });
           },
-          focus: function () { var b = gridEl.querySelector('[aria-pressed="true"]') || gridEl.querySelector("button[data-day]") || prevB; if (b) b.focus(); }
+          focus: function () { var b = (calEl.classList.contains("is-strip") && strip.querySelector("button")) || gridEl.querySelector('[aria-pressed="true"]') || gridEl.querySelector("button[data-day]") || prevB; if (b) b.focus(); }
         };
       }
       if (calBox) calApi = initCal();
@@ -604,6 +636,7 @@
       }
       var nextBtn = f.querySelector("[data-next-step]"), backBtn = f.querySelector("[data-back-step]"), editBtn = f.querySelector("[data-edit-step]");
       if (nextBtn) nextBtn.addEventListener("click", goNext);
+      f.addEventListener("gv:gonext", function () { if (step === 1 && sentBox.hidden) goNext(); }); // la tarjeta de la ficha ya tiene fecha y personas
       [backBtn, editBtn].forEach(function (b) { if (b) b.addEventListener("click", function () { goStep(1); }); });
 
       // ---- Reserva pendiente (paquetes con reserva por fecha) ----
@@ -636,6 +669,9 @@
       });
       syncOpt(); if (kidsOn) { scopeTiers(); renderAges(); }
       function updSummary() {
+        syncVia();
+        var sl = f.querySelector("[data-submit-l]"), online0 = calApi && f.getAttribute("data-paymode") === "pix";
+        if (sl && online0) sl.textContent = fxPay() ? X.goMp : X.goPix;
         if (!sumBox || !unit) return;
         var n = Math.round(Number(paxEl.value)), dEl = f.querySelector('input[name="date"]'), dv = dEl ? dEl.value : "";
         if (!(n >= 1)) { sumBox.hidden = true; return; }
@@ -645,6 +681,7 @@
         sumBox.querySelector("[data-sum-date]").textContent = dv ? (BU ? L.sumStart.replace("{d}", whenOf({ date: dv })) : whenOf({ date: dv, time: timeEl ? timeEl.value : "" })) : L.sumPickDate;
         sumBox.querySelector("[data-sum-label]").textContent = L.sumTotal;
         sumBox.querySelector("[data-sum-total]").textContent = money(calcTotal() / 100, cur);
+        Array.prototype.forEach.call(f.querySelectorAll("[data-ft-total]"), function (t) { t.textContent = money(calcTotal() / 100, cur); });
         sumBox.querySelector("[data-sum-note]").textContent = f.getAttribute("data-paymode") === "pix" ? (fxPay() ? L.sumNoteMp : L.sumNotePix + approx(calcTotal() / 100, cur)) : L.sumNote;
         // El texto bajo "Reservar mi lugar" sale del servidor (dice Pix): si se paga en pesos con Mercado Pago, se cambia acá.
         var lg = f.querySelector("[data-legal]");
@@ -681,7 +718,18 @@
       function money0(n, cur) { try { return new Intl.NumberFormat(cur === "ARS" ? "es-AR" : LOC, cur === "ARS" ? { style: "currency", currency: cur, maximumFractionDigits: 0 } : { style: "currency", currency: cur, currencyDisplay: cur === "BRL" ? "narrowSymbol" : "symbol" }).format(n).replace(/^R\$(?=\d)/, "R$ "); } catch (e) { return cur + " " + n; } }
       // Monedas por país (moneda.js): quien ve pesos y puede pagar en pesos (Mercado Pago) ve el formulario en pesos, con el mismo
       // redondeo que el cobro (hacia arriba al peso). Si no hay cobro en pesos, sigue en reales (paga con Pix) con el aproximado al lado.
-      function fxPay() { var x = window.__GVFX; return x && x.cur === "ARS" && x.mp && x.rates && x.rates.ARS > 0 ? x : null; }
+      // Con la forma de pago a la vista manda lo que eligió el cliente: así un brasileño con internet argentina también puede pagar con Pix.
+      var viaBox = f.querySelector("[data-payvia]"), viaTouched = false;
+      function via() { var r = viaBox && !viaBox.hidden ? viaBox.querySelector("input:checked") : null; return r ? r.value : ""; }
+      function syncVia() {
+        if (!viaBox) return;
+        var x = window.__GVFX, can = !!(x && x.mp && x.rates && x.rates.ARS > 0);
+        viaBox.hidden = !can || (G.lang === "es" && x.cur === "ARS"); // en español y en pesos (Argentina) solo Mercado Pago
+        if (!viaTouched) { var r = viaBox.querySelector('input[value="' + (x && x.cur === "ARS" ? "mp" : "pix") + '"]'); if (r) r.checked = true; }
+      }
+      // El clic llega antes que "input" y "change": si se marcara recién en "change", el resumen se recalculaba antes y pisaba la elección.
+      if (viaBox) { viaBox.addEventListener("click", function () { viaTouched = true; }, true); viaBox.addEventListener("change", function () { viaTouched = true; updSummary(); updRecap(); }); }
+      function fxPay() { var x = window.__GVFX, v = via(); return x && x.mp && x.rates && x.rates.ARS > 0 && (v ? v === "mp" : x.cur === "ARS") ? x : null; }
       function money(n, cur) { var x = fxPay(); return x && cur === "BRL" ? money0(Math.ceil(n * x.rates.ARS), "ARS") : money0(n, cur); }
       function approx(n, cur) { var x = window.__GVFX; if (!x || fxPay() || cur !== "BRL" || !x.rates || x.cur === "BRL" || !(x.rates[x.cur] > 0)) return ""; return " (\u2248 " + money0(Math.ceil(n * x.rates[x.cur]), x.cur).replace(/^\$(?=\s?\d)/, x.cur === "USD" ? "US$" : "$") + ")"; }
       // Detalle de la reserva en la confirmación (fecha larga, personas, total, referencia) y el paso siguiente.
@@ -705,8 +753,9 @@
         if (nextEl) { nextEl.textContent = next || ""; nextEl.hidden = !next; }
         detBox.hidden = false;
       }
+      var afterBox = f.querySelector("[data-after]");
       function showSent(title, body, waHref) {
-        hideDetail();
+        hideDetail(); if (afterBox) afterBox.hidden = true;
         sentBox.querySelector("[data-sent-title]").textContent = title;
         sentBox.querySelector("[data-sent-body]").textContent = body;
         var again = sentBox.querySelector("[data-wa-again]");
@@ -771,12 +820,14 @@
         if (j.pay === "pix" && !mp) { pendSave({ j: j, d: d, name: name, pkg: pkg }); if (ps) startPix(); }
       }
       function book(d, name, phone, pax, pkg) {
+        var pv = via();
         if (submitBtn) submitBtn.disabled = true;
         msg.className = "gv-lead-msg"; msg.textContent = L.bkSending;
-        fetch("/api/book", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang: G.lang, cur: window.__GVFX ? window.__GVFX.cur : "", slug: f.getAttribute("data-slug") || "", date: d.date, time: d.time || "", option: d.option !== undefined ? d.option : "", plan: BU && IT ? JSON.parse(planEl.value || "[]") : undefined, pax: pax, adults: kidsOn ? Number(d.adults) : undefined, children: kidsOn ? Number(d.children) : undefined, ages: kidsOn && kidTiers.length ? getAges().filter(function (x) { return x !== null; }) : undefined, name: name, phone: phone, message: String(d.message || "").trim(), page: location.pathname, website: d.website || "" }) })
+        fetch("/api/book", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang: G.lang, cur: pv ? (pv === "mp" ? "ARS" : "BRL") : window.__GVFX ? window.__GVFX.cur : "", slug: f.getAttribute("data-slug") || "", date: d.date, time: d.time || "", option: d.option !== undefined ? d.option : "", plan: BU && IT ? JSON.parse(planEl.value || "[]") : undefined, pax: pax, adults: kidsOn ? Number(d.adults) : undefined, children: kidsOn ? Number(d.children) : undefined, ages: kidsOn && kidTiers.length ? getAges().filter(function (x) { return x !== null; }) : undefined, name: name, phone: phone, message: String(d.message || "").trim(), page: location.pathname, website: d.website || "" }) })
           .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { r: r, j: j }; }); })
           .then(function (x) {
             if (submitBtn) submitBtn.disabled = false; msg.textContent = "";
+            if (pv === "pix" && x.j && x.j.pay === "pix") x.j.mp = 0; // eligió Pix: se abre el Pix directo, sin ofrecer Mercado Pago
             if (x.r.ok && x.j && x.j.ok && x.j.id) booked(x.j, d, name, pkg);
             else if (x.r.status >= 500) consultFallback(d, name, phone, pax, pkg);
             else bookFail(x.j, x.r.status, d);
@@ -804,6 +855,7 @@
         showSent(L.paidTitle, L.paidBody, b ? waUrl(waPlus(nPax(L.paidWa.replace("{id}", b.j.id).replace("{pkg}", b.pkg).replace("{date}", whenOf(b.d, b.j)), b.j.pax, b.d).replace("{name}", b.name), b.j)) : "");
         if (b && b.j.token && b.j.id) addVoucher(b);
         if (b) fillDetail(b.j, b.d, b.pkg, L.nextPaid);
+        if (afterBox) afterBox.hidden = false;
         setTrack(4, true);
         if (icsBtn && b) { icsBtn.href = icsUrl(b); icsBtn.setAttribute("download", "reserva-" + b.j.id + ".ics"); icsBtn.querySelector("span").textContent = L.icsBtn; icsBtn.hidden = false; }
         if (!restored) try { window.dataLayer = window.dataLayer || []; window.dataLayer.push({ event: "gv_booking_paid", item: b && b.pkg, value: b && b.j.total, currency: b && b.j.currency }); if (typeof window.gtag === "function" && b) window.gtag("event", "purchase", { transaction_id: String(b.j.id), value: b.j.total, currency: b.j.currency, items: [{ item_name: b.pkg }] }); if (typeof window.fbq === "function" && b) window.fbq("track", "Purchase", { content_ids: window.__GVP && window.__GVP.id ? [window.__GVP.id] : [], content_type: "product", content_name: b.pkg, value: b.j.total, currency: b.j.currency }, { eventID: "gv-" + b.j.id }); } catch (e) {}

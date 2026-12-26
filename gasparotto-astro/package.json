@@ -44,6 +44,7 @@
     "test:reagendar": "node --no-warnings scripts/test-reagendar.mjs",
     "test:reservas-antiabuso": "node --no-warnings scripts/test-reservas-antiabuso.mjs",
     "test:opciones": "node --no-warnings scripts/test-opciones.mjs",
+    "test:flujo": "node --no-warnings scripts/test-flujo.mjs",
     "test:paquetes": "node --no-warnings scripts/test-paquetes-combinados.mjs",
     "test:mcp": "node --no-warnings scripts/test-mcp.mjs",
     "test:ia": "node --no-warnings scripts/test-ia.mjs",

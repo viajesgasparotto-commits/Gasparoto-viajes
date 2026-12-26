@@ -3,12 +3,12 @@
    Cualquier enlace a #pedir la abre (botón de la tarjeta, barra fija del celular, "Escolher" de cada opción, tarjetas del listado con /#pedir). */
 (function () {
   "use strict";
-  var doc = document, root = doc.documentElement, bk = doc.querySelector("[data-bk]");
+  var doc = document, root = doc.documentElement, bk = doc.querySelector("[data-bk]"), open = null;
   if (bk) {
     doc.body.appendChild(bk); // fuera de columnas con sticky/transform: así "fixed" cubre toda la pantalla
     bk.className += " is-m";
     var panel = bk.querySelector(".gvbk-panel"), body = bk.querySelector(".gvbk-body"), last = null;
-    var open = function () {
+    open = function () {
       if (bk.classList.contains("is-open")) return;
       carry();
       last = doc.activeElement;
@@ -144,6 +144,45 @@
   }
   // Al elegir otra opción en el formulario o en la lista de la ficha, la tarjeta la acompaña.
   if (form && Q) form.addEventListener("change", function (e) { if (e.target.name === "option") { var r = Q.querySelector('input[name="q-opt"][value="' + e.target.value + '"]'); if (r) { r.checked = true; qTotal(); } } });
+
+  // Próximas fechas con lugar (conv.js avisa con gv:days): 3 junto al título (celular) y 5 en la tarjeta (computadora).
+  var QDs = doc.querySelectorAll("[data-qdays]"), cta = doc.querySelector("[data-q-cta]"), day = "";
+  var LOC = root.lang || "pt-BR";
+  function dayBtn(o, short, tom) {
+    var d = new Date(o.day + "T00:00:00Z"), f = function (x) { x.timeZone = "UTC"; return new Intl.DateTimeFormat(LOC, x).format(d).replace(".", ""); };
+    var b = doc.createElement("button"), a = doc.createElement(short ? "small" : "b"), c = doc.createElement(short ? "b" : "small");
+    b.type = "button"; b.setAttribute("data-qday", o.day); b.setAttribute("aria-label", f({ weekday: "long", day: "numeric", month: "long" }));
+    var t = new Date(Date.now() - 3 * 36e5 + 864e5).toISOString().slice(0, 10); // mañana en Buenos Aires
+    a.textContent = short ? f({ weekday: "short" }) : tom && o.day === t ? tom : f({ weekday: "long" }).split("-")[0];
+    c.textContent = short ? f({ day: "numeric" }) : f({ day: "numeric", month: "short" }).replace(" de ", " ");
+    b.appendChild(a); b.appendChild(c); return b;
+  }
+  function markDay() {
+    [].forEach.call(doc.querySelectorAll("[data-qday]"), function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-qday") === day ? "true" : "false"); });
+    if (cta) { var s = cta.querySelector("span"); if (!cta.__l) cta.__l = s.textContent; s.textContent = day ? cta.getAttribute("data-next-l") : cta.__l; }
+  }
+  function drawDays(days) {
+    [].forEach.call(QDs, function (q) {
+      var n = Number(q.getAttribute("data-qdays")), box = q.querySelector("div"); box.textContent = "";
+      days.slice(0, n).forEach(function (o) { box.appendChild(dayBtn(o, n > 3, q.getAttribute("data-tomorrow"))); });
+      q.hidden = !days.length;
+      var hb = q.closest(".gvh-buy"); if (hb) hb.classList.toggle("has-days", days.length > 0);
+    });
+    markDay();
+  }
+  function fire(name, detail) { form.dispatchEvent(new CustomEvent("gv:" + name, { bubbles: true, detail: detail || {} })); }
+  if (form && QDs.length) {
+    form.addEventListener("gv:days", function (e) { drawDays(e.detail.days || []); });
+    form.addEventListener("gv:day", function (e) { day = e.detail.day || ""; markDay(); });
+    if (form.__gvDays) drawDays(form.__gvDays);
+    doc.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("[data-qday]"); if (!b) return;
+      fire("pickday", { day: b.getAttribute("data-qday") });
+      if (b.closest(".gvh-buy") && open) open();
+    });
+    // Con la fecha ya elegida en la tarjeta, "Continuar" va directo a los datos (si falta un horario o una edad, el formulario lo pide).
+    if (cta) cta.addEventListener("click", function () { if (day) setTimeout(function () { fire("gonext"); }, 0); });
+  }
 
   // Políticas en el formulario ("Antes de reservar, confira as políticas (Menores)"): solo las de la opción elegida o las de todas.
   var PF = doc.querySelector("[data-pol-form]");

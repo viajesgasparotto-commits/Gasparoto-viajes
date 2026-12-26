@@ -126,8 +126,11 @@ const PKG_CARD_COLS = "id, slug, title, excerpt, image, image_alt, meta, price, 
 // Todas las tarjetas publicadas se guardan 5 min (compartidas entre instancias) y el orden se arma acá: antes cada ficha recorría la tabla.
 const allPkgCards = (env) => memoize("cards", 300e3, () => env.DB.prepare(`SELECT ${PKG_CARD_COLS} FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC`).all().then((r) => r.results || []), (v) => v.length > 0, true);
 const relatedPkgRows = (env, p) => allPkgCards(env).then((list) => {
-  const cat = p.category || "", same = (x) => ((x.category || "") === cat ? 0 : 1);
-  return list.filter((x) => x.id !== p.id).sort((a, b) => same(a) - same(b)).slice(0, 12); // sort estable: dentro de cada grupo queda el orden de arriba
+  // Lo que completa el viaje, no lo que compite: primero uno de cada OTRA categoría (el más antiguo del catálogo: los clásicos de la agencia),
+  // después el segundo de cada una, y al final los de la misma categoría.
+  const cat = p.category || "", turn = new Map(), pos = new Map();
+  for (const x of list.filter((y) => y.id !== p.id).sort((a, b) => a.id - b.id)) { const c = x.category || "", n = turn.get(c) || 0; turn.set(c, n + 1); pos.set(x.id, n + (c === cat ? 1000 : 0)); }
+  return list.filter((x) => pos.has(x.id)).sort((a, b) => pos.get(a.id) - pos.get(b.id) || a.id - b.id).slice(0, 12);
 }).catch(() => []);
 const pickRelated = (list, skip = []) => list.filter((x) => !skip.includes(x.slug)).slice(0, 3);
 // Cantidad de elementos publicados por categoría: en el sitio solo se muestran las categorías con contenido.
@@ -303,6 +306,11 @@ function packagePage(env, shellHtml, p, related = [], c = null, _blogPkgs = [], 
   const bundleData = bundleOn ? JSON.stringify({ mode: bMeta.pmode === "libre" ? "libre" : "fijo", span: bMeta.pmode === "libre" ? winOf(p, bItems) : spanOf(bItems), disc: bAuto ? extra.quote.disc : 0, sum: bAuto ? extra.quote.sum : 0,
     comp: bAuto ? bItems.map((i) => ({ t: i.title, o: i.option, u: i.unit })) : null }) : "";
   const itinBlock = bundleOn ? `<div data-itin class="gvi"><span class="${label}">${esc(IT.h)}</span><p data-itin-hint class="m-0 mt-0.5 text-xs leading-tight text-mute">${esc(IT.hint)}</p><ol data-itin-list class="gvi-list" hidden></ol><p data-err="plan" id="gv-plan-err" class="${err}" hidden></p><input type="hidden" name="plan" value=""></div>` : "";
+  // Pie del formulario: total + botón, siempre a la vista (conv.js completa data-ft-total).
+  const ftOpen = `<div class="gv-ft">${bk.enabled && unitC ? `<div class="gv-ft-t"><small>${esc(pick(L.lang, "Total", "Total", "Total"))}</small><strong data-ft-total></strong></div>` : ""}`;
+  // Forma de pago antes de reservar: solo si hay Pix y Mercado Pago. conv.js la muestra cuando hay cobro en pesos.
+  const VT = pick(L.lang, { h: "Como prefere pagar?", p: "Em reais, confirmação na hora", m: "Cartão ou Mercado Pago", mp: "Em pesos argentinos" }, { h: "¿Cómo preferís pagar?", p: "En reales, confirmación al instante", m: "Tarjeta o Mercado Pago", mp: "En pesos argentinos" }, { h: "How would you like to pay?", p: "In Brazilian reais, instant confirmation", m: "Card or Mercado Pago", mp: "In Argentine pesos" });
+  const viaBlock = bk.enabled && payPix && mpBtn ? `<fieldset data-payvia hidden class="gv-via"><legend>${esc(VT.h)}</legend><label><input type="radio" name="payvia" value="pix"><span><b>Pix</b><small>${esc(VT.p)}</small></span></label><label><input type="radio" name="payvia" value="mp"><span><b>${esc(VT.m)}</b><small>${esc(VT.mp)}</small></span></label></fieldset>` : "";
   const dateBlock = bk.enabled
     ? `<div data-cal><span class="${label}">${esc(L.fDateExact)}</span><div class="tw-cal mt-1.5"><div class="tw-cal-head"><button type="button" data-cal-nav="-1" class="tw-cal-nav" aria-label="${esc(L.calPrev)}">‹</button><p data-cal-title class="tw-cal-title" aria-live="polite"></p><button type="button" data-cal-nav="1" class="tw-cal-nav" aria-label="${esc(L.calNext)}">›</button></div><div data-cal-grid class="tw-cal-grid"></div><p data-cal-note class="tw-cal-note" role="status" aria-live="polite"></p></div><input type="hidden" name="date"><p data-err="date" id="gv-date-err" class="${err}" hidden></p></div>`
     : `<div><label for="gv-date" class="${label}">${esc(L.fDate)}</label><input id="gv-date" name="date" type="date" class="${field}"></div>`;
@@ -319,11 +327,9 @@ ${dateBlock}
 ${itinBlock}
 ${timeBlock}
 ${paxBlock}
-${polForm}
 </div>
-<div data-summary hidden class="mt-5 rounded-lg bg-mist p-4" aria-live="polite"><p data-sum-pkg class="m-0 font-display text-lg font-semibold leading-tight text-ink"></p><div class="mt-2 flex items-baseline justify-between gap-3 text-sm text-ink"><span data-sum-line></span><span data-sum-date class="text-right text-mute"></span></div><dl data-sum-break class="gvb" hidden></dl><div class="mt-1.5 flex items-baseline justify-between gap-3"><span data-sum-label class="text-sm font-semibold text-ink"></span><span data-sum-total class="font-display text-2xl font-semibold leading-none text-primary"></span></div><p data-sum-note class="m-0 mt-2 text-xs leading-snug text-mute"></p><p data-sum-hold class="m-0 mt-2 text-xs font-semibold leading-snug text-primary"></p></div>
 <p class="gv-lead-msg" role="status" aria-live="polite"></p>
-<button type="button" data-next-step class="tw-btn tw-btn--primary mt-6 min-h-14 w-full text-base"><span>${esc(ST.next)}</span>${NEXT_ICON}</button>
+${ftOpen}<button type="button" data-next-step class="tw-btn tw-btn--primary min-h-14 text-base"><span>${esc(ST.next)}</span>${NEXT_ICON}</button></div>
 </div>
 <div data-step="2" hidden tabindex="-1" aria-labelledby="gv-st2" class="mt-6 outline-none">
 <h4 id="gv-st2" class="${stepH}">${esc(ST.h2)}</h4>
@@ -331,13 +337,16 @@ ${polForm}
 <div class="mt-5 grid gap-5">
 <div><label for="gv-name" class="${label}">${esc(L.fName)}</label><input id="gv-name" name="name" autocomplete="name" maxlength="80" class="${field}"><p data-err="name" id="gv-name-err" class="${err}" hidden></p></div>
 ${phoneField}
-<div><label for="gv-msg" class="${label}">${esc(L.fMsg)}</label><textarea id="gv-msg" name="message" rows="2" maxlength="300" placeholder="${esc(L.fMsgPh)}" class="${field} min-h-24 resize-y leading-snug"></textarea></div>
+<details class="gv-note"><summary>${esc(pick(L.lang, "Adicionar um comentário", "Agregar un comentario", "Add a comment"))}</summary><label for="gv-msg" class="sr-only">${esc(L.fMsg)}</label><textarea id="gv-msg" name="message" rows="2" maxlength="300" placeholder="${esc(L.fMsgPh)}" class="${field} min-h-24 resize-y leading-snug"></textarea></details>
+${viaBlock}
 </div>
-<button type="submit" class="${bk.enabled ? "tw-btn tw-btn--primary" : "tw-btn tw-btn--wa"} mt-6 min-h-14 w-full text-base">${bk.enabled ? BOOK_ICON : WA_ICON}<span>${esc(bk.enabled ? BT.send : L.fSend)}</span></button>
+${polForm}
+<div data-summary hidden class="mt-5 rounded-lg bg-mist p-4" aria-live="polite"><p data-sum-pkg class="m-0 font-display text-lg font-semibold leading-tight text-ink"></p><div class="mt-2 flex items-baseline justify-between gap-3 text-sm text-ink"><span data-sum-line></span><span data-sum-date class="text-right text-mute"></span></div><dl data-sum-break class="gvb" hidden></dl><div class="mt-1.5 flex items-baseline justify-between gap-3"><span data-sum-label class="text-sm font-semibold text-ink"></span><span data-sum-total class="font-display text-2xl font-semibold leading-none text-primary"></span></div><p data-sum-note class="m-0 mt-2 text-xs leading-snug text-mute"></p><p data-sum-hold class="m-0 mt-2 text-xs font-semibold leading-snug text-primary"></p></div>
 <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="absolute -left-[9999px] size-px opacity-0">
 <p class="gv-lead-msg" role="status" aria-live="polite"></p>
 <p class="m-0 mt-4 text-xs leading-relaxed text-mute" data-legal>${esc(bk.enabled ? BT.legal : L.legal)}</p>
 <button type="button" data-back-step class="tw-link mx-auto mt-2 flex min-h-11 cursor-pointer items-center gap-1.5 border-0 bg-transparent px-4 text-sm font-semibold text-mute">${BACK_ICON}<span>${esc(ST.back)}</span></button>
+${ftOpen}<button type="submit" class="${bk.enabled ? "tw-btn tw-btn--primary" : "tw-btn tw-btn--wa"} min-h-14 text-base">${bk.enabled ? BOOK_ICON : WA_ICON}<span data-submit-l>${esc(bk.enabled ? BT.send : L.fSend)}</span></button></div>
 </div>
 </div>
 <div data-sent hidden tabindex="-1" class="py-4 text-center outline-none">
@@ -351,6 +360,7 @@ ${phoneField}
 <a data-wa-again data-gv-nolog href="#" target="_blank" rel="noopener" class="tw-btn tw-btn--wa mt-5 min-h-14 w-full">${WA_ICON}<span>${esc(L.sentOpen)}</span></a>
 <a data-ics hidden href="#" class="tw-btn tw-btn--line mt-3 min-h-12 w-full"><span></span></a>
 <button type="button" data-release hidden class="tw-link mt-1 min-h-11 cursor-pointer border-0 bg-transparent px-4 text-sm font-semibold text-mute"></button>
+${bk.enabled && related.length ? `<div data-after hidden class="gv-after"><h4>${esc(pick(L.lang, "E nos outros dias?", "¿Y los otros días?", "What about the other days?"))}</h4><ul>${related.slice(0, 3).map((x) => `<li><a href="/paquetes/${esc(x.slug)}/" data-track="despues-de-pagar"><span><b>${esc(x.title)}</b>${x.price ? `<small>${esc(x.price)} ${esc(parseMetaSafe(x.meta).unit_lbl || L.perPerson)}</small>` : ""}</span><em>${esc(pick(L.lang, "Ver datas", "Ver fechas", "See dates"))}</em></a></li>`).join("")}</ul></div>` : ""}
 <button type="button" data-again class="tw-link mt-2 min-h-11 cursor-pointer border-0 bg-transparent px-4 text-sm font-semibold text-primary">${esc(L.sentAgain)}</button>
 </div>
 ${bk.enabled ? `<div data-psheet hidden class="gv-ps" role="dialog" aria-modal="true" aria-label="${esc(PXT.dialog)}"><div class="gv-ps-bg" data-ps-close></div><div class="gv-ps-card" data-ps-card tabindex="-1"><div class="gv-ps-top"><span class="gv-ps-lock"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-ps-kick></span></span><button type="button" class="gv-ps-x" data-ps-close aria-label="${esc(PXT.close)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div data-ps-load class="gv-ps-state gv-ps-center"><span class="gv-ps-spin" aria-hidden="true"></span><p data-ps-ltext class="gv-ps-muted"></p></div><div data-ps-main hidden class="gv-ps-state"><p data-ps-title class="gv-ps-h"></p><div class="gv-ps-sum"><div class="gv-ps-sum-l"><p data-ps-pkg class="gv-ps-pkg"></p><p data-ps-when class="gv-ps-muted"></p></div><p data-ps-amt class="gv-ps-amt"></p></div><div data-ps-qrbox hidden class="gv-ps-qr"><img data-ps-qr alt="QR Code Pix" width="208" height="208"><p data-ps-qrtip class="gv-ps-muted"></p></div><button type="button" data-ps-copy class="tw-btn tw-btn--primary gv-ps-copy"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span></span></button><p data-ps-code class="gv-ps-code"></p><ol data-ps-steps class="gv-ps-steps"></ol><p data-ps-payee hidden class="gv-ps-payee"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5L15.5 10"/></svg><span></span></p><div class="gv-ps-live" role="status" aria-live="polite"><span class="gv-ps-dot" aria-hidden="true"></span><span data-ps-live></span></div><p data-ps-timer class="gv-ps-timer"></p><button type="button" data-ps-qrtoggle class="gv-ps-alt"></button><p class="gv-ps-help"><a data-ps-wa data-gv-nolog href="#" target="_blank" rel="noopener"></a></p></div><div data-ps-done hidden class="gv-ps-state gv-ps-center"><span class="gv-ps-ok"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><p data-ps-dtitle class="gv-ps-h"></p><p data-ps-dbody class="gv-ps-muted"></p><a data-ps-voucher href="#" target="_blank" rel="noopener" class="tw-btn tw-btn--primary gv-ps-copy"><span></span></a><a data-ps-ics hidden href="#" class="tw-btn tw-btn--line gv-ps-btn2"><span></span></a><button type="button" data-ps-close class="gv-ps-alt"></button></div><div data-ps-over hidden class="gv-ps-state gv-ps-center"><p data-ps-otitle class="gv-ps-h"></p><p data-ps-obody class="gv-ps-muted"></p><button type="button" data-ps-again class="tw-btn tw-btn--primary gv-ps-copy"><span></span></button></div><div data-ps-err hidden class="gv-ps-state gv-ps-center"><p data-ps-etitle class="gv-ps-h"></p><p data-ps-ebody class="gv-ps-muted"></p><button type="button" data-ps-retry class="tw-btn tw-btn--primary gv-ps-copy"><span></span></button><a data-ps-ewa data-gv-nolog href="#" target="_blank" rel="noopener" class="tw-btn tw-btn--line gv-ps-btn2"><span></span></a></div></div></div>` : ""}
@@ -368,7 +378,7 @@ ${bk.enabled ? `<div data-psheet hidden class="gv-ps" role="dialog" aria-modal="
 
   // "Otras experiencias"
   const rel = related.length
-    ? `<section data-fx="up" class="border-t border-ink/10 bg-mist tw-section"><div class="tw-wrap"><h2 class="m-0 font-display text-h2 font-semibold text-ink">${esc(L.related)}</h2><div class="${CARD_GRID} mt-10">${related.map((x) => pkgCard(x, waLink(env, x.title, L.waTitle), L)).join("")}</div></div></section>`
+    ? `<section data-fx="up" class="border-t border-ink/10 bg-mist tw-section"><div class="tw-wrap"><h2 class="m-0 font-display text-h2 font-semibold text-ink">${esc(pick(L.lang, "Complete sua viagem", "Completá tu viaje", "Complete your trip"))}</h2><div class="${CARD_GRID} mt-10">${related.map((x) => pkgCard(x, waLink(env, x.title, L.waTitle), L)).join("")}</div></div></section>`
     : "";
 
   // Cabecera: título, resumen y una línea con lo clave (horario, duración, lugar). Debajo, la galería en mosaico (la foto principal primero).
@@ -423,10 +433,14 @@ ${bk.enabled ? `<div data-psheet hidden class="gv-ps" role="dialog" aria-modal="
   // Fotos reales de clientes (panel → Nuestros clientes), desde 4 fotos.
   const cli = (extra.fotosCli || []).length >= 4 ? `<ul class="gvcl">${extra.fotosCli.slice(0, 8).map((f, i) => `<li${i >= 4 ? ' class="hidden md:block"' : ""}><img src="${esc(f.image)}" alt="${esc(f.caption || pick(lg, "Cliente da Gasparotto Viajes", "Cliente de Gasparotto Viajes", "Gasparotto Viajes customer"))}" loading="lazy" decoding="async"></li>`).join("")}</ul><a class="gvcl-more" href="/clientes/">${esc(pick(lg, "Ver todas as fotos de clientes", "Ver todas las fotos de clientes", "See all customer photos"))}</a>` : "";
   const gSec = extra.gBlock || cli ? `<section id="avaliacoes" data-fx="up" class="tw-wrap mt-16 scroll-mt-24"><h2 class="m-0 mb-6 font-display text-h3 font-semibold text-ink">${esc(pick(lg, "Quem viajou com a gente", "Quienes viajaron con nosotros", "Travelers who went with us"))}</h2>${extra.gBlock || ""}${cli}</section>` : "";
-  const card = `<div class="gvs" data-q>${ribbon}<div class="gvs-in"><div class="gvs-p">${priceHtml(p, L, true)}${pct ? `<span class="gvs-off">-${pct}%</span>` : ""}</div>${saveLine}${qOpts}${qPax}${qKids}${qTotal}<a href="#pedir" data-bk-open class="tw-btn tw-btn--primary gvs-cta"><span>${esc(TR.book)}</span><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><ul class="gvs-t">${ticks.map((t) => `<li>${TICK}<span>${esc(t)}</span></li>`).join("")}</ul><p class="gvs-proof">${esc(TR.proof)}</p>${gCard}<a href="${esc(waFor(p))}" data-gv-wa="${esc(p.title)}" target="_blank" rel="noopener" class="gvs-wa">${esc(TR.ask)}</a></div></div>`;
+  const qd5 = bk.enabled ? `<div data-qdays="5" class="gv-qd" hidden><p>${esc(pick(lg, "Que dia?", "¿Qué día?", "Which day?"))}</p><div></div><a href="#pedir" data-bk-open>${esc(pick(lg, "Ver outras datas", "Ver otras fechas", "See other dates"))}</a></div>` : "";
+  const card = `<div class="gvs" data-q>${ribbon}<div class="gvs-in"><div class="gvs-p">${priceHtml(p, L, true)}${pct ? `<span class="gvs-off">-${pct}%</span>` : ""}</div>${saveLine}${qOpts}${qd5}${qPax}${qKids}${qTotal}<a href="#pedir" data-bk-open data-q-cta data-next-l="${esc(pick(lg, "Continuar", "Continuar", "Continue"))}" class="tw-btn tw-btn--primary gvs-cta"><span>${esc(TR.book)}</span><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><ul class="gvs-t">${ticks.map((t) => `<li>${TICK}<span>${esc(t)}</span></li>`).join("")}</ul><p class="gvs-proof">${esc(TR.proof)}</p>${gCard}<a href="${esc(waFor(p))}" data-gv-wa="${esc(p.title)}" target="_blank" rel="noopener" class="gvs-wa">${esc(TR.ask)}</a></div></div>`;
   // Compra arriba, junto al título: precio, botón y 3 garantías (antes en la PC había que bajar hasta la tarjeta y en el celular
   // el precio solo estaba en la barra de abajo). Abre la misma ventana de reserva (#pedir).
-  const heroBuy = `<div data-fx="hero" class="gvh-buy"><div class="gvh-buy-r"><div class="gvh-buy-p">${priceHtml(p, L, true)}${pct ? `<span class="gvs-off">-${pct}%</span>` : ""}</div><a href="#pedir" data-bk-open data-track="reservar-arriba" class="tw-btn tw-btn--primary gvh-buy-cta"><span>${esc(TR.book)}</span><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>${ticks.length ? `<ul class="gvh-buy-t">${ticks.slice(0, 3).map((t) => `<li>${TICK}<span>${esc(t)}</span></li>`).join("")}</ul>` : ""}</div>`;
+  // Próximas fechas con lugar: ficha.js las dibuja con lo que ya pidió el calendario del formulario (sin otra lectura de la base).
+  const QD = pick(lg, { q: "Quando você quer ir?", o: "Ver outras datas", t: "Amanhã" }, { q: "¿Cuándo querés ir?", o: "Ver otras fechas", t: "Mañana" }, { q: "When would you like to go?", o: "See other dates", t: "Tomorrow" });
+  const qDays = (n) => (bk.enabled ? `<div data-qdays="${n}" data-tomorrow="${esc(QD.t)}" class="gv-qd" hidden><p>${esc(QD.q)}</p><div></div><a href="#pedir" data-bk-open>${esc(QD.o)}</a></div>` : "");
+  const heroBuy = `<div data-fx="hero" class="gvh-buy"><div class="gvh-buy-r"><div class="gvh-buy-p">${priceHtml(p, L, true)}${pct ? `<span class="gvs-off">-${pct}%</span>` : ""}</div><a href="#pedir" data-bk-open data-track="reservar-arriba" class="tw-btn tw-btn--primary gvh-buy-cta"><span>${esc(TR.book)}</span><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>${qDays(3)}${ticks.length ? `<ul class="gvh-buy-t">${ticks.slice(0, 3).map((t) => `<li>${TICK}<span>${esc(t)}</span></li>`).join("")}</ul>` : ""}</div>`;
   // Franja de beneficios debajo de la galería: lo que nos diferencia, bien visible antes de leer la ficha.
   const BI = { star: '<path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z"/>', shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>' };
   const benef = [
@@ -441,9 +455,11 @@ ${bk.enabled ? `<div data-psheet hidden class="gv-ps" role="dialog" aria-modal="
   const modal = `<div data-bk class="gvbk"><div class="gvbk-back" data-bk-close></div><div class="gvbk-panel" role="dialog" aria-modal="true" aria-labelledby="gvbk-t"><div class="gvbk-top"><div class="min-w-0"><p class="gvbk-k">${esc(L.formTitle)}</p><p id="gvbk-t" class="gvbk-t">${esc(p.title)}</p></div><button type="button" data-bk-close class="gvbk-x" aria-label="${esc(TR.close)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="gvbk-body">${lead}</div></div></div>`;
 
   const body = `<div class="tw tw-page bg-white">
-<link rel="stylesheet" href="/assets/ficha.css?v=8"><link rel="stylesheet" href="/assets/options.css?v=5"><link rel="stylesheet" href="/assets/gallery.css?v=2"><link rel="stylesheet" href="/assets/google.css?v=5">
+<link rel="stylesheet" href="/assets/ficha.css?v=9"><link rel="stylesheet" href="/assets/options.css?v=5"><link rel="stylesheet" href="/assets/gallery.css?v=2"><link rel="stylesheet" href="/assets/google.css?v=5">
 <div class="tw-wrap">
 ${crumb}
+<div class="gvcols">
+<article class="min-w-0">
 <header class="gvh">
 ${kindOf(p) === "paquete" ? `<p data-fx="hero" class="gvh-k">${esc(K.paquete)}${partsOf(p).length ? ` · ${esc(K.includesN(extra.parts.length || partsOf(p).length))}` : ""}</p>` : ""}
 <h1 data-fx="hero" class="gvh-t">${esc(p.title)}</h1>
@@ -454,8 +470,6 @@ ${heroBuy}
 </header>
 ${F.ga}
 ${benefits}
-<div class="gvcols">
-<article class="min-w-0">
 ${F.top}
 ${videoBlock(p, "mt-10")}
 ${optSection}
@@ -469,7 +483,7 @@ ${F.st}${bundle}${opts.length ? "" : F.tb}${F.pl}${F.fq}${inB}
 ${gSec}
 ${rel}
 ${bar}
-<script src="/assets/ficha.js?v=5" defer></script>
+<script src="/assets/ficha.js?v=6" defer></script>
 </div>`;
   return renderPage(shellHtml, { env,
     title: pageTitle(SEO.title),

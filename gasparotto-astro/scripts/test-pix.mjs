@@ -184,11 +184,27 @@ console.log("✓ modo de reserva: por defecto WhatsApp; Pix solo si el paquete l
 // 10) Mercado Pago Argentina (pesos, desde /es/): preferencia con el total × cotización; confirma solo con referencia, ARS y monto
 {
   const mpar = await import("../functions/lib/mpar.js");
-  const prefs = new Map(), pays = [], prev = globalThis.fetch;
+  const prefs = new Map(), orders = new Map(), pays = [], prev = globalThis.fetch;
+  let rejectOrders = false;
   globalThis.fetch = async (url, init = {}) => {
     const u = String(url), m = init.method || "GET";
     const res = (o, st = 200) => ({ ok: st < 300, status: st, json: async () => o });
     if (!u.startsWith("https://api.mercadopago.com") || init.headers?.authorization !== "Bearer AR-TOKEN") return prev(url, init);
+    if (u.endsWith("/v1/orders") && m === "POST") {
+      const b = JSON.parse(init.body);
+      assert.ok(init.headers["X-Idempotency-Key"]);
+      if (rejectOrders) return res({ errors: [{ code: "forbidden", message: "No permission" }] }, 403);
+      assert.equal(b.type, "online"); assert.equal(b.processing_mode, "manual"); assert.equal(b.capture_mode, "automatic");
+      assert.equal(b.total_amount, b.items[0].unit_price); assert.ok(b.payer.email.includes("@") && b.expiration_time === "PT35M");
+      assert.ok(b.config.online.success_url.includes("/api/book/gracias?id="));
+      const id = "ORDTEST000000000" + (orders.size + 1);
+      orders.set(id, { id, status: "created", status_detail: "created", external_reference: b.external_reference, currency: "ARS", total_paid_amount: "0.00", sent: b });
+      return res({ id, checkout_url: "https://www.mercadopago.com.ar/checkout/v1/redirect?order_id=" + id }, 201);
+    }
+    const oc = u.match(/\/v1\/orders\/(ORD\w+)\/cancel$/);
+    if (oc && m === "POST") { orders.get(oc[1]).status = "canceled"; return res({}); }
+    const og = u.match(/\/v1\/orders\/(ORD\w+)$/);
+    if (og && m === "GET") { const x = orders.get(og[1]); return x ? res(x) : res({}, 404); }
     if (u.endsWith("/checkout/preferences") && m === "POST") {
       const b = JSON.parse(init.body), id = "pref-" + (prefs.size + 1);
       assert.equal(b.items[0].currency_id, "ARS"); assert.equal(b.binary_mode, true); assert.ok(b.expires && b.expiration_date_to);
@@ -212,40 +228,85 @@ console.log("✓ modo de reserva: por defecto WhatsApp; Pix solo si el paquete l
   assert.equal(mpar.toArsCents(15000, 210.5), 3157500, "R$ 150 × 210,5 = $ 31.575");
   await db.prepare("UPDATE bookings SET status='cancelada'").run();
   const ab = await createBooking(db, ea, p, { ...who, pax: 2 }); // R$ 500
+  const st = async (id) => (await db.prepare("SELECT status FROM bookings WHERE id=?").bind(id).first()).status;
   const ax = await mpar.createMpar(db, ea, await row(ab.id), p, 210.5);
-  assert.ok(ax.ok && /^https:\/\/www\.mercadopago\.com\.ar\//.test(ax.url)); assert.equal(ax.amount, 105250);
-  assert.equal([...prefs.values()][0].items[0].unit_price, 105250);
-  const ar = await db.prepare("SELECT mpar_ref, mpar_amount FROM bookings WHERE id=?").bind(ab.id).first();
-  assert.match(ar.mpar_ref, /^gvar-\d+-/); assert.equal(ar.mpar_amount, 10525000);
-  assert.equal((await mpar.createMpar(db, ea, await row(ab.id), p, 210.5)).url, ax.url, "segunda llamada reutiliza la preferencia"); assert.equal(prefs.size, 1);
-  // sin pago todavía: pendiente
+  assert.ok(ax.ok && !ax.fallback && /^https:\/\/www\.mercadopago\.com\.ar\//.test(ax.url)); assert.equal(ax.amount, 105250);
+  const o1 = [...orders.values()][0];
+  assert.equal(o1.sent.total_amount, "105250.00");
+  const ar = await db.prepare("SELECT mpar_ref, mpar_pref, mpar_amount FROM bookings WHERE id=?").bind(ab.id).first();
+  assert.match(ar.mpar_ref, /^gvar-\d+-/); assert.equal(ar.mpar_pref, o1.id); assert.equal(ar.mpar_amount, 10525000);
+  assert.equal((await mpar.createMpar(db, ea, await row(ab.id), p, 210.5)).url, ax.url, "segunda llamada reutiliza la orden"); assert.equal(orders.size, 1);
+  // orden rechazada o vencida: se crea otra
+  o1.status = "failed";
+  const ax2 = await mpar.createMpar(db, ea, await row(ab.id), p, 210.5);
+  assert.notEqual(ax2.url, ax.url); assert.equal(orders.size, 2);
+  const o2 = [...orders.values()][1];
+  // sin pago, sin acreditar, en otra moneda, por menos plata o de otra reserva: no confirma
   assert.equal((await mpar.syncMparRef(db, ea, ar.mpar_ref)).paid, false);
-  // pago rechazado, en otra moneda, por menos plata o de otra reserva: no confirma
-  pays.push({ id: 9001, status: "rejected", currency_id: "ARS", transaction_amount: 105250, external_reference: ar.mpar_ref });
-  assert.equal((await mpar.syncMparPayment(db, ea, 9001)).paid, false);
-  pays.push({ id: 9002, status: "approved", currency_id: "BRL", transaction_amount: 105250, external_reference: ar.mpar_ref });
-  assert.equal((await mpar.syncMparPayment(db, ea, 9002)).status, "amount_mismatch");
-  pays.push({ id: 9003, status: "approved", currency_id: "ARS", transaction_amount: 100, external_reference: ar.mpar_ref });
-  assert.equal((await mpar.syncMparPayment(db, ea, 9003)).status, "amount_mismatch");
-  pays.push({ id: 9004, status: "approved", currency_id: "ARS", transaction_amount: 105250, external_reference: `gvar-${ab.id}-otrotoke` });
-  assert.equal((await mpar.syncMparPayment(db, ea, 9004)).paid, false);
-  assert.equal((await db.prepare("SELECT status FROM bookings WHERE id=?").bind(ab.id).first()).status, "pendiente");
-  // aprobado y correcto (lo encuentra la búsqueda por referencia, como cuando la ficha consulta el estado): pagada con Mercado Pago
-  pays.length = 0; pays.push({ id: 9005, status: "approved", currency_id: "ARS", transaction_amount: 105250, external_reference: ar.mpar_ref });
+  Object.assign(o2, { status: "processed", status_detail: "partially_refunded", total_paid_amount: "105250.00" });
+  assert.equal((await mpar.syncMparOrder(db, ea, o2.id)).paid, false);
+  Object.assign(o2, { status_detail: "accredited", currency: "BRL" });
+  assert.equal((await mpar.syncMparOrder(db, ea, o2.id)).status, "amount_mismatch");
+  Object.assign(o2, { currency: "ARS", total_paid_amount: "100.00" });
+  assert.equal((await mpar.syncMparOrder(db, ea, o2.id)).status, "amount_mismatch");
+  Object.assign(o2, { total_paid_amount: "105250.00", external_reference: `gvar-${ab.id}-otrotoke` });
+  assert.equal((await mpar.syncMparOrder(db, ea, o2.id)).paid, false);
+  assert.equal(await st(ab.id), "pendiente");
+  // aprobada y correcta (la encuentra la consulta de estado): pagada con Mercado Pago
+  o2.external_reference = ar.mpar_ref;
   assert.equal((await mpar.syncMparRef(db, ea, ar.mpar_ref)).paid, true);
   const ad = await db.prepare("SELECT status, paid_at, paid_with FROM bookings WHERE id=?").bind(ab.id).first();
   assert.equal(ad.status, "pagada"); assert.ok(ad.paid_at); assert.equal(ad.paid_with, "mercadopago");
+  // Orders rechazada: cobra con la API anterior y avisa el motivo; se confirma por los pagos, como antes
+  rejectOrders = true;
+  await db.prepare("UPDATE bookings SET status='cancelada'").run();
+  const bb = await createBooking(db, ea, p, { ...who, pax: 2 });
+  const bx = await mpar.createMpar(db, ea, await row(bb.id), p, 210.5);
+  assert.ok(bx.ok && /orders: HTTP 403.*No permission/.test(bx.fallback), bx.fallback);
+  assert.equal([...prefs.values()][0].items[0].unit_price, 105250);
+  const br = (await db.prepare("SELECT mpar_ref FROM bookings WHERE id=?").bind(bb.id).first()).mpar_ref;
+  pays.push({ id: 9002, status: "approved", currency_id: "BRL", transaction_amount: 105250, external_reference: br });
+  assert.equal((await mpar.syncMparPayment(db, ea, 9002)).status, "amount_mismatch");
+  pays.length = 0; pays.push({ id: 9005, status: "approved", currency_id: "ARS", transaction_amount: 105250, external_reference: br });
+  assert.equal((await mpar.syncMparRef(db, ea, br)).paid, true); assert.equal(await st(bb.id), "pagada");
   // firma del aviso
   const ew2 = { ...ea, MPAR_WEBHOOK_SECRET: "sek" }, ts = "1700000000";
   const sig = createHmac("sha256", "sek").update(`id:9005;request-id:rq1;ts:${ts};`).digest("hex");
   const req = (v) => ({ headers: { get: (k) => ({ "x-signature": `ts=${ts},v1=${v}`, "x-request-id": "rq1" })[k] || null } });
   assert.equal(await mpar.verifyMparWebhook(ew2, req(sig), "9005"), true);
   assert.equal(await mpar.verifyMparWebhook(ew2, req("00" + sig.slice(2)), "9005"), false);
-  // liberar la reserva vence la preferencia
+  // liberar la reserva anula la orden o vence la preferencia
+  const last = [...orders.keys()][1];
+  await mpar.cancelMpar(ea, last); assert.equal(orders.get(last).status, "canceled");
   await mpar.cancelMpar(ea, "pref-1"); assert.ok(prefs.get("pref-1").expired);
   await mpar.setMparRate(db, 0);
   globalThis.fetch = prev;
-  console.log("✓ Mercado Pago Argentina: total × cotización en pesos, preferencia reutilizable; solo confirma aprobado, en ARS, por el monto y con la referencia de la reserva");
+  console.log("✓ Mercado Pago Argentina: total × cotización en pesos, orden reutilizable y respaldo por preferencias; solo confirma acreditado, en ARS, por el monto y con la referencia de la reserva");
 }
 
 console.log("\nTodo OK");
+
+// 11) El aviso de una orden entra por /api/pay/mpar y confirma la reserva
+{
+  const { manejarReservasPublicas } = await import("../functions/lib/api/reservas.js");
+  const mpar = await import("../functions/lib/mpar.js");
+  const env = { DB: db, MPAR_ACCESS_TOKEN: "AR-TOKEN", SITE_URL: "https://gasparottoviajes.com" }, prev = globalThis.fetch;
+  let order;
+  globalThis.fetch = async (url, init = {}) => {
+    const res = (o, s = 200) => ({ ok: s < 300, status: s, json: async () => o });
+    if (String(url).endsWith("/v1/orders")) { order = { id: "ORDAVISO0000000001", status: "created", external_reference: JSON.parse(init.body).external_reference }; return res({ id: order.id, checkout_url: "https://www.mercadopago.com.ar/x" }, 201); }
+    if (String(url).endsWith("/v1/orders/" + order.id)) return res(order);
+    return res({}, 500);
+  };
+  await db.prepare("UPDATE bookings SET status='cancelada'").run();
+  const b = await createBooking(db, env, p, { ...who, pax: 1 });
+  await mpar.createMpar(db, env, await row(b.id), p, 200);
+  const amount = (await db.prepare("SELECT mpar_amount FROM bookings WHERE id=?").bind(b.id).first()).mpar_amount;
+  Object.assign(order, { status: "processed", status_detail: "accredited", currency: "ARS", total_paid_amount: (amount / 100).toFixed(2) });
+  const url = new URL(`https://gasparottoviajes.com/api/pay/mpar?data.id=${order.id}&type=order`);
+  const r = await manejarReservasPublicas({ request: new Request(url, { method: "POST", body: "{}" }), env, url, res: "pay", id: "mpar", method: "POST" });
+  assert.equal(r.status, 200);
+  assert.equal((await db.prepare("SELECT status FROM bookings WHERE id=?").bind(b.id).first()).status, "pagada");
+  globalThis.fetch = prev;
+  console.log("✓ aviso de orden (type=order) confirma la reserva");
+}

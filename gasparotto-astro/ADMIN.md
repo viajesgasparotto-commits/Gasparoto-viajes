@@ -137,10 +137,12 @@ Solo en la **web en español** (`/es/`) y en los paquetes con modo **Calendario 
 1. En [Mercado Pago Developers](https://www.mercadopago.com.ar/developers/panel/app) (con la cuenta argentina de la agencia) → **Crear aplicación** → tipo *Pagos online* → **Checkout Pro**.
 2. En la aplicación → **Credenciales de producción** → copiá el **Access Token** (empieza con `APP_USR-`).
 3. Cloudflare → Workers & Pages → el proyecto → **Settings → Variables and secrets** → *Add* → tipo **Secret**, nombre `MPAR_ACCESS_TOKEN`, valor: el Access Token. Guardar y volver a publicar (o `npx wrangler pages secret put MPAR_ACCESS_TOKEN --project-name <proyecto>`).
-4. (Recomendado) En la aplicación → **Webhooks** → URL de producción `https://gasparottoviajes.com/api/pay/mpar`, evento **Pagos** → guardar y copiar la **clave secreta** → secret `MPAR_WEBHOOK_SECRET` en Cloudflare (verifica la firma de los avisos).
+4. (Recomendado) En la aplicación → **Webhooks** → URL de producción `https://gasparottoviajes.com/api/pay/mpar`, eventos **Order (Mercado Pago)** y **Pagos** → guardar y copiar la **clave secreta** → secret `MPAR_WEBHOOK_SECRET` en Cloudflare (verifica la firma de los avisos).
 5. Panel → Disponibilidad → cargá la cotización.
 
-**Seguridad:** igual que con el Pix: el aviso de Mercado Pago no se cree; se vuelve a pedir el pago a la API con el token del servidor y solo se confirma si es de esa reserva (referencia propia), está aprobado, es en pesos y por el monto calculado. Se excluyen pagos en efectivo (Rapipago/Pago Fácil) porque llegan después de que vence el cupo. Si el cliente libera la reserva, el enlace de pago vence.
+**API usada:** Orders (`/v1/orders`). Los avisos de órdenes **no** se pueden pedir desde el código: hay que tener activado el evento **Order** en el paso 4. Si Mercado Pago rechaza una orden, se cobra con la API anterior (preferencias) y el motivo queda en `/api/pay-config` → `pay_errors.mpar`.
+
+**Seguridad:** igual que con el Pix: el aviso de Mercado Pago no se cree; se vuelve a pedir la orden a la API con el token del servidor y solo se confirma si es de esa reserva (referencia propia), está aprobado, es en pesos y por el monto calculado. Se excluyen pagos en efectivo (Rapipago/Pago Fácil) porque llegan después de que vence el cupo. Si el cliente libera la reserva, el enlace de pago vence.
 
 - En **Reservas** figura "Pagó con Mercado Pago" o "Abrió Mercado Pago" (generó el enlace pero todavía no pagó).
 - **Reembolsos:** desde Mercado Pago; después cancelá la reserva en el panel.

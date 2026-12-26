@@ -10,6 +10,7 @@ globalThis.fetch=async(u,o)=>{u=String(u);
  if(u.includes("er-api"))return Response.json({result:"success",rates:{ARS:295,USD:0.18}});
  if(u.endsWith("/v1/payments"))return Response.json({id:9876,point_of_interaction:{transaction_data:{qr_code:"000201PIXDEMO",qr_code_base64:""}}});
  if(u.includes("/v1/payments/"))return Response.json({id:9876,status:paid?"approved":"pending",transaction_amount:300,external_reference:"x"});
+ if(u.endsWith("/v1/orders"))return Response.json({id:"ORDLOCAL000000001",checkout_url:"https://www.mercadopago.com.ar/checkout/x"},{status:201});
  if(u.includes("/checkout/preferences"))return Response.json({id:"pref1",init_point:"https://www.mercadopago.com.ar/checkout/x"},{status:201});
  return new Response("{}",{status:404})};
 let ip=0,cookie="";

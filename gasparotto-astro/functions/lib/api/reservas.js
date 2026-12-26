@@ -6,7 +6,7 @@ import { timesOf, baseTimes, optionsOf, normTime, normTimes, parseMeta } from ".
 import { bookingItin, bundleItems, bundleMonth, bundleStart, createBundleBooking, isBundle, loadParts } from "../bundle.js";
 import { canPayPix, cancelPix, createPix, pixPayee, pixProvider, setPixPayee, syncPayment, verifyWebhook, wooviRefOf } from "../pix.js";
 import { fxQuote, setFxCfg, refreshFx, curFor } from "../fx.js";
-import { canPayMpar, cancelMpar, createMpar, mparCheck, mparEnabled, mparRate, mparManualRate, setMparRate, syncMparPayment, syncMparRef, toArsCents, verifyMparWebhook } from "../mpar.js";
+import { canPayMpar, cancelMpar, createMpar, mparCheck, mparEnabled, mparRate, mparManualRate, setMparRate, syncMparOrder, syncMparPayment, syncMparRef, toArsCents, verifyMparWebhook } from "../mpar.js";
 import { ensureSchema } from "../schema.js";
 import { leadLimited, lockedOut, noteFail } from "./guard.js";
 import { cleanTxt, json, sameOrigin } from "./http.js";
@@ -153,6 +153,9 @@ async function publicBookMp(request, env) {
   if (!p) return json({ error: "Este paquete se confirma por WhatsApp.", code: "off" }, 409);
   const r = await createMpar(env.DB, env, row, p, rate);
   if (!r.ok) { await payErr(env, "mpar", r); return json({ error: r.error, code: "mp" }, failStatus(r)); }
+  if (r.paid) return json({ ok: true, paid: true });
+  // Se cobró con la API anterior porque la nueva fue rechazada: queda anotado para revisarlo desde el panel.
+  if (r.fallback) await payErr(env, "mpar", { error: "Orders rechazada: se usó Preferences", detail: r.fallback });
   return json({ ok: true, url: r.url, amount: r.amount, currency: "ARS", expires_in: r.expires_in || 0 });
 }
 
@@ -279,8 +282,8 @@ async function mparWebhook(request, url, env) {
   const dataId = String(url.searchParams.get("data.id") || (body.data && body.data.id) || url.searchParams.get("id") || "");
   const type = String(body.type || url.searchParams.get("type") || url.searchParams.get("topic") || "");
   if (!(await verifyMparWebhook(env, request, dataId))) return json({ error: "firma inválida" }, 401);
-  if (type !== "payment" || !dataId) return json({ ok: true, ignored: true });
-  try { await ensureSchema(env.DB); await syncMparPayment(env.DB, env, dataId); } catch { return json({ ok: false }, 500); }
+  if ((type !== "payment" && type !== "order") || !dataId) return json({ ok: true, ignored: true });
+  try { await ensureSchema(env.DB); await (type === "order" ? syncMparOrder : syncMparPayment)(env.DB, env, dataId); } catch { return json({ ok: false }, 500); }
   return json({ ok: true });
 }
 

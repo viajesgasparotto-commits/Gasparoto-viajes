@@ -2,8 +2,8 @@
 // Son las que Google muestra para búsquedas con intención de compra ("show de tango em Buenos Aires"). Los precios, la cantidad de opciones y los
 // enlaces salen de lo publicado en el panel; acá solo van los textos. Un dato de una casa o paseo aparece solo si ese producto está publicado.
 // Una categoría que no está acá sigue saliendo con la página genérica (functions/_middleware.js).
-import { esc } from "./html.js";
-import { optionsOf, priceCents } from "./ficha.js";
+import { esc, labels, unitLabel } from "./html.js";
+import { flatUpTo, optionsOf, priceCents } from "./ficha.js";
 import { BRAND, absUrl, siteUrl, breadcrumbLd } from "./seo.js";
 import { langPathOf, pick } from "./i18n.js";
 
@@ -276,7 +276,7 @@ export function landingBody(P, list, posts = []) {
     const o = pt ? optionsOf(p) : [];
     if (o.length > 1) return o.map((x, i) => `<tr class="border-t border-ink/10"><th scope="row" class="px-4 py-3 text-left font-normal">${i ? `<span class="sr-only">${esc(p.title)}: </span>` : `${link(p)}<br>`}<span class="text-ink">${esc(x.name)}</span></th><td class="whitespace-nowrap px-4 py-3 font-semibold text-ink">${esc(x.price || t.ask)}</td><td class="px-4 py-3 text-mute">${esc(x.note || "–")}</td></tr>`);
     const multi = optionsOf(p).length > 1;
-    return [`<tr class="border-t border-ink/10"><th scope="row" class="px-4 py-3 text-left font-normal">${link(p)}</th><td class="whitespace-nowrap px-4 py-3 font-semibold text-ink">${p.price ? (multi ? t.from : "") + esc(p.price) : t.ask}</td><td class="px-4 py-3 text-mute">${esc(p.excerpt || "–")}</td></tr>`];
+    return [`<tr class="border-t border-ink/10"><th scope="row" class="px-4 py-3 text-left font-normal">${link(p)}</th><td class="whitespace-nowrap px-4 py-3 font-semibold text-ink">${p.price ? (multi ? t.from : "") + esc(p.price) + (flatUpTo(p) ? `<span class="block whitespace-normal text-sm font-normal text-mute">${esc(unitLabel(p, labels(`<html lang="${P.k}">`)))}</span>` : "") : t.ask}</td><td class="px-4 py-3 text-mute">${esc(p.excerpt || "–")}</td></tr>`];
   }).join("");
   const table = `<section class="mt-20 scroll-mt-24" id="precos"><h2 class="${H2}">${esc(t.price(P.kind))}</h2><div class="overflow-x-auto rounded-lg border border-ink/15 focus-visible:outline-3 focus-visible:outline-primary" tabindex="0" role="region" aria-label="${esc(t.price(P.kind))}"><table class="w-full min-w-[36rem] border-collapse text-left text-[0.95rem]"><thead><tr class="bg-mist text-sm text-mute"><th scope="col" class="px-4 py-3">${t.p}</th><th scope="col" class="px-4 py-3">${t.val}</th><th scope="col" class="px-4 py-3">${t.inc}</th></tr></thead><tbody>${rows}</tbody></table></div><p class="m-0 mt-4 text-sm text-mute">${t.note}</p></section>`;
   const choose = P.pick.length ? `<section class="mt-20 max-w-3xl"><h2 class="${H2}">${t.choose}</h2><ul class="m-0 grid list-none gap-5 p-0">${P.pick.map(({ p, text }) => { const i = text.indexOf(": "); return `<li class="leading-relaxed text-ink"><a href="/paquetes/${esc(p.slug)}/" class="font-semibold text-primary underline-offset-4 hover:underline">${esc(text.slice(0, i))}</a>${esc(text.slice(i))}</li>`; }).join("")}</ul></section>` : "";

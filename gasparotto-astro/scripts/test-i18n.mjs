@@ -12,7 +12,7 @@ assert.deepEqual(splitLang("/es"), { lang: ES, path: "/" });
 assert.deepEqual(splitLang("/paquetes/x/"), { lang: PT, path: "/paquetes/x/" });
 assert.deepEqual(splitLang("/estadias/"), { lang: PT, path: "/estadias/" }, "no confunde /estadias con /es");
 const tags = alternateLinks("https://s.test", [{ lang: PT, path: "/a/" }, { lang: ES, path: "/es/a/" }]);
-assert.ok(tags.includes('hreflang="pt-BR" href="https://s.test/a/"') && tags.includes('hreflang="es-AR" href="https://s.test/es/a/"'));
+assert.ok(tags.includes('hreflang="pt-BR" href="https://s.test/a/"') && tags.includes('hreflang="es" href="https://s.test/es/a/"'));
 assert.ok(tags.includes('hreflang="x-default" href="https://s.test/a/"'), "x-default apunta a la versión portuguesa");
 assert.equal(localizeUrls('<link rel="canonical" href="https://s.test/a/">', "https://s.test", "/a/", "/es/a/"), '<link rel="canonical" href="https://s.test/es/a/">');
 assert.equal(addToHead("<html><head></head></html>", "<x>"), "<html><head><x></head></html>");
@@ -87,7 +87,7 @@ assert.equal(esRes.status, 200);
 assert.ok(es.includes("Contenido en español"), "la ficha española muestra el texto en español");
 assert.ok(!es.includes("Contenido portugués"), "no se mezcla el texto portugués");
 assert.equal(es.match(/rel="canonical" href="([^"]+)"/)[1], "https://gasparottoviajes.com/es/paquetes/tigre-en-un-dia/", "canonical española");
-assert.ok(es.includes('hreflang="es-AR" href="https://gasparottoviajes.com/es/paquetes/tigre-en-un-dia/"'));
+assert.ok(es.includes('hreflang="es" href="https://gasparottoviajes.com/es/paquetes/tigre-en-un-dia/"'));
 assert.ok(es.includes('hreflang="pt-BR" href="https://gasparottoviajes.com/paquetes/tigre-dia/"'));
 assert.ok(es.includes('hreflang="x-default" href="https://gasparottoviajes.com/paquetes/tigre-dia/"'));
 assert.ok(es.includes('lang="es"'), "idioma del documento");
@@ -96,7 +96,7 @@ console.log("✓ /es/: ficha traducida con textos en español, canonical propia 
 const pt = await (await ask("/paquetes/tigre-dia/")).text();
 assert.ok(pt.includes("Contenido portugués") && !pt.includes("Contenido en español"), "la versión portuguesa no cambia");
 assert.equal(pt.match(/rel="canonical" href="([^"]+)"/)[1], "https://gasparottoviajes.com/paquetes/tigre-dia/", "canonical portuguesa");
-assert.ok(pt.includes('hreflang="es-AR" href="https://gasparottoviajes.com/es/paquetes/tigre-en-un-dia/"'), "la versión portuguesa anuncia la española");
+assert.ok(pt.includes('hreflang="es" href="https://gasparottoviajes.com/es/paquetes/tigre-en-un-dia/"'), "la versión portuguesa anuncia la española");
 console.log("✓ /paquetes/: sigue igual y anuncia la versión española");
 
 // Slug portugués bajo /es/: lleva a la traducción. Lo que no existe en portugués tampoco existe en español.
@@ -112,7 +112,7 @@ console.log("✓ /es/: slug portugués → traducción; lo inexistente responde 
 // Un contenido sin traducción no tiene alternativas
 env.DB._raw.exec("UPDATE packages SET published=1");
 const otro = await (await ask("/paquetes/otro-tour/")).text();
-assert.ok(!otro.includes("es-AR"), "sin traducción, sin hreflang");
+assert.ok(!otro.includes('hreflang="es"'), "sin traducción, sin hreflang");
 const sinEs = await ask("/es/paquetes/otro-tour/");
 assert.equal(sinEs.status, 302, "ficha sin traducción: a la versión portuguesa");
 assert.ok(sinEs.headers.get("location").endsWith("/paquetes/otro-tour/"));
@@ -121,7 +121,7 @@ assert.ok(sinEs.headers.get("location").endsWith("/paquetes/otro-tour/"));
 r = await apiCall("PUT", "translations", { kind: "posts", ref_id: 1, slug: "consejos-tango", data: { title: "Consejos para el tango", content: "<p>Texto en español</p>" } }, cookie);
 assert.equal(r.status, 200);
 const blog = await (await ask("/es/blog/consejos-tango/")).text();
-assert.ok(blog.includes("Texto en español") && blog.includes('hreflang="es-AR"'));
+assert.ok(blog.includes("Texto en español") && blog.includes('hreflang="es"'));
 console.log("✓ blog: artículos traducidos siguen el mismo esquema");
 
 // Sin publicar la versión portuguesa, la española tampoco sale
@@ -135,7 +135,7 @@ r = await apiCall("PUT", "translations", { kind: "packages", ref_id: 1, slug: "t
 assert.equal(r.status, 200, JSON.stringify(r.data));
 assert.equal(r.data.es.status, "borrador");
 assert.equal((await ask("/es/paquetes/tigre-en-un-dia/")).status, 404, "un borrador no se publica");
-assert.ok(!(await (await ask("/paquetes/tigre-dia/")).text()).includes("es-AR"), "un borrador no genera hreflang");
+assert.ok(!(await (await ask("/paquetes/tigre-dia/")).text()).includes('hreflang="es"'), "un borrador no genera hreflang");
 assert.ok(!(await (await ask("/sitemap.xml")).text()).includes("/es/paquetes/tigre-en-un-dia/"), "un borrador no entra al sitemap");
 r = await apiCall("PUT", "translations", { kind: "packages", ref_id: 1, slug: "tigre-en-un-dia", data: { title: "Tigre en un día" }, status: "revision" }, cookie);
 assert.equal(r.status, 200);
@@ -157,7 +157,7 @@ r = await apiCall("PUT", "translations", { kind: "packages", ref_id: 1, slug: "t
 assert.equal(r.status, 200);
 const pub = await (await ask("/es/paquetes/tigre-en-un-dia/")).text();
 assert.ok(pub.includes("Texto ES") && !pub.includes("alert(1)"), "publicada se ve y el contenido se sanea");
-assert.ok((await (await ask("/paquetes/tigre-dia/")).text()).includes("es-AR"), "publicada genera hreflang");
+assert.ok((await (await ask("/paquetes/tigre-dia/")).text()).includes('hreflang="es"'), "publicada genera hreflang");
 // un editor tampoco borra una publicada, y puede editarla sin cambiarle el estado
 assert.equal((await apiCall("DELETE", "translations?kind=packages&ref=1", null, ed)).status, 403);
 assert.equal((await apiCall("PUT", "translations", { kind: "packages", ref_id: 1, slug: "tigre-en-un-dia", data: { title: "Tigre en un día (v2)" }, status: "publicada" }, ed)).status, 200, "un editor puede editar una publicada");
@@ -167,7 +167,7 @@ console.log("✓ estados: borrador y revisión no salen al público; solo un adm
 const sm = await (await ask("/sitemap.xml")).text();
 assert.ok(sm.includes('xmlns:xhtml="http://www.w3.org/1999/xhtml"'));
 assert.ok(sm.includes('<loc>https://gasparottoviajes.com/es/paquetes/tigre-en-un-dia/</loc>'), "la versión española está en el sitemap");
-assert.ok(sm.includes('<xhtml:link rel="alternate" hreflang="es-AR" href="https://gasparottoviajes.com/es/paquetes/tigre-en-un-dia/"/>'));
+assert.ok(sm.includes('<xhtml:link rel="alternate" hreflang="es" href="https://gasparottoviajes.com/es/paquetes/tigre-en-un-dia/"/>'));
 assert.ok(sm.includes('hreflang="x-default" href="https://gasparottoviajes.com/paquetes/tigre-dia/"/>'));
 console.log("✓ sitemap: ambas versiones con sus alternativas hreflang");
 
@@ -175,7 +175,7 @@ console.log("✓ sitemap: ambas versiones con sus alternativas hreflang");
 r = await apiCall("DELETE", "translations?kind=packages&ref=1", null, cookie);
 assert.equal(r.status, 200);
 assert.equal((await ask("/es/paquetes/tigre-en-un-dia/")).status, 404);
-assert.ok(!(await (await ask("/paquetes/tigre-dia/")).text()).includes("es-AR"));
+assert.ok(!(await (await ask("/paquetes/tigre-dia/")).text()).includes('hreflang="es"'));
 console.log("✓ borrar la traducción quita la versión española, el hreflang y del sitemap");
 
 // ---- Sitio en español: páginas fijas en /es/, enlaces internos, tarjetas traducidas y banderita ----
@@ -196,11 +196,11 @@ assert.ok(eh.includes("Portada en español") && eh.includes('lang="es"'), "fragm
 assert.ok(eh.includes('href="/es/paquetes/categoria/delta/"') && eh.includes('href="/es/nosotros/"'), "enlaces internos a /es/");
 assert.ok(eh.includes('href="/blog/"'), "el blog sigue en portugués");
 assert.equal(eh.match(/rel="canonical" href="([^"]+)"/)[1], "https://gasparottoviajes.com/es/", "canonical española");
-assert.ok(eh.includes('hreflang="es-AR" href="https://gasparottoviajes.com/es/"') && eh.includes('hreflang="pt-BR" href="https://gasparottoviajes.com/"'));
+assert.ok(eh.includes('hreflang="es" href="https://gasparottoviajes.com/es/"') && eh.includes('hreflang="pt-BR" href="https://gasparottoviajes.com/"'));
 assert.ok(/class="gv-lang"/.test(eh) && /href="\/" lang="pt-BR"/.test(eh) && /lang="es" aria-current="true"/.test(eh), "banderita: portugués y español, español marcado");
 assert.ok(!eh.includes("<!--LANG_SWITCH"), "sin marcadores sueltos");
 const ptHome = await (await ask("/")).text();
-assert.ok(/href="\/es\/" lang="es"/.test(ptHome) && ptHome.includes('hreflang="es-AR" href="https://gasparottoviajes.com/es/"'), "la portada portuguesa ofrece la española");
+assert.ok(/href="\/es\/" lang="es"/.test(ptHome) && ptHome.includes('hreflang="es" href="https://gasparottoviajes.com/es/"'), "la portada portuguesa ofrece la española");
 const esList = await ask("/es/paquetes/");
 assert.equal(esList.status, 200);
 const el = await esList.text();
@@ -222,7 +222,7 @@ const nh = await enHome.text();
 assert.ok(nh.includes("Home in English") && nh.includes('lang="en"'), "fragmento y documento en inglés");
 assert.ok(nh.includes('href="/en/paquetes/categoria/delta/"') && nh.includes('href="/en/nosotros/"'), "enlaces internos a /en/");
 assert.equal(nh.match(/rel="canonical" href="([^"]+)"/)[1], "https://gasparottoviajes.com/en/", "canonical inglesa");
-assert.ok(nh.includes('hreflang="en-US" href="https://gasparottoviajes.com/en/"') && nh.includes('hreflang="es-AR" href="https://gasparottoviajes.com/es/"'));
+assert.ok(nh.includes('hreflang="en" href="https://gasparottoviajes.com/en/"') && nh.includes('hreflang="es" href="https://gasparottoviajes.com/es/"'));
 assert.ok(/lang="en" aria-current="true"/.test(nh) && /href="\/es\/" lang="es"/.test(nh), "banderita con los tres idiomas, inglés marcado");
 const enList = await (await ask("/en/paquetes/")).text();
 assert.ok(enList.includes("Tigre in one day") && enList.includes('href="/en/paquetes/tigre-in-one-day/"'), "tarjeta en inglés");
@@ -234,7 +234,7 @@ const toEn = await ask("/en/paquetes/tigre-dia/");
 assert.equal(toEn.status, 301);
 assert.ok(toEn.headers.get("location").endsWith("/en/paquetes/tigre-in-one-day/"), "slug portugués bajo /en/ → su traducción");
 const ptF2 = await (await ask("/paquetes/tigre-dia/")).text();
-assert.ok(/href="\/en\/paquetes\/tigre-in-one-day\/" lang="en"/.test(ptF2) && ptF2.includes('hreflang="en-US"'), "la ficha portuguesa ofrece la inglesa");
+assert.ok(/href="\/en\/paquetes\/tigre-in-one-day\/" lang="en"/.test(ptF2) && ptF2.includes('hreflang="en"'), "la ficha portuguesa ofrece la inglesa");
 const smEn = await (await ask("/sitemap.xml")).text();
 assert.ok(smEn.includes("https://gasparottoviajes.com/en/</loc>") && smEn.includes("https://gasparottoviajes.com/en/paquetes/tigre-in-one-day/</loc>"), "páginas y fichas en inglés en el sitemap");
 console.log("✓ sitio en inglés: portada, listados y fichas en /en/, formulario en inglés, banderita, hreflang y sitemap");

@@ -3,7 +3,7 @@
 export const PT = "pt-BR", ES = "es", EN = "en";
 // Idiomas con traducción (prefijo de URL = código). Para sumar otro idioma: agregarlo acá, en HREFLANG y en los textos de render.js / blog.js / html.js.
 export const TRANSLATED = [ES, EN];
-const HREFLANG = { [PT]: "pt-BR", [ES]: "es-AR", [EN]: "en-US" };
+const HREFLANG = { [PT]: "pt-BR", [ES]: "es", [EN]: "en" }; // sin país: la versión en español es para todo hispanohablante, no solo Argentina
 
 // Separa el prefijo de idioma: /es/paquetes/x/ → { lang: "es", path: "/paquetes/x/" } · /en/blog/x/ → { lang: "en", path: "/blog/x/" }
 export function splitLang(pathname) {

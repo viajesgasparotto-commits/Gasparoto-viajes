@@ -40,6 +40,16 @@ export function qtyTable(p, option = "") {
   return t.size ? t : null;
 }
 
+// Precio que es el total y no por persona: la tabla cobra lo mismo por 1 que por 2 o más (ej. un transfer de R$ 145 hasta 4 pasajeros).
+// Devuelve hasta cuántas personas vale ese precio, o 0 si es por persona.
+export function flatUpTo(p) {
+  const t = qtyTable(p), c = priceCents(p && p.price);
+  if (!t || !c) return 0;
+  let n = 0;
+  while (t.get(n + 1)?.cents === c) n++;
+  return n >= 2 ? n : 0;
+}
+
 export function normMeta(raw) {
   let m = {};
   try { m = typeof raw === "string" ? JSON.parse(raw || "{}") : raw || {}; } catch { m = {}; }
@@ -220,7 +230,8 @@ export function fichaHtml(p, incl, L, polsIn = null) {
     : "";
 
   // Tabla de opciones
-  const tb = table.length > 1
+  // Con una sola fila y el precio ya a la vista, la tabla no suma nada (y varias decían "Consultar" en productos con precio).
+  const tb = table.length > (p.price ? 2 : 1)
     ? `<section data-fx="up" class="mt-16"><h2 class="${H2}">${esc(L.options)}</h2><div class="${SCROLLER}" tabindex="0" role="region" aria-label="${esc(L.optionsAria)}"><table class="w-full min-w-[32rem] border-collapse text-left text-[0.95rem]"><thead><tr>${table[0].map((h) => `<th scope="col" class="bg-night px-4 py-3 text-left text-sm font-semibold text-white">${esc(h)}</th>`).join("")}</tr></thead><tbody>${table.slice(1).map((r) => `<tr class="border-t border-ink/10">${r.map((c, i) => i ? `<td class="px-4 py-3 text-ink">${esc(c)}</td>` : `<th scope="row" class="px-4 py-3 text-left font-semibold text-ink">${esc(c)}</th>`).join("")}</tr>`).join("")}</tbody></table></div></section>`
     : "";
 

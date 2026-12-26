@@ -1,6 +1,6 @@
 // Home in English (/en/). Same structure as home.ts (Portuguese). To change the English home texts, edit only this file.
 export const meta = {
-  title: "Gasparotto Viajes | Tango, city tours and day trips in Buenos Aires",
+  title: "Gasparotto Viajes | Tango shows and tours in Buenos Aires",
   description:
     "Book tango shows, city tours, the Tigre Delta and day trips in Buenos Aires online, with support on WhatsApp. A Buenos Aires travel agency since 2006.",
 };

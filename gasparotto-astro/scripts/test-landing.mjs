@@ -46,3 +46,13 @@ const got = new Set(); let tigre = "";
 for (const { slug: s } of db.prepare("SELECT slug FROM posts").all()) { const h = (await page(`/blog/${s}/`)).h, rel = [...h.slice(h.indexOf("</article>")).matchAll(/href="\/blog\/([\w-]+)\/"/g)].map((m) => m[1]); assert.ok(!rel.includes(s)); rel.forEach((x) => got.add(x)); if (s === "onde-comer-em-tigre") tigre = rel.join(" "); }
 assert.ok(/barco/.test(tigre) && /frutos/.test(tigre), "las parecidas primero: " + tigre); assert.equal(got.size, T.length, "ninguna nota queda sin enlaces");
 console.log("✓ relacionadas por tema y sin notas huérfanas");
+
+// 4) Precio total (no por persona): un transfer que cobra lo mismo de 1 a 4 pasajeros no puede decir "por pessoa"
+await call("POST", "packages", { title: "Transfer Ezeiza", category: "paseos", price: "R$ 145", published: 1, content: "<p>x</p>", price_old: "R$ 200", meta: JSON.stringify({ kind: "servicio", qty: [["1", "R$ 145"], ["2", "R$ 145"], ["3", "R$ 145"], ["4", "R$ 145"], ["5", "R$ 205"]], table: [["Opção", "Preço"], ["Única", "Consultar"]] }) });
+await call("POST", "packages", { title: "Dois por um", category: "paseos", price: "R$ 200", published: 1, content: "<p>x</p>", price_old: "", meta: JSON.stringify({ kind: "servicio", qty: [["1", "R$ 400"], ["2", "R$ 400"]] }) });
+const s4 = (id) => db.prepare("SELECT slug FROM packages ORDER BY id DESC LIMIT 1 OFFSET ?").get(id).slug;
+r = await page(`/paquetes/${s4(1)}/`); assert.ok(r.h.includes("total, até 4 pessoas"), "dice que es el total"); assert.ok(!r.h.includes(">Consultar</td>"), "sin tabla 'Consultar' cuando ya hay precio");
+r = await page(`/paquetes/${s4(0)}/`); assert.ok(!r.h.includes("total, até"), "un 2x1 sigue siendo por persona");
+r = await page("/blog/categoria/vieja/pagina/3/"); assert.equal(r.status, 404); db.prepare("INSERT INTO redirects (from_path, to_path) VALUES ('/blog/categoria/vieja/', '/blog/categoria/tips/')").run();
+r = await page("/blog/categoria/vieja/pagina/3/"); assert.equal(r.status, 301); assert.ok(r.to.endsWith("/blog/categoria/tips/"));
+console.log("✓ precio total bien rotulado, tablas sin 'Consultar' y páginas de categorías renombradas");

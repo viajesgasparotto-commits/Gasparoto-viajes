@@ -2,7 +2,7 @@
 import { BRAND, LANG, parsePrice } from "./seo.js";
 import { pick } from "./i18n.js";
 
-import { hoursOf, cardFacts, kindOf, optionsOf, partsOf, parseMeta, timesOf } from "./ficha.js";
+import { flatUpTo, hoursOf, cardFacts, kindOf, optionsOf, partsOf, parseMeta, timesOf } from "./ficha.js";
 export const esc = (s = "") =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -174,11 +174,17 @@ export const listShell = (h1, lead, inner) =>
 // Grilla común de tarjetas (paquetes y blog).
 export const CARD_GRID = "grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-x-8 gap-y-14";
 
+// Qué cubre el precio: el texto del panel si lo hay; si el precio es el total, "até 4 pessoas"; si no, "por pessoa".
+export const unitLabel = (p, L) => {
+  const own = parseMeta(p.meta).unit_lbl, n = own ? 0 : flatUpTo(p);
+  return own || (n ? pick(L.lang, `total, até ${n} pessoas`, `total, hasta ${n} personas`, `total, up to ${n} people`) : L.perPerson);
+};
+
 // Precio de un paquete (tarjeta y ficha). big = versión grande de la ficha; dark = sobre fondo oscuro.
 export function priceHtml(p, L, big = false, dark = false) {
   const main = dark ? "text-white" : "text-primary", soft = dark ? "text-white/70" : "text-mute";
   if (!p.price) return `<p class="m-0"><strong class="font-display ${big ? "text-3xl" : "text-lg"} font-semibold leading-tight ${main}">${esc(L.askPrice)}</strong></p>`;
-  return `<p class="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span class="text-sm ${soft}">${esc(L.from)}</span>${p.price_old ? `<s class="${big ? "text-base" : "text-sm"} ${soft}">${esc(p.price_old)}</s>` : ""}<strong class="font-display ${big ? "text-4xl" : "text-[1.65rem]"} font-semibold leading-none ${main}">${esc(p.price)}</strong><span class="text-sm ${soft}">${esc(parseMeta(p.meta).unit_lbl || L.perPerson)}</span></p>`;
+  return `<p class="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span class="text-sm ${soft}">${esc(L.from)}</span>${p.price_old ? `<s class="${big ? "text-base" : "text-sm"} ${soft}">${esc(p.price_old)}</s>` : ""}<strong class="font-display ${big ? "text-4xl" : "text-[1.65rem]"} font-semibold leading-none ${main}">${esc(p.price)}</strong><span class="text-sm ${soft}">${esc(unitLabel(p, L))}</span></p>`;
 }
 
 // Textos de paquetes / servicios (es · pt-BR · en).
@@ -214,7 +220,7 @@ export function pkgCard(p, wa, L, i = 0) {
   const best = parseMeta(p.meta).best ? `<span class="inline-flex items-center gap-1 rounded-full bg-ok px-3 py-1.5 text-[0.75rem] font-bold uppercase leading-none tracking-[0.06em] text-white shadow-sm">★ ${esc(pick(L.lang, "Melhor preço", "Mejor precio", "Best price"))}</span>` : "";
   const sale = pct ? `<span class="rounded-full bg-accent px-3 py-1.5 text-[0.8125rem] font-bold leading-none text-white shadow-sm">-${pct}%</span>` : "";
   const img = p.image
-    ? `<div class="tw-pkg-img relative overflow-hidden rounded-xl bg-mist"><img loading="lazy" alt="${esc(p.image_alt || p.title)}" src="${esc(p.image)}" class="block aspect-[4/3] w-full object-cover transition duration-700 ease-soft group-hover:scale-[1.04]"><div class="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2"><span class="flex flex-wrap gap-1.5">${best}${kindTag}</span>${sale}</div></div>`
+    ? `<div class="tw-pkg-img relative overflow-hidden rounded-xl bg-mist"><img loading="lazy" decoding="async" width="800" height="600" alt="${esc(p.image_alt || p.title)}" src="${esc(p.image)}" class="block aspect-[4/3] w-full object-cover transition duration-700 ease-soft group-hover:scale-[1.04]"><div class="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2"><span class="flex flex-wrap gap-1.5">${best}${kindTag}</span>${sale}</div></div>`
     : "";
   const facts = cardFacts(p);
   const dur = (() => { const r = (parseMeta(p.meta).facts || []).find((x) => /duraci/i.test(x[0])); return r ? `<span class="inline-flex items-center gap-1.5">${CLOCK}<span>${esc(r[1])}</span></span>` : ""; })();
@@ -278,7 +284,7 @@ export function kindSwitch(base, kinds, active, L) {
 // Bloque de una lista de paquetes: título opcional + chips/filtros + grilla de tarjetas.
 export function pkgSection(pkgs, chips, wa, L, title = "") {
   const cards = pkgs.map((p, i) => pkgCard(p, wa(p), L, i)).join("");
-  return `<div>${title ? `<h2 class="m-0 mb-8 font-display text-h3 font-semibold text-ink">${esc(title)}</h2>` : ""}${chips}${cards ? `<div class="${CARD_GRID}">${cards}</div>` : `<p class="m-0 py-10 text-center text-mute">${esc(L.empty)}</p>`}</div>`;
+  return `<div>${title ? `<h2 class="m-0 mb-8 font-display text-h3 font-semibold text-ink">${esc(title)}</h2>` : `<h2 class="sr-only">${esc(pick(L.lang, "Opções", "Opciones", "Options"))}</h2>`}${chips}${cards ? `<div class="${CARD_GRID}">${cards}</div>` : `<p class="m-0 py-10 text-center text-mute">${esc(L.empty)}</p>`}</div>`;
 }
 
 // Fotos subidas (/media/) en varios tamaños: el celular baja la de 480 u 800 px en vez de la de 1200 (PageSpeed: ~700 KB menos por ficha).

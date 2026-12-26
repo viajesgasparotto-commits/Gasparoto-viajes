@@ -1,6 +1,6 @@
 // Contenido de /es/nosotros/ (español). Misma estructura que nosotros.ts (portugués).
 export const meta = {
-  title: "Nosotros | Agencia de viajes en Buenos Aires desde 2006 | {{BRAND}}",
+  title: "{{BRAND}}: agencia en Buenos Aires desde 2006",
   description: "Conocé {{BRAND}}: agencia de viajes en Buenos Aires desde 2006. Mario Gasparotto, fundador, y un equipo que acompaña cada viaje.",
 };
 export const hero = {

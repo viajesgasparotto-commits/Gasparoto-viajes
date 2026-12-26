@@ -5,7 +5,7 @@ import CtaBand from "../../components/CtaBand.astro";
 import { metaComment } from "../../lib/meta";
 
 const meta = {
-  title: "Como reservar passeios e shows em Buenos Aires | {{BRAND}}",
+  title: "Como reservar passeios e shows em Buenos Aires",
   description: "Reserve tango, city tour e passeios em Buenos Aires em três passos: escolha a data e as pessoas, garanta o seu lugar e confirme pelo WhatsApp com a {{BRAND}}.",
 };
 const steps = [
@@ -21,7 +21,7 @@ const steps = [
     {steps.map((s, i) => (
       <li data-fx="up" data-fx-delay={i * 0.1} class="border-t-2 border-primary pt-6">
         <p class="m-0 font-display text-6xl font-semibold leading-none text-accent">{s.n}</p>
-        <h3 class="m-0 mt-6 font-display text-h3 font-semibold text-ink">{s.title}</h3>
+        <h2 class="m-0 mt-6 font-display text-h3 font-semibold text-ink">{s.title}</h2>
         <p class="m-0 mt-3 max-w-xs leading-relaxed text-mute">{s.text}</p>
         {s.link && <a href={s.link.href} class="tw-link mt-6 inline-block font-semibold text-primary">{s.link.label}</a>}
       </li>

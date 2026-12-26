@@ -20,7 +20,7 @@ assert.deepEqual(splitLang("/blog/x/"), { lang: PT, path: "/blog/x/" });
 assert.equal(langPathOf(EN, "/blog/x/"), "/en/blog/x/");
 assert.equal(langPathOf(PT, "/blog/x/"), "/blog/x/");
 const tags = alternateLinks("https://s.test", [{ lang: PT, path: "/a/" }, { lang: ES, path: "/es/a/" }, { lang: EN, path: "/en/a/" }]);
-assert.ok(tags.includes('hreflang="en-US" href="https://s.test/en/a/"') && tags.includes('hreflang="x-default" href="https://s.test/a/"'));
+assert.ok(tags.includes('hreflang="en" href="https://s.test/en/a/"') && tags.includes('hreflang="x-default" href="https://s.test/a/"'));
 console.log("✓ idioma: prefijos /es/ y /en/, hreflang en-US y x-default");
 
 assert.equal(slugify("¿Qué ver en Buenos Aires? Guía 2026"), "que-ver-en-buenos-aires-guia-2026");
@@ -155,8 +155,8 @@ assert.ok(enH.includes('<html lang="en">'), "idioma del documento");
 assert.ok(enH.includes("See the") && enH.includes("Tips") && !enH.includes("Veja o"), "texto en inglés, sin portugués");
 assert.ok(enH.includes("English summary"), "bajada en inglés");
 assert.ok(enH.includes('rel="canonical" href="https://gasparottoviajes.com/en/blog/itinerary-in-buenos-aires/"'), "canonical inglesa");
-assert.ok(enH.includes('hreflang="en-US" href="https://gasparottoviajes.com/en/blog/itinerary-in-buenos-aires/"'));
-assert.ok(enH.includes('hreflang="es-AR" href="https://gasparottoviajes.com/es/blog/itinerario-en-buenos-aires/"'));
+assert.ok(enH.includes('hreflang="en" href="https://gasparottoviajes.com/en/blog/itinerary-in-buenos-aires/"'));
+assert.ok(enH.includes('hreflang="es" href="https://gasparottoviajes.com/es/blog/itinerario-en-buenos-aires/"'));
 assert.ok(enH.includes('hreflang="pt-BR" href="https://gasparottoviajes.com/blog/roteiro-buenos-aires/"'));
 assert.ok(enH.includes('hreflang="x-default" href="https://gasparottoviajes.com/blog/roteiro-buenos-aires/"'));
 assert.ok(enH.includes('property="og:locale" content="en_US"'));
@@ -167,10 +167,10 @@ assert.ok(enH.includes('class="gvb-dato"'), "se conservan las clases del panel")
 assert.ok(!enH.includes("Keep reading") && !enH.includes("Live what you just read"), "sin notas ni paquetes en portugués dentro de la página en inglés");
 assert.ok(enH.includes("Packages") && enH.includes("Autonomous City"), "cabecera y pie en inglés");
 const esH = await (await ask("/es/blog/itinerario-en-buenos-aires/")).text();
-assert.ok(esH.includes("Mirá el") && esH.includes('lang="es"') && esH.includes('hreflang="en-US"'), "la versión española también anuncia la inglesa");
+assert.ok(esH.includes("Mirá el") && esH.includes('lang="es"') && esH.includes('hreflang="en"'), "la versión española también anuncia la inglesa");
 assert.ok(esH.includes("Consejos de viaje"), "categoría en español");
 const ptH = await (await ask("/blog/roteiro-buenos-aires/")).text();
-assert.ok(ptH.includes("Veja o") && ptH.includes('hreflang="en-US" href="https://gasparottoviajes.com/en/blog/itinerary-in-buenos-aires/"') && ptH.includes('hreflang="es-AR"'), "la portuguesa anuncia las dos");
+assert.ok(ptH.includes("Veja o") && ptH.includes('hreflang="en" href="https://gasparottoviajes.com/en/blog/itinerary-in-buenos-aires/"') && ptH.includes('hreflang="es"'), "la portuguesa anuncia las dos");
 assert.ok(ptH.includes("Dicas de viagem") || !ptH.includes("Travel tips"), "la portuguesa conserva su categoría");
 assert.equal((await ask("/en/blog/roteiro-buenos-aires/")).status, 404, "slug portugués bajo /en/ no existe");
 assert.equal((await ask("/en/blog/")).status, 404, "listado en inglés todavía no existe");
@@ -185,7 +185,7 @@ console.log("✓ /en/ y /es/: artículo traducido con canonical propia, hreflang
 // ---- sitemap ----
 const sm = await (await ask("/sitemap.xml")).text();
 for (const loc of ["/blog/roteiro-buenos-aires/", "/es/blog/itinerario-en-buenos-aires/", "/en/blog/itinerary-in-buenos-aires/"]) assert.ok(sm.includes(`<loc>${SITE}${loc}</loc>`), "sitemap: " + loc);
-assert.ok(sm.includes('hreflang="en-US" href="https://gasparottoviajes.com/en/blog/itinerary-in-buenos-aires/"/>'));
+assert.ok(sm.includes('hreflang="en" href="https://gasparottoviajes.com/en/blog/itinerary-in-buenos-aires/"/>'));
 assert.ok(!sm.includes("/en/blog/tango-tips/"), "lo que no está publicado no entra");
 console.log("✓ sitemap: las tres versiones con sus alternativas");
 
@@ -211,7 +211,7 @@ assert.equal((await apiCall("GET", "translations?kind=posts&ref=2", null, cookie
 assert.equal((await apiCall("DELETE", "translations?kind=posts&ref=1&lang=en", null, cookie)).status, 200);
 assert.equal((await ask("/en/blog/itinerary-in-buenos-aires/")).status, 404);
 assert.equal((await ask("/es/blog/itinerario-en-buenos-aires/")).status, 200, "el español sigue");
-assert.ok(!(await (await ask("/blog/roteiro-buenos-aires/")).text()).includes("en-US"), "la portuguesa deja de anunciar la inglesa");
+assert.ok(!(await (await ask("/blog/roteiro-buenos-aires/")).text()).includes('hreflang="en"'), "la portuguesa deja de anunciar la inglesa");
 assert.equal((await apiCall("DELETE", "translations?kind=posts&ref=1&lang=en", null, cookie)).status, 404);
 const hist = env.DB._raw.prepare("SELECT detail FROM activity WHERE entity='traducción'").all().map((x) => x.detail);
 assert.ok(hist.some((d) => d.startsWith("en · ")), "el historial indica el idioma inglés");

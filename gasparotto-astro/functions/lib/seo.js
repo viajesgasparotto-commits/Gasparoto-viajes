@@ -236,7 +236,7 @@ export function packageSeo(p, { kindLabel = "", catLabel = "", priceTxt = "", la
   return { title, desc };
 }
 
-export function packageLd(env, p, { url, desc, image, listing, lang, times = [], kind = "", options = [] }) {
+export function packageLd(env, p, { url, desc, image, images = [], listing, lang, times = [], kind = "", options = [] }) {
   const isService = kind === "servicio";
   const price = parsePrice(p.price);
   // Con 2 o más opciones con precio: AggregateOffer (precio mínimo y máximo) con una Offer por opción.
@@ -254,7 +254,7 @@ export function packageLd(env, p, { url, desc, image, listing, lang, times = [],
         "@id": url + (isService ? "#service" : "#product"),
         name: p.title,
         description: desc,
-        ...(image ? { image: [image] } : {}),
+        ...(image ? { image: images.length ? images : [image] } : {}),
         brand: { "@type": "Brand", name: BRAND },
         ...(isService ? { provider: orgRef(env) } : {}),
         ...(listing ? { category: listing.label } : {}),

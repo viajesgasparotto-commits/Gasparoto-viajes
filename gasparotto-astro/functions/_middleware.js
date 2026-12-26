@@ -432,7 +432,8 @@ async function handlePt(ctx) {
     if (path === "/blog/" || bc || bp) {
       const c = bc && cats.find((x) => x.kind === "posts" && x.slug === bc[1]);
       if (bc && !c) {
-        const rd = (await rows(env, "SELECT to_path FROM redirects WHERE from_path=?", path))[0];
+        // También las páginas 2, 3… de una categoría renombrada: van a la primera de la nueva.
+        const rd = (await rows(env, "SELECT to_path FROM redirects WHERE from_path IN (?,?)", path, `/blog/categoria/${bc[1]}/`))[0];
         return rd ? Response.redirect(url.origin + rd.to_path, 301) : notFound(env, url);
       }
       const base = c ? `/blog/categoria/${c.slug}/` : "/blog/";

@@ -6,7 +6,7 @@ import CtaBand from "../../components/CtaBand.astro";
 import { metaComment } from "../../lib/meta";
 
 const meta = {
-  title: "How to book tours and shows in Buenos Aires | {{BRAND}}",
+  title: "How to book tours and shows in Buenos Aires",
   description: "Book tango, city tours and day trips in Buenos Aires in three steps: choose the date and people, secure your spot and confirm with {{BRAND}}.",
 };
 const steps = [
@@ -22,7 +22,7 @@ const steps = [
     {steps.map((s, i) => (
       <li data-fx="up" data-fx-delay={i * 0.1} class="border-t-2 border-primary pt-6">
         <p class="m-0 font-display text-6xl font-semibold leading-none text-accent">{s.n}</p>
-        <h3 class="m-0 mt-6 font-display text-h3 font-semibold text-ink">{s.title}</h3>
+        <h2 class="m-0 mt-6 font-display text-h3 font-semibold text-ink">{s.title}</h2>
         <p class="m-0 mt-3 max-w-xs leading-relaxed text-mute">{s.text}</p>
         {s.link && <a href={s.link.href} class="tw-link mt-6 inline-block font-semibold text-primary">{s.link.label}</a>}
       </li>

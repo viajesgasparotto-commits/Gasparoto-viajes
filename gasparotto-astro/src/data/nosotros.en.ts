@@ -1,6 +1,6 @@
 // Content of /en/nosotros/ (English). Same structure as nosotros.ts (Portuguese).
 export const meta = {
-  title: "About us | Buenos Aires travel agency since 2006 | {{BRAND}}",
+  title: "{{BRAND}}: Buenos Aires travel agency since 2006",
   description: "Meet {{BRAND}}: a travel agency in Buenos Aires since 2006. Mario Gasparotto, founder, and a team that supports every trip.",
 };
 export const hero = {

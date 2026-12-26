@@ -67,6 +67,10 @@ export const SITE = {
     "/activities/paquetes-buenos-aires": "/paquetes/categoria/paquetes-de-viaje-buenos-aires/",
     "/activities/*": "/paquetes/",
     "/contact-us": "/contacto/",
+    // Direcciones que Google todavía busca (Search Console › Páginas › 404).
+    "/paquetes/palacio-tango-tigre-clasico": "/paquetes/pacote-classico/",
+    "/blog/buenos-aires-city-tour-tango-oferta": "/blog/pacote-buenos-aires-city-tour-tango-jantar/",
+    "/la-importancia-de-planificar-tu-viaje-con-anticipacion-ahorrar-mas-y-disfrutar-mejor": "/blog/",
     "/category/*": "/blog/",
     "/author/*": "/blog/",
   },

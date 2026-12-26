@@ -28,7 +28,7 @@ const { meta, hero, quote, history, values, founder, team, cta } = d;
       {history.items.map((h, i) => (
         <li data-fx="up" data-fx-delay={i * 0.1} class="border-t-2 border-primary pt-6">
           <span class="font-display text-6xl font-semibold leading-none text-accent">{h.year}</span>
-          <h3 class="m-0 mt-6 font-display text-h3 font-semibold text-ink">{h.title}</h3>
+          <h2 class="m-0 mt-6 font-display text-h3 font-semibold text-ink">{h.title}</h2>
           <p class="m-0 mt-2 leading-relaxed text-mute">{h.text}</p>
         </li>
       ))}
@@ -43,7 +43,7 @@ const { meta, hero, quote, history, values, founder, team, cta } = d;
     <div class="mt-6 grid gap-12 md:grid-cols-3 md:gap-10">
       {values.items.map((v, i) => (
         <article data-fx="up" data-fx-delay={i * 0.1} class="border-t-2 border-ink pt-6">
-          <h3 class="m-0 font-display text-h3 font-semibold text-ink">{v.title}</h3>
+          <h2 class="m-0 font-display text-h3 font-semibold text-ink">{v.title}</h2>
           <p class="m-0 mt-3 leading-relaxed text-mute">{v.text}</p>
         </article>
       ))}

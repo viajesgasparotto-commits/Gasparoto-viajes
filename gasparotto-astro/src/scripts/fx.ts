@@ -1,7 +1,7 @@
 // Guion de la portada: 1) el título sube línea por línea (data-line), 2) el resto del hero entra,
 //   3) al bajar: la línea de "Cómo reservar" se rellena con el scroll (data-timeline) y la foto del fundador se descubre (data-wipe).
 // Animaciones del sitio con Motion (https://motion.dev). Se cargan en todas las páginas desde render.js.
-// Marcado en el HTML:  data-fx="hero"  → entrada escalonada al cargar
+// Marcado en el HTML:  data-fx="hero"  → se desliza al cargar (lo hace tw.css, no este archivo)
 //                      data-fx="up"    → aparece al entrar en pantalla (data-fx-delay="0.1" opcional)
 //                      data-parallax="-80" en un hijo de [data-hero] → se desplaza con el scroll
 import { animate, inView, scroll, stagger } from "motion";
@@ -102,13 +102,9 @@ function init() {
   leadForm();
   article();
   if (reduce) return; // sin movimiento: lo de abajo no corre
-  // 1) Título por líneas (solo la portada) y 2) el resto del hero, que espera a que el título haya subido.
+  // Título por líneas (solo la portada). El resto de la primera pantalla (data-fx="hero") se anima con CSS, sin esperar a este archivo.
   const lines = document.querySelectorAll<HTMLElement>("[data-line]");
   if (lines.length) animate(lines, { y: ["105%", "0%"] }, { duration: 1, ease, delay: stagger(0.12, { startDelay: 0.1 }) });
-  const hero = document.querySelectorAll<HTMLElement>('[data-fx="hero"]');
-  if (hero.length) {
-    animate(hero, { opacity: [0, 1], y: [28, 0] }, { duration: 0.9, ease, delay: stagger(0.09, { startDelay: lines.length ? 0.45 : 0.08 }) });
-  }
 
   // 3a) Línea de tiempo: se rellena a medida que se baja por la sección (en móvil vertical, en escritorio horizontal).
   document.querySelectorAll<HTMLElement>("[data-timeline]").forEach((tl) => {

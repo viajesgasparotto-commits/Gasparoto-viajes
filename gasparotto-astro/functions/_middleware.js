@@ -9,7 +9,7 @@ import { SITE, legacyTarget, staticRedirect } from "./lib/site.js";
 import { renderPage, initLayout, stubShell, postCardHtml, waUrl, tr, stripTags, postDay, langOf } from "./lib/render.js";
 import { blogText, blogIndexBody, postBody, authorBody, catIn, searchBody } from "./lib/blog.js";
 import { peopleFor, authorBySlug } from "./lib/autores.js";
-import { memoize, edgeGet, edgePut, edgeable, purge, setOrigin, sharedTick } from "./lib/edge.js";
+import { memoize, edgeGet, edgePut, edgeDrop, edgeable, purge, setOrigin, sharedTick } from "./lib/edge.js";
 import { restoreExpired } from "./lib/ofertas.js";
 import { CLIENTES_PATH, PHOTOS_SQL, clientesBody, clientesStrip, clientesText } from "./lib/clientes.js";
 import { ensureSchema } from "./lib/schema.js";
@@ -495,12 +495,18 @@ export async function onRequest(ctx) {
   setOrigin(url0.origin);
   ctx.stat = {};
   await offersTick(ctx.env, url0.origin);
-  // Páginas públicas de contenido: si hay copia reciente (60 s) se sirve sin tocar D1; si no, se arma y se guarda.
+  // Páginas públicas de contenido: si hay copia reciente se sirve sin tocar D1; si no, se arma y se guarda (tiempos en edge.js).
   // El caché se arma por ruta: las páginas con query (buscador, ?categoria=, ?tipo=) se arman siempre; los parámetros de
   // anuncios (?fbclid=, ?utm_…) no cuentan, porque no cambian la página.
   const edge = edgeable(ctx.request, url0);
-  let res = edge ? await edgeGet(url0) : null;
-  if (res) { res = new Response(res.body, res); res.headers.set("cache-control", NO_CACHE); res.headers.set("x-edge-cache", "HIT"); }
+  const saved = edge ? await edgeGet(url0) : null;
+  let res = saved && saved.res;
+  if (res) {
+    // Copia vencida hace poco: se entrega igual y se renueva por detrás (una vez, no una por visita).
+    if (saved.stale && ctx.waitUntil && await sharedTick("renovar-" + url0.pathname, 30e3)) ctx.waitUntil(
+      handle({ ...ctx, stat: {}, waitUntil: ctx.waitUntil.bind(ctx) }).then((r) => (r.status === 200 ? edgePut(url0, r) : edgeDrop(url0))).catch((e) => console.error("renovar:", e?.message)));
+    res = new Response(res.body, res); res.headers.set("cache-control", NO_CACHE); res.headers.set("x-edge-cache", saved.stale ? "STALE" : "HIT"); res.headers.delete("x-edge-at");
+  }
   else {
     res = await handle(ctx);
     if (edge && res.status === 200) { const job = edgePut(url0, res); if (ctx.waitUntil) ctx.waitUntil(job); else await job; }

@@ -8,6 +8,8 @@ globalThis.caches = { default: {
   match: async (r) => { const x = store.get(r.url); return x ? new Response(x.body, { status: x.status, headers: x.headers }) : undefined; },
   put: async (r, res) => { store.set(r.url, { body: await res.text(), status: res.status, headers: [...res.headers] }); },
   delete: async (r) => store.delete(r.url) } };
+const { BUILD } = await import("../functions/lib/assets-version.js");
+const K = (p) => `https://x.test/__cache/${BUILD}${p}`; // clave de una página guardada
 const { onRequest } = await import("../functions/_middleware.js");
 const { onRequest: api } = await import("../functions/api/[[path]].js");
 const { ensureSchema } = await import("../functions/lib/schema.js");
@@ -38,14 +40,14 @@ console.log("✓ conteo guardado: /blog/pagina/2/ y /3/ hicieron", queries - a, 
 // Panel: guardar una entrada limpia el caché
 const login = await api({ request: new Request("https://x.test/api/login", { method: "POST", headers: { "content-type": "application/json", origin: "https://x.test", "sec-fetch-site": "same-origin" }, body: JSON.stringify({ password: "clave-general-123" }) }), env, params: { path: ["login"] } });
 const ck = (login.headers.get("set-cookie") || "").match(/gv_admin=[\w.]+/)?.[0]; assert.ok(ck, "login");
-assert.ok(store.has("https://x.test/blog/n5/")); 
+assert.ok(store.has(K("/blog/n5/"))); 
 const up = await api({ request: new Request("https://x.test/api/posts/5", { method: "PUT", headers: { "content-type": "application/json", cookie: ck, origin: "https://x.test", "sec-fetch-site": "same-origin" }, body: JSON.stringify({ slug: "n5", title: "Nota 5 editada", content: "<p>nuevo</p>", category: slug, published: 1 }) }), env, params: { path: ["posts", "5"] } });
 console.log("PUT", up.status);
-assert.ok(!store.has("https://x.test/blog/n5/"), "la página editada se limpió del caché");
+assert.ok(!store.has(K("/blog/n5/")), "la página editada se limpió del caché");
 r = await get("/blog/n5/"); assert.equal(r.headers.get("x-edge-cache"), null); assert.match(await r.text(), /Nota 5 editada/);
 console.log("✓ al editar en el panel, la entrada se ve nueva de inmediato");
 r = await get("/blog/pagina/4/"); assert.equal(r.status, 404); console.log("✓ página inexistente sigue dando 404 y no se guarda");
-assert.ok(!store.has("https://x.test/blog/pagina/4/"));
+assert.ok(!store.has(K("/blog/pagina/4/")));
 // A/B de la portada: la visita queda contada con su variante (antes se guardaba sin variante y el panel mostraba 0 visitas por variante).
 const ga = (ck) => onRequest({ request: new Request("https://x.test/", { headers: { "user-agent": "Mozilla/5.0", cookie: ck } }), env, next: async () => new Response("n", { status: 404 }) });
 r = await ga("gv_ab=b"); assert.equal(r.status, 200); await ga("gv_ab=a"); await ga("gv_ab=b"); await new Promise((ok) => setTimeout(ok, 20));
@@ -89,4 +91,23 @@ console.log("✓ portada: cada visita se cuenta con su variante del A/B");
   await g(); clearMemo(); await g(); assert.equal(m, 2, "un resultado vacío no se guarda");
   assert.equal(await sharedTick("t1", 60e3), true); assert.equal(await sharedTick("t1", 60e3), false);
   console.log("✓ lecturas compartidas entre instancias (y se limpian al guardar); tareas por minuto una sola vez por datacenter");
+}
+
+// Copia vencida: la nota se entrega al instante y se renueva por detrás; un producto vencido (precio) se arma de nuevo; una nota despublicada se borra.
+{
+  const jobs = [], ask = async (p) => { const x = await onRequest({ request: new Request("https://x.test" + p, { headers: { "user-agent": "Mozilla/5.0" } }), env, next: async () => new Response("n", { status: 404 }), waitUntil: (j) => jobs.push(j) }); const h = await x.text(); await Promise.allSettled(jobs.splice(0)); return { e: x.headers.get("x-edge-cache"), at: x.headers.get("x-edge-at"), s: x.status, h }; };
+  const vencer = (p, s) => { const x = store.get(K(p)); x.headers = x.headers.map(([k, v]) => [k, k === "x-edge-at" ? String(Date.now() - s * 1000) : v]); };
+  await ask("/blog/n9/"); assert.equal((await ask("/blog/n9/")).e, "HIT");
+  db.prepare("UPDATE posts SET title='Nota 9 nueva' WHERE slug='n9'").run(); vencer("/blog/n9/", 900);
+  let x = await ask("/blog/n9/"); assert.equal(x.e, "STALE"); assert.equal(x.at, null, "no se filtra la marca interna"); assert.ok(!x.h.includes("Nota 9 nueva"));
+  x = await ask("/blog/n9/"); assert.equal(x.e, "HIT"); assert.ok(x.h.includes("Nota 9 nueva"), "se renovó por detrás");
+  vencer("/blog/n9/", 5000); assert.equal((await ask("/blog/n9/")).e, null, "muy vieja: se arma de nuevo");
+  await ask("/paquetes/"); vencer("/paquetes/", 400); assert.equal((await ask("/paquetes/")).e, null, "un listado con precios nunca se entrega vencido");
+  await ask("/blog/n10/"); db.prepare("UPDATE posts SET published=0 WHERE slug='n10'").run(); vencer("/blog/n10/", 900);
+  await ask("/blog/n10/"); assert.equal((await ask("/blog/n10/")).s, 404, "despublicada: la copia se borra");
+  const { responsiveImgs } = await import("../functions/lib/html.js");
+  const o = responsiveImgs('<link rel="preload" as="image" href="/media/a.jpg" fetchpriority="high"><img src="/media/a.jpg">', {});
+  const [a, b] = [o.match(/imagesrcset="([^"]+)" imagesizes="([^"]+)"/), o.match(/ srcset="([^"]+)" sizes="([^"]+)"/)];
+  assert.deepEqual([a[1], a[2]], [b[1], b[2]], "el pedido anticipado y la foto eligen el mismo archivo (si no, se baja dos veces)");
+  console.log("✓ copias vencidas (notas sí, precios no) y foto principal pedida una sola vez");
 }

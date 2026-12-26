@@ -33,10 +33,11 @@ Astro (páginas fijas) + Cloudflare Pages Functions + D1 (base) + R2 (fotos) + T
 - Más detalle: `ADMIN.md`, `IA-WHATSAPP.md`, `WHITE-LABEL.md`. `ADMIN.md` conserva notas de versiones viejas; ante una duda manda el código.
 
 ## Reglas que ya costaron un error
-- **Caché compartido**: lo guardado con `memoize(..., true)` sobrevive a la publicación. Si cambia la forma de lo guardado, cambiar la clave (y la lista `SHARED` de `edge.js`). No hacerlo tiró el blog 3 minutos el 26/12/2026.
+- **Caché** (`edge.js`): todo lo guardado lleva la huella del código (`BUILD`), así una publicación no hereda datos ni páginas de la anterior. Los productos se guardan 5 minutos y las notas 10 (hasta 1 hora más se muestra la copia mientras se renueva por detrás). No guardar vencido nada que tenga precio de reserva.
 - **Procesador por visita**: Cloudflare limita el tiempo por pedido; los cálculos pesados van dentro de `memoize`, no en cada visita. Si se pasa, responde 503.
 - **D1**: cuidar las filas leídas (el plan gratuito permite 5 millones por día). Consultas con índice y resultados en caché.
 - **HTML compartido**: la página guardada es la misma para todos. Nada propio del visitante (país, moneda) en el servidor; eso va en el navegador.
+- **Primera pantalla**: nada de lo que se ve al entrar puede depender de que cargue el JavaScript (`data-fx="hero"` solo se desliza, con CSS). La foto principal se pide por adelantado con los mismos tamaños que el `<img>`.
 - **Versiones de archivos**: usar `asset("archivo.js")`; la versión se calcula sola.
 - **Moneda**: los precios se cargan en reales. La web en portugués arranca siempre en reales. Hay un solo intérprete de precios: `priceCents`.
 - **Precio total o por persona**: `unitLabel` lo resuelve; no escribir "por pessoa" a mano en una tarjeta.

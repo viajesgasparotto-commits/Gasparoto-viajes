@@ -290,12 +290,14 @@ export function pkgSection(pkgs, chips, wa, L, title = "") {
 // Fotos subidas (/media/) en varios tamaños: el celular baja la de 480 u 800 px en vez de la de 1200 (PageSpeed: ~700 KB menos por ficha).
 // Usa las transformaciones de imágenes de Cloudflare (activadas en la zona: Images → Transformations).
 // Prendido por defecto; para apagarlo, variable IMG_RESIZE=0.
-const RESIZE_W = [480, 800, 1200];
+const RESIZE_W = [480, 800, 1200], IMG_SIZES = "(max-width: 768px) 100vw, 800px";
+const srcsetOf = (src) => RESIZE_W.map((w) => `/cdn-cgi/image/width=${w},quality=80,format=auto${src} ${w}w`).join(", ");
 export function responsiveImgs(body, env) {
   if (!env || String(env.IMG_RESIZE ?? "1") === "0") return body;
   return body.replace(/<img\b([^>]*?)\ssrc="(\/media\/[^"?#]+\.(?:webp|jpe?g|png))"([^>]*)>/gi, (m, a, src, b) => {
     if (/\ssrcset=/i.test(a + b)) return m;
-    const set = RESIZE_W.map((w) => `/cdn-cgi/image/width=${w},quality=80,format=auto${src} ${w}w`).join(", ");
-    return `<img${a} src="${src}" srcset="${set}"${/\ssizes=/i.test(a + b) ? "" : ' sizes="(max-width: 768px) 100vw, 800px"'}${b}>`;
-  });
+    const set = srcsetOf(src);
+    return `<img${a} src="${src}" srcset="${set}"${/\ssizes=/i.test(a + b) ? "" : ` sizes="${IMG_SIZES}"`}${b}>`;
+  // El pedido anticipado de la foto principal tiene que ser del mismo archivo que elige el <img>: si no, el celular baja la original y además la chica.
+  }).replace(/<link rel="preload" as="image" href="(\/media\/[^"?#]+\.(?:webp|jpe?g|png))"/gi, (m, src) => `${m} imagesrcset="${srcsetOf(src)}" imagesizes="${IMG_SIZES}"`);
 }

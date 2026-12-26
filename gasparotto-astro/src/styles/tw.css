@@ -11,6 +11,7 @@
    "source(none)" evita el escaneo automático; solo se escanea lo que declaran los @source de abajo.
    ========================================================================== */
 @import "tailwindcss" source(none);
+@import "./fonts.css";
 
 @source "../../src";
 @source "../../functions";
@@ -84,7 +85,11 @@
   /* Rótulo de color bajo una foto: el recurso de los carteles de la oficina (foto + banda azul con el nombre). */
   .tw-caption { background: var(--color-primary); color: #fff; padding: 0.75rem 1.25rem; font-size: 0.9375rem; font-weight: 600; line-height: 1.35; }
 
-  .fx-on [data-fx] { opacity: 0; }
+  .fx-on [data-fx]:not([data-fx="hero"]) { opacity: 0; }
+  /* Lo de la primera pantalla se ve desde el primer instante y solo se desliza, sin esperar al JavaScript: ocultarlo hasta que cargara
+     las animaciones demoraba la foto principal 1 o 2 segundos en el celular (LCP, lo que mide Google). */
+  .fx-on [data-fx="hero"] { animation: fx-rise .7s var(--ease-soft) both; }
+  @keyframes fx-rise { from { transform: translateY(18px); } }
   .fx-on [data-line] { transform: translateY(105%); }
   .fx-on [data-wipe] { clip-path: inset(0 0 100% 0 round 0.375rem); }
   .fx-on [data-timeline-fill] { transform: scale(0); }

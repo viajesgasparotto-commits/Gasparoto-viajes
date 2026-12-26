@@ -77,7 +77,7 @@ db.prepare("INSERT INTO posts(slug,title,excerpt,content,image,category,publishe
 t = await (await get("/blog/guia-seo/")).text();
 assert.ok(t.includes('<h2 id="como-llegar">') && t.includes('<h2 id="como-llegar-2">') && t.includes('<h2 id="que-ver">') && t.includes('<h3 id="dia-1">'), "ids con el texto del título");
 assert.ok(t.includes('href="#como-llegar"') && t.includes('href="#que-ver"'), "el índice usa esos ids");
-assert.ok(t.includes('<link rel="preload" as="image" href="/media/portada.webp" fetchpriority="high">'), "precarga de la portada");
+assert.ok(t.includes('<link rel="preload" as="image" href="/media/portada.webp" imagesrcset="'), "precarga de la portada");
 assert.ok(t.includes('"isAccessibleForFree":true') && t.includes('"url":"https://x.test/blog/guia-seo/"'), "datos estructurados");
 console.log("✓ ids con el texto del título, precarga de la portada y datos estructurados");
 for (let i = 1; i <= 130; i++) db.prepare("INSERT INTO posts(slug,title,excerpt,content,category,published,created_at,publish_date) VALUES(?,?,?,?,?,1,?,?)").run("m" + i, "Masiva " + i, "x", "<p>x</p>", cat, "2025-01-01 10:00:00", "2025-01-01");

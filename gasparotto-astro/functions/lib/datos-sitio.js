@@ -16,9 +16,10 @@ const STOP = new Set("buenos aires argentina argentino argentinos argentinas par
 const temas = (s) => [...new Set(s.split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w) && !/^20\d\d$/.test(w)).map((w) => w.replace(/s$/, "")))];
 
 // Índice liviano de las notas publicadas (dirección, título, categoría y palabras del tema), del más viejo al más nuevo.
+// Si cambia la forma de lo guardado, cambiar también la clave ("postidx2"): el caché sigue teniendo lo que guardó la versión anterior.
 // Las palabras se calculan acá, una vez cada 30 min y compartidas entre instancias: hacerlo en cada visita gastaba casi todo el
 // tiempo de procesador que Cloudflare permite por pedido, y con muchas visitas juntas algunas respondían 503.
-export const postIndex = (env) => memoize("postidx", 1800e3, async () => {
+export const postIndex = (env) => memoize("postidx2", 1800e3, async () => {
   const list = await rows(env, `SELECT id,slug,title,category FROM posts WHERE published=1 AND ${LIVE} ORDER BY id`);
   const plain = foldText(list.map((x) => `${x.slug} ${x.title}`.replace(/\n/g, " ")).join("\n")).split("\n");
   return list.map((x, i) => ({ ...x, w: temas(plain[i]) }));
@@ -35,14 +36,17 @@ export async function relatedFor(env, p) {
   };
   const manual = await get(String(p.related_ids || "").split(",").map(Number).filter(Boolean).slice(0, 30)); // con 30 alcanza para saltear las que ya no están publicadas
   if (manual.length) return manual;
-  const all = await postIndex(env), mine = all.find((x) => x.id === p.id)?.w || temas(foldText(`${p.slug} ${p.title}`));
-  const rest = all.filter((x) => x.id !== p.id);
-  if (!rest.length) return [];
-  const peso = mine.map((k) => { let n = 0; for (const x of rest) if (x.w.includes(k)) n++; return n ? Math.log(1 + rest.length / n) : 0; });
-  const best = rest.map((x) => { let s = x.category === p.category ? 0.5 : 0; mine.forEach((k, i) => { if (peso[i] && x.w.includes(k)) s += peso[i]; }); return [s, x.id]; }).sort((a, b) => b[0] - a[0] || b[1] - a[1]).slice(0, 4).map((r) => r[1]);
-  const same = all.filter((x) => x.category === p.category && x.id !== p.id), next = same.find((x) => x.id > p.id) || same[0];
-  const two = best.filter((i) => i !== next?.id).slice(0, next ? 2 : 3);
-  return get(next ? [...two, next.id] : two);
+  // Las recomendadas son un agregado: si algo falla, la nota se muestra igual, sin ellas.
+  try {
+    const all = await postIndex(env), mine = all.find((x) => x.id === p.id)?.w || temas(foldText(`${p.slug} ${p.title}`));
+    const rest = all.filter((x) => x.id !== p.id);
+    if (!rest.length) return [];
+    const peso = mine.map((k) => { let n = 0; for (const x of rest) if (x.w.includes(k)) n++; return n ? Math.log(1 + rest.length / n) : 0; });
+    const best = rest.map((x) => { let s = x.category === p.category ? 0.5 : 0; mine.forEach((k, i) => { if (peso[i] && x.w.includes(k)) s += peso[i]; }); return [s, x.id]; }).sort((a, b) => b[0] - a[0] || b[1] - a[1]).slice(0, 4).map((r) => r[1]);
+    const same = all.filter((x) => x.category === p.category && x.id !== p.id), next = same.find((x) => x.id > p.id) || same[0];
+    const two = best.filter((i) => i !== next?.id).slice(0, next ? 2 : 3);
+    return get(next ? [...two, next.id] : two);
+  } catch (e) { console.error("relacionadas:", e?.message); return []; }
 }
 
 // Nota anterior (más vieja) y siguiente (más nueva) en el orden del blog. Usa el índice posts_order: una lectura por lado, sin importar cuántas notas haya.

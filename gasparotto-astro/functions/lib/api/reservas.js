@@ -99,22 +99,35 @@ async function publicBookCancel(request, env) {
 const ownBooking = (env, id, token) => env.DB.prepare(
   `SELECT b.*, MAX(0, CAST(ROUND((julianday(b.hold_until) - julianday('now')) * 86400) AS INTEGER)) AS hold_left FROM bookings b WHERE b.id=? AND b.token=?`).bind(id, token).first();
 
-// POST /api/book/pay {id, token}: crea el cobro Pix de una reserva pendiente vigente y devuelve el código (copia e cola) y el QR. Es idempotente.
-async function publicBookPay(request, env) {
-  if (!env.DB) return json({ error: "sin base", code: "down" }, 503);
+// Lo que revisan los dos cobros (Pix y Mercado Pago) antes de generar nada: intentos, datos, y que la reserva sea de quien pide y siga vigente.
+// Devuelve { row } o { stop: respuesta }.
+async function payableBooking(request, env, key) {
+  if (!env.DB) return { stop: json({ error: "sin base", code: "down" }, 503) };
   const ip = request.headers.get("cf-connecting-ip") || "x";
-  if (leadLimited(ip + "|pay", 10)) return json({ error: "Demasiados intentos. Probá en unos minutos.", code: "rate" }, 429);
+  if (leadLimited(`${ip}|${key}`, 10)) return { stop: json({ error: "Demasiados intentos. Probá en unos minutos.", code: "rate" }, 429) };
   const b = await request.json().catch(() => ({}));
   const id = Number(b.id), token = String(b.token || "");
-  if (!Number.isInteger(id) || id < 1 || token.length < 16) return json({ error: "Datos inválidos", code: "data" }, 400);
-  try { await ensureSchema(env.DB); } catch { return json({ error: "base no disponible", code: "down" }, 503); }
+  if (!Number.isInteger(id) || id < 1 || token.length < 16) return { stop: json({ error: "Datos inválidos", code: "data" }, 400) };
+  try { await ensureSchema(env.DB); } catch { return { stop: json({ error: "base no disponible", code: "down" }, 503) }; }
   const row = await ownBooking(env, id, token);
-  if (!row || !row.id) return json({ error: "No existe la reserva.", code: "gone" }, 404);
-  if (row.status === "pagada") return json({ ok: true, paid: true });
-  if (row.status !== "pendiente" || row.hold_left <= 0) return json({ error: "La reserva ya no está vigente.", code: "expired" }, 409);
-  if (!canPayPix(env, row)) return json({ error: "El pago online no está disponible para esta reserva.", code: "off" }, 409);
+  if (!row || !row.id) return { stop: json({ error: "No existe la reserva.", code: "gone" }, 404) };
+  if (row.status === "pagada") return { stop: json({ ok: true, paid: true }) };
+  if (row.status !== "pendiente" || row.hold_left <= 0) return { stop: json({ error: "La reserva ya no está vigente.", code: "expired" }, 409) };
+  return { row };
+}
+// El producto de la reserva, solo si se cobra en la web (los demás se confirman por WhatsApp).
+async function payableProduct(env, row) {
   const p = await env.DB.prepare("SELECT title, pay_mode FROM packages WHERE id=?").bind(row.package_id).first();
-  if (!p || bookingConfig(p).pay !== "pix") return json({ error: "Este paquete se confirma por WhatsApp.", code: "off" }, 409);
+  return p && bookingConfig(p).pay === "pix" ? p : null;
+}
+
+// POST /api/book/pay {id, token}: crea el cobro Pix de una reserva pendiente vigente y devuelve el código (copia e cola) y el QR. Es idempotente.
+async function publicBookPay(request, env) {
+  const { stop, row } = await payableBooking(request, env, "pay");
+  if (stop) return stop;
+  if (!canPayPix(env, row)) return json({ error: "El pago online no está disponible para esta reserva.", code: "off" }, 409);
+  const p = await payableProduct(env, row);
+  if (!p) return json({ error: "Este paquete se confirma por WhatsApp.", code: "off" }, 409);
   const r = await createPix(env.DB, env, row, p);
   if (!r.ok) { await payErr(env, "pix", r); return json({ error: r.error, code: "mp" }, failStatus(r)); }
   return json({ ok: true, code: r.code, qr: r.qr_base64, expires_in: r.expires_in || 0, total: row.total / 100, currency: row.currency, payee: await pixPayee(env.DB) });
@@ -132,21 +145,12 @@ async function payErr(env, who, r) {
 
 // POST /api/book/mp {id, token}: crea el pago con Mercado Pago Argentina (en pesos) y devuelve el enlace. Es idempotente mientras siga vigente.
 async function publicBookMp(request, env) {
-  if (!env.DB) return json({ error: "sin base", code: "down" }, 503);
-  const ip = request.headers.get("cf-connecting-ip") || "x";
-  if (leadLimited(ip + "|mp", 10)) return json({ error: "Demasiados intentos. Probá en unos minutos.", code: "rate" }, 429);
-  const b = await request.json().catch(() => ({}));
-  const id = Number(b.id), token = String(b.token || "");
-  if (!Number.isInteger(id) || id < 1 || token.length < 16) return json({ error: "Datos inválidos", code: "data" }, 400);
-  try { await ensureSchema(env.DB); } catch { return json({ error: "base no disponible", code: "down" }, 503); }
-  const row = await ownBooking(env, id, token);
-  if (!row || !row.id) return json({ error: "No existe la reserva.", code: "gone" }, 404);
-  if (row.status === "pagada") return json({ ok: true, paid: true });
-  if (row.status !== "pendiente" || row.hold_left <= 0) return json({ error: "La reserva ya no está vigente.", code: "expired" }, 409);
+  const { stop, row } = await payableBooking(request, env, "mp");
+  if (stop) return stop;
   const rate = await mparRate(env.DB, env);
   if (!canPayMpar(env, row, rate)) return json({ error: "El pago con Mercado Pago no está disponible para esta reserva.", code: "off" }, 409);
-  const p = await env.DB.prepare("SELECT title, pay_mode FROM packages WHERE id=?").bind(row.package_id).first();
-  if (!p || bookingConfig(p).pay !== "pix") return json({ error: "Este paquete se confirma por WhatsApp.", code: "off" }, 409);
+  const p = await payableProduct(env, row);
+  if (!p) return json({ error: "Este paquete se confirma por WhatsApp.", code: "off" }, 409);
   const r = await createMpar(env.DB, env, row, p, rate);
   if (!r.ok) { await payErr(env, "mpar", r); return json({ error: r.error, code: "mp" }, failStatus(r)); }
   return json({ ok: true, url: r.url, amount: r.amount, currency: "ARS", expires_in: r.expires_in || 0 });

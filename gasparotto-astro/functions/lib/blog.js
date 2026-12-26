@@ -62,10 +62,9 @@ export const catIn = (env, cat) => (cat && langOf(env) !== "pt-BR" && blogText(e
 // ---------- Piezas comunes ----------
 const DOT = '<i aria-hidden="true" class="block size-1 rounded-full bg-current opacity-40"></i>';
 const kicker = (parts) => `<p class="m-0 flex flex-wrap items-center gap-2.5 text-[0.75rem] font-bold uppercase leading-none tracking-[0.14em] text-mute">${parts.filter(Boolean).join(DOT)}</p>`;
-const catLink = (cat) => (cat ? `<a href="/blog/categoria/${esc(cat.slug)}/" class="relative z-10 text-accent no-underline hover:underline">${esc(cat.label)}</a>` : "");
 
 // Banda de cierre (color de marca): invitación a consultar. Los trazos son la "ruta punteada con pines" de la marca.
-export function ctaBand(env, wa, source) {
+function ctaBand(env, wa, source) {
   const T = blogText(env);
   return `<section class="tw-cta-bg text-white"><div class="tw-wrap relative overflow-hidden py-16 sm:py-24">
 <svg aria-hidden="true" viewBox="0 0 372 180" fill="none" class="pointer-events-none absolute right-6 top-1/2 hidden h-60 w-auto -translate-y-1/2 text-white/45 lg:block"><path d="M8 150C70 150 70 60 140 60s60 90 130 90 60-110 88-110" stroke="currentColor" stroke-width="2" stroke-dasharray="2 9" stroke-linecap="round"/><circle cx="8" cy="150" r="7" fill="currentColor"/><circle cx="140" cy="60" r="7" fill="currentColor"/><circle cx="270" cy="150" r="7" fill="currentColor"/><circle cx="352" cy="40" r="9" fill="#fff"/></svg>
@@ -73,7 +72,7 @@ export function ctaBand(env, wa, source) {
 }
 
 // ---------- Buscador ----------
-export const searchBox = (T, q = "", cls = "") => `<form role="search" action="/blog/buscar/" method="get" class="flex w-full max-w-xl items-center gap-2 ${cls}"><label for="blog-q" class="sr-only">${esc(T.searchLabel)}</label><input id="blog-q" type="search" name="q" value="${esc(q)}" maxlength="80" placeholder="${esc(T.searchPh)}" autocomplete="off" enterkeyhint="search" class="min-h-12 min-w-0 flex-1 rounded-full border border-ink/20 bg-white px-5 text-base text-ink placeholder:text-mute focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"><button type="submit" class="tw-btn tw-btn--primary tw-btn--sm"><span>${esc(T.searchBtn)}</span></button></form>`;
+const searchBox = (T, q = "", cls = "") => `<form role="search" action="/blog/buscar/" method="get" class="flex w-full max-w-xl items-center gap-2 ${cls}"><label for="blog-q" class="sr-only">${esc(T.searchLabel)}</label><input id="blog-q" type="search" name="q" value="${esc(q)}" maxlength="80" placeholder="${esc(T.searchPh)}" autocomplete="off" enterkeyhint="search" class="min-h-12 min-w-0 flex-1 rounded-full border border-ink/20 bg-white px-5 text-base text-ink placeholder:text-mute focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"><button type="submit" class="tw-btn tw-btn--primary tw-btn--sm"><span>${esc(T.searchBtn)}</span></button></form>`;
 
 // Página de resultados (/blog/buscar/?q=). q: texto buscado · list: notas encontradas (ya ordenadas) · tabs: categorías para seguir explorando.
 export function searchBody(env, { q, list, catMap, tabs, wa }) {
@@ -135,7 +134,7 @@ export function blogIndexBody(env, { list, cat, catMap, tabs, active, wa, page =
 // Cada <h2> recibe un id (s1, s2…) para el índice automático.
 // Cada <h2> y <h3> recibe un id con el texto del título (#como-llegar): Google lo usa para los enlaces "Ir a" bajo el resultado y el índice lateral.
 // Si el título no deja letras o se repite, queda s1, s2… o como-llegar-2.
-export const addHeadingIds = (h) => {
+const addHeadingIds = (h) => {
   const used = new Set(["fuentes"]); let i = 0;
   return h.replace(/<h([23])>([\s\S]*?)<\/h\1>/g, (_m, lv, inner) => {
     i++;

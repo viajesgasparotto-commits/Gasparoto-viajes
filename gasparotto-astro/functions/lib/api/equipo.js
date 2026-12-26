@@ -73,11 +73,13 @@ export async function manejarEquipo({ ctx, request, env, url, res, id, method, p
       const mineSt = user.id ? t.status.find((x) => x.user_id === user.id) : null;
       if (mineSt && !mineSt.done) {
         const left = t.due_day ? daysTo(t.due_day) : null;
+        const soon = (t.frequency === "daily" && hour >= 18) || (t.frequency === "weekly" && dow >= 4) || (t.frequency === "monthly" && daysTo(periodEnd("monthly", today)) <= 5);
+        const isNew = Date.now() - Date.parse(String(t.created_at || "").replace(" ", "T") + "Z") < 3 * 864e5;
         if (t.frequency === "once" && t.overdue) add("bad", `t${t.id}`, `Actividad vencida: “${t.title}” (venció el ${t.due_day}).`, "tasks");
         else if (t.frequency === "once" && left !== null && left <= 2) add("warn", `t${t.id}`, `“${t.title}” vence ${left <= 0 ? "hoy" : left === 1 ? "mañana" : "en 2 días"}.`, "tasks");
-        else if ((t.frequency === "daily" && hour >= 18) || (t.frequency === "weekly" && dow >= 4) || (t.frequency === "monthly" && daysTo(periodEnd("monthly", today)) <= 5))
-          add("warn", `t${t.id}`, `Todavía no hiciste “${t.title}” y el período está por terminar.`, "tasks");
-        else if (Date.now() - Date.parse(String(t.created_at || "").replace(" ", "T") + "Z") < 3 * 864e5) add("warn", `t${t.id}`, `Nueva actividad para vos: “${t.title}”.`, "tasks");
+        // Recién asignada: primero se avisa que es nueva (a fin de mes decía "todavía no hiciste…" de algo cargado hoy).
+        else if (isNew) add("warn", `t${t.id}`, `Nueva actividad para vos: “${t.title}”${soon ? " (el período está por terminar)" : ""}.`, "tasks");
+        else if (soon) add("warn", `t${t.id}`, `Todavía no hiciste “${t.title}” y el período está por terminar.`, "tasks");
         else add("info", `t${t.id}`, `Pendiente: “${t.title}”.`, "tasks");
       }
       const pv = prevPeriod(t.frequency, today);

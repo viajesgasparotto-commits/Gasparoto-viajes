@@ -1,4 +1,5 @@
 // Ficha de paquete y comparador: lee packages.meta (JSON) y devuelve HTML (Tailwind). Sin dependencias.
+import { asset } from "./assets.js";
 const esc = (s = "") => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 const arr = (v, n = 40) => (Array.isArray(v) ? v : []).slice(0, n);
@@ -25,7 +26,7 @@ export const precio = (s) => String(s ?? "").trim().replace(/^R\s*\$?\s*(?=\d)/i
 
 // Número de un precio escrito a mano ("R$ 1.250,50", "R$ 150", "150.00"): toma el PRIMER número del texto, igual que parsePrice (seo.js),
 // que es con lo que se cobra. Antes la tabla por cantidad y Gaspi juntaban todos los dígitos ("R$ 300 (R$ 150 cada)" daba 300150).
-export const priceNum = (s) => { const m = String(s || "").match(/\d[\d.,]*/); if (!m) return null; let n = m[0]; if (/,\d{1,2}$/.test(n)) n = n.replace(/\./g, "").replace(",", "."); else if (!/^\d+\.\d{1,2}$/.test(n)) n = n.replace(/[.,]/g, ""); return Number.isFinite(Number(n)) ? Number(n) : null; };
+const priceNum = (s) => { const m = String(s || "").match(/\d[\d.,]*/); if (!m) return null; let n = m[0]; if (/,\d{1,2}$/.test(n)) n = n.replace(/\./g, "").replace(",", "."); else if (!/^\d+\.\d{1,2}$/.test(n)) n = n.replace(/[.,]/g, ""); return Number.isFinite(Number(n)) ? Number(n) : null; };
 export const priceCents = (s) => { const n = priceNum(s); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0; };
 // Tabla de precio por cantidad de personas (panel, ej. 2x1): Map personas → { cents, txt }, o null si no hay.
 // Con opciones: la tabla de esa opción; si no tiene, la general (filas sin opción). Sin opciones: la general.
@@ -237,7 +238,7 @@ export function fichaHtml(p, incl, L, polsIn = null) {
     return `<a href="${esc(u)}" data-gvi${isVideo(u) ? " data-video" : ""}${hid ? " hidden" : ""} class="gvg-t" aria-label="${esc(p.title)} · ${i + 1}/${gal.length}${last ? ` (+${extra})` : ""}">${inner}${ic}${more}</a>`;
   };
   const ga = gal.length
-    ? `<div data-fx="hero" class="gvg-hero"><div class="gvg gvg-n${vis}" data-gvg data-title="${esc(p.title)}">${gal.map(tile).join("")}</div>${vis > 1 ? `<button type="button" data-gvg-all class="gvg-all">${esc(/^en/i.test(L.lang || "") ? "See all photos" : L.lang === "es" ? "Ver todas las fotos" : "Ver todas as fotos")} (${gal.length})</button>` : ""}</div><script src="/assets/gallery.js?v=2" defer></script>`
+    ? `<div data-fx="hero" class="gvg-hero"><div class="gvg gvg-n${vis}" data-gvg data-title="${esc(p.title)}">${gal.map(tile).join("")}</div>${vis > 1 ? `<button type="button" data-gvg-all class="gvg-all">${esc(/^en/i.test(L.lang || "") ? "See all photos" : L.lang === "es" ? "Ver todas las fotos" : "Ver todas as fotos")} (${gal.length})</button>` : ""}</div><script src="${asset("gallery.js")}" defer></script>`
     : "";
 
   // Preguntas frecuentes
@@ -269,4 +270,4 @@ const FB = {
   en: { q: "Search", ph: "E.g. tigre, tango, family", d: "Duration", all: "All", s: "Up to 4 h", m: "5 to 7 h", l: "Full day", one: " experience", many: " experiences" },
   pt: { q: "Buscar", ph: "Ex.: tigre, tango, família", d: "Duração", all: "Todas", s: "Até 4 h", m: "5 a 7 h", l: "Dia inteiro", one: " experiência", many: " experiências" },
 };
-export const filterBar = (n, lang = "es") => n < 6 ? "" : ((F) => `<div data-gv-filter class="mb-10 grid gap-4 border-y border-ink/15 py-5 sm:grid-cols-[1fr_15rem_auto] sm:items-end"><label class="grid gap-1.5 text-[0.9375rem] font-semibold text-ink">${F.q}<input type="search" data-q placeholder="${F.ph}" autocomplete="off" class="tw-field font-normal"></label><label class="grid gap-1.5 text-[0.9375rem] font-semibold text-ink">${F.d}<select data-d class="tw-field font-normal"><option value="">${F.all}</option><option value="s">${F.s}</option><option value="m">${F.m}</option><option value="l">${F.l}</option></select></label><p data-n data-one="${F.one}" data-many="${F.many}" role="status" aria-live="polite" class="m-0 min-h-6 text-sm font-semibold text-mute sm:pb-3"></p></div><script src="/assets/filter.js?v=4" defer></script>`)(/^en/i.test(lang) ? FB.en : /^es/i.test(lang) ? FB.es : FB.pt);
+export const filterBar = (n, lang = "es") => n < 6 ? "" : ((F) => `<div data-gv-filter class="mb-10 grid gap-4 border-y border-ink/15 py-5 sm:grid-cols-[1fr_15rem_auto] sm:items-end"><label class="grid gap-1.5 text-[0.9375rem] font-semibold text-ink">${F.q}<input type="search" data-q placeholder="${F.ph}" autocomplete="off" class="tw-field font-normal"></label><label class="grid gap-1.5 text-[0.9375rem] font-semibold text-ink">${F.d}<select data-d class="tw-field font-normal"><option value="">${F.all}</option><option value="s">${F.s}</option><option value="m">${F.m}</option><option value="l">${F.l}</option></select></label><p data-n data-one="${F.one}" data-many="${F.many}" role="status" aria-live="polite" class="m-0 min-h-6 text-sm font-semibold text-mute sm:pb-3"></p></div><script src="${asset("filter.js")}" defer></script>`)(/^en/i.test(lang) ? FB.en : /^es/i.test(lang) ? FB.es : FB.pt);

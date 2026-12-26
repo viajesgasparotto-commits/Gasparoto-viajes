@@ -10,7 +10,6 @@
   var P={x:'<path d="M6 6l12 12M18 6L6 18"/>',l:'<path d="M15 5l-7 7 7 7"/>',r:'<path d="M9 5l7 7-7 7"/>',p:'<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>'};
   var ico=function(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+P[k]+'</svg>'};
   var dlg,stage,cnt,th,prev,next,items=[],cur=0,opener=null,title='';
-  var isVid=function(u){return /\.(mp4|webm|mov)(\?|$)/i.test(u)};
 
   function build(){
     dlg=document.createElement('dialog');dlg.className='gvl';dlg.setAttribute('aria-label',title||'Galería');

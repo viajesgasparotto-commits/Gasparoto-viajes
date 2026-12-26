@@ -4,13 +4,13 @@
 //     todo el tiempo y cada una, sin esto, volvía a leer todo de D1).
 //  2) edgeGet/edgePut: guarda el HTML ya armado de las páginas públicas en el caché de Cloudflare (por datacenter) EDGE_TTL segundos.
 // Las visitas se siguen contando (recordView corre igual con el caché) y el panel limpia lo suyo al guardar (purge()).
-export const EDGE_TTL = 60;
+const EDGE_TTL = 60;
 // Solo páginas de contenido (índice y notas del blog, paquetes, listados), en los tres idiomas. La portada no entra: lleva cookie de A/B por visitante.
-export const EDGE_RE = /^\/(?:(?:es|en)\/)?(?:blog|paquetes|servicios)\/(?:[^./]+\/)*$/;
+const EDGE_RE = /^\/(?:(?:es|en)\/)?(?:blog|paquetes|servicios)\/(?:[^./]+\/)*$/;
 // Parámetros que agregan los anuncios y las redes (Meta, Google, TikTok…): no cambian la página, así que no impiden usar el caché.
 // Cualquier otro (?categoria=, ?q=, ?tipo=…) sí: esa página se arma siempre.
 const TRACKING = /^(?:utm_\w+|fbclid|gclid|gbraid|wbraid|dclid|msclkid|ttclid|twclid|li_fat_id|igshid|igsh|mc_cid|mc_eid|_ga|_gl|srsltid|ref)$/i;
-export const onlyTracking = (url) => [...url.searchParams.keys()].every((k) => TRACKING.test(k));
+const onlyTracking = (url) => [...url.searchParams.keys()].every((k) => TRACKING.test(k));
 export const edgeable = (request, url) => request.method === "GET" && EDGE_RE.test(url.pathname) && onlyTracking(url);
 
 const store = () => (typeof caches !== "undefined" && caches.default) || null;

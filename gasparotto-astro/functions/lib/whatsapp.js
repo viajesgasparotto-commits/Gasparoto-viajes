@@ -3,7 +3,7 @@
 // valida que los avisos vengan de Meta), WHATSAPP_VERIFY_TOKEN (texto que inventás vos y pegás en Meta al configurar el webhook).
 // Opcional: WHATSAPP_GRAPH_VERSION (por defecto v23.0).
 
-export const WA_VARS = ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN"];
+const WA_VARS = ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN"];
 export const waMissing = (env) => WA_VARS.filter((k) => !String(env[k] || "").trim());
 export const waReady = (env) => waMissing(env).length === 0;
 const graph = (env) => `https://graph.facebook.com/${String(env.WHATSAPP_GRAPH_VERSION || "v23.0").trim()}/${String(env.WHATSAPP_PHONE_ID).trim()}/messages`;
@@ -21,13 +21,19 @@ export async function firmaValida(env, raw, header) {
   return diff === 0;
 }
 
-// Saca los mensajes de texto de un aviso de Meta: [{ from, name, text, id, type }].
-// phoneId: si se pasa, ignora avisos de otros números de la misma cuenta.
-export function mensajesDe(body, phoneId = "") {
-  const out = [];
+// Recorre los cambios de un aviso de Meta. phoneId: si se pasa, ignora los de otros números de la misma cuenta.
+function* cambios(body, phoneId) {
   for (const e of body?.entry || []) for (const ch of e?.changes || []) {
     const v = ch?.value || {};
     if (phoneId && v.metadata?.phone_number_id && String(v.metadata.phone_number_id) !== String(phoneId)) continue;
+    yield v;
+  }
+}
+
+// Saca los mensajes de texto de un aviso de Meta: [{ from, name, text, id, type }].
+export function mensajesDe(body, phoneId = "") {
+  const out = [];
+  for (const v of cambios(body, phoneId)) {
     const names = new Map((v.contacts || []).map((c) => [c.wa_id, c?.profile?.name || ""]));
     for (const m of v.messages || []) {
       const text = m.type === "text" ? m.text?.body
@@ -68,7 +74,7 @@ export function ecosDe(body, phoneId = "") {
 // Errores del destinatario: reintentar o cambiar el formato no sirve (todo envío a ese cliente va a fallar igual).
 // 130497 = país restringido (falta verificar el negocio), 131047 = pasaron más de 24 h desde su último mensaje,
 // 131026 = número sin WhatsApp o que no puede recibir, 131030 = número fuera de la lista de prueba.
-export const PERMANENTES = [130497, 131047, 131026, 131030];
+const PERMANENTES = [130497, 131047, 131026, 131030];
 const codigoDe = (txt) => Number((String(txt || "").match(/código (\d+)/) || [])[1]) || 0;
 async function avisarFallo(env, contact, error) {
   if (!env?.DB || !contact) return;
@@ -118,9 +124,7 @@ async function graphPost(env, body, { intento = false } = {}) {
 // Estados que manda Meta por el webhook (sent, delivered, read, failed). Devuelve [{ id, to, status, error }].
 export function estadosDe(body, phoneId = "") {
   const out = [];
-  for (const e of body?.entry || []) for (const ch of e?.changes || []) {
-    const v = ch?.value || {};
-    if (phoneId && v.metadata?.phone_number_id && String(v.metadata.phone_number_id) !== String(phoneId)) continue;
+  for (const v of cambios(body, phoneId)) {
     for (const st of v.statuses || []) {
       const er = (st.errors || [])[0];
       const t = er ? String(er.title || er.message || "Error") : "", det = String(er?.error_data?.details || "");

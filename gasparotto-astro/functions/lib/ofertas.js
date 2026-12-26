@@ -6,16 +6,16 @@ import { parseMeta } from "./ficha.js";
 export const flashMs = (s) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(s || "")) ? Date.parse(s + ":00-03:00") : NaN);
 
 // Lo que se guarda y se repone.
-export const snapOf = (row) => {
+const snapOf = (row) => {
   const m = parseMeta(row && row.meta);
   return { price: String((row && row.price) || ""), price_old: String((row && row.price_old) || ""), options: Array.isArray(m.options) ? m.options : [], qty: Array.isArray(m.qty) ? m.qty : [], unit_lbl: String(m.unit_lbl || "") };
 };
-export const cleanSnap = (s) => (s && typeof s === "object" && !Array.isArray(s)
+const cleanSnap = (s) => (s && typeof s === "object" && !Array.isArray(s)
   ? { price: String(s.price || "").slice(0, 40), price_old: String(s.price_old || "").slice(0, 40), options: Array.isArray(s.options) ? s.options.slice(0, 12) : [], qty: Array.isArray(s.qty) ? s.qty.slice(0, 120) : [], unit_lbl: String(s.unit_lbl || "").slice(0, 40) }
   : null);
 
 // Repone la foto en una fila (d = columnas, m = meta ya parseada). Termina la oferta: sin fecha ni foto.
-export function applySnap(d, m, snap) {
+function applySnap(d, m, snap) {
   d.price = snap.price; d.price_old = snap.price_old;
   m.options = snap.options; m.qty = snap.qty; m.unit_lbl = snap.unit_lbl;
   m.flash = ""; delete m.snap;

@@ -51,7 +51,6 @@
 .gvi-ctl label{display:grid;gap:.2rem;font-size:.75rem;font-weight:600;color:#52627a}
 .gvi-ctl select{width:100%;min-height:2.75rem;padding:.45rem .6rem;border:1px solid rgba(12,30,56,.3);border-radius:.4rem;background:#fff;font:inherit;font-size:.9rem;color:#0c1e38}
 .gvi-ctl select:focus-visible{outline:3px solid rgb(0 102 169/.3);outline-offset:1px}
-.gvi-na{font-size:.78rem;color:#52627a}
 /* Desglose del total */
 .gvb{display:grid;gap:.3rem;margin:.6rem 0 .5rem;padding:.6rem 0 0;border-top:1px dashed rgba(12,30,56,.2);font-size:.85rem}
 .gvb div{display:flex;justify-content:space-between;gap:1rem}

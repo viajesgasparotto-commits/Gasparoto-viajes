@@ -1,11 +1,9 @@
 // Capa de marca (white-label): todo lo que cambia entre agencias vive en variables de entorno (wrangler.jsonc → vars).
 // El JS de conversión (/assets/conv.js) y los estilos (/assets/tw.css) son los mismos para todas; se tiñen con las variables CSS de abajo.
+import { asset } from "./assets.js";
 import { esc } from "./html.js";
 import { BRAND } from "./seo.js";
 import { pick } from "./i18n.js";
-
-// Subir este número cuando cambie conv.js (los /assets/* se cachean un año).
-export const ASSET_V = "36";
 
 const hex = (v, fallback) => (/^#[0-9a-f]{3,8}$/i.test(String(v || "").trim()) ? String(v).trim() : fallback);
 
@@ -19,29 +17,28 @@ export function brandColors(env) {
   };
 }
 
-export function themeVars(env) {
+function themeVars(env) {
   const { primary, accent, cta } = brandColors(env);
   return `:root{--gv-primary:${primary};--gv-accent:${accent};--gv-cta:${cta}}`;
 }
 
 // <head>: variables de marca (las usa tw.css: --color-primary, --color-accent, --color-cta).
-export const headInject = (env) =>
+const headInject = (env) =>
   `<style id="gv-theme">${themeVars(env)}</style>`;
 
 // Banner de cookies + carga condicional de medición. Solo aparece si hay GTM_ID o META_PIXEL_ID válidos.
 // Los IDs se validan con formato estricto antes de llegar al HTML.
-export const CONSENT_V = "3";
 const GTM_RE = /^GTM-[A-Z0-9]{4,12}$/, META_RE = /^\d{5,20}$/;
 export function consentTag(env) {
   const gtm = String(env.GTM_ID || "").trim(), meta = String(env.META_PIXEL_ID || "").trim(), priv = String(env.PRIVACY_URL || "").trim();
   const g = GTM_RE.test(gtm) ? gtm : "", m = META_RE.test(meta) ? meta : "";
   if (!g && !m) return "";
   const p = /^(\/(?!\/)|https:\/\/)[^\s"'<>]*$/.test(priv) ? priv : "";
-  return `<script defer src="/assets/consent.js?v=${CONSENT_V}" data-gtm="${g}" data-meta="${m}" data-privacy="${esc(p)}"></script>`;
+  return `<script defer src="${asset("consent.js")}" data-gtm="${g}" data-meta="${m}" data-privacy="${esc(p)}"></script>`;
 }
 
 // Final del <body>: configuración para conv.js (sin datos sensibles) + el script.
-export function bodyInject(env, L) {
+function bodyInject(env, L) {
   const cfg = {
     wa: String(env.WHATSAPP_NUMBER || "").replace(/\D/g, ""),
     brand: BRAND,
@@ -51,7 +48,7 @@ export function bodyInject(env, L) {
     waAria: L.waBook,
     leads: !!env.DB,
   };
-  return `<script>window.__GV=${JSON.stringify(cfg).replace(/</g, "\\u003c")}</script><script defer src="/assets/conv.js?v=${ASSET_V}"></script><script defer src="/assets/moneda.js?v=${ASSET_V}"></script>${consentTag(env)}`;
+  return `<script>window.__GV=${JSON.stringify(cfg).replace(/</g, "\\u003c")}</script><script defer src="${asset("conv.js")}"></script><script defer src="${asset("moneda.js")}"></script>${consentTag(env)}`;
 }
 
 // Inyecta head + body en un HTML ya armado como texto (páginas dinámicas).

@@ -156,7 +156,7 @@ export async function embudo(db, dias = 30) {
 
 // ---------- Entrega de WhatsApp ----------
 // Últimos 7 días: cuántos mensajes quedaron en cada estado y los últimos que fallaron (con el motivo que da Meta).
-export async function entregaResumen(db) {
+async function entregaResumen(db) {
   const st = ((await db.prepare("SELECT status, COUNT(*) n FROM wa_estados WHERE created_at > datetime('now','-7 day') GROUP BY status").all().catch(() => ({ results: [] }))).results) || [];
   const fallos = ((await db.prepare("SELECT w.contact, w.error, w.updated_at, COALESCE(c.name,'') name, c.id chat FROM wa_estados w LEFT JOIN ia_chats c ON c.contact=w.contact AND c.channel='whatsapp' WHERE w.status='fallido' AND w.created_at > datetime('now','-7 day') ORDER BY w.updated_at DESC LIMIT 10").all().catch(() => ({ results: [] }))).results) || [];
   const por = Object.fromEntries(st.map((r) => [r.status, r.n]));

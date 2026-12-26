@@ -17,7 +17,7 @@ import { mparEnabled, mparRate, syncMparRef } from "./mpar.js";
 import { DISP_RE, RES_RE, disponibilidad, reservar } from "./herramientas.js";
 
 // Marcas que la IA agrega al final (nunca le llegan al cliente).
-export const HANDOFF = "[[HUMANO]]"; // conviene que una persona mire la charla (la IA sigue atendiendo)
+const HANDOFF = "[[HUMANO]]"; // conviene que una persona mire la charla (la IA sigue atendiendo)
 export const PAGO = "[[PAGO]]";      // el cliente dice que pagó y el pago no figura: el equipo verifica el ingreso
 export const NO_SEGUIR = "[[NO_SEGUIR]]"; // seguimiento: no conviene escribirle (ya dijo que no, ya reservó, cerró la charla)
 const HISTORY = 24;            // mensajes de contexto que se le pasan a la IA
@@ -49,13 +49,13 @@ const setting = async (db, k) => (await one(db, "SELECT value FROM settings WHER
 
 // Respuestas automáticas: encendidas salvo que el equipo las detenga (panel) o IA_ACTIVA=0 en Cloudflare.
 export const iaActiva = (env) => String(env.IA_ACTIVA ?? "1").trim() !== "0";
-export async function respuestasActivas(env) {
+async function respuestasActivas(env) {
   return iaActiva(env) && (await setting(env.DB, KEY_DETENIDA)) !== "1";
 }
 
 // ---------- Contexto: lo que hay en la web ----------
 let cache = { at: 0, text: "", titles: [] };
-export const resetCatalogo = () => { cache = { at: 0, text: "", titles: [] }; };
+export const resetCatalogo = () => { cache = { at: 0, text: "", titles: [] }; }; // para las pruebas
 async function web(env) {
   if (Date.now() - cache.at < 60000 && cache.text) return cache;
   const db = env.DB, base = siteUrl(env) || "";
@@ -110,13 +110,12 @@ async function web(env) {
   cache = { at: Date.now(), text: pkgs, posts, titles: rows.map((r) => r.title) };
   return cache;
 }
-export async function catalogo(env) { return (await web(env)).text; }
 
 // Próximos días con lugar (tiempo real, guardado 60 s): para que Gaspi pueda ofrecer fechas concretas ("tem lugar amanhã e no sábado")
 // sin tener que consultar la disponibilidad en cada mensaje. Va en ESTA CHARLA (fuera de la parte que se guarda en caché).
 let cercanos = { at: 0, text: "" };
 const DIAS_C = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
-export async function proximosConLugar(env, now = Date.now()) {
+async function proximosConLugar(env, now = Date.now()) {
   if (now - cercanos.at < 60000 && cercanos.at) return cercanos.text;
   const db = env.DB;
   const rows = ((await db.prepare("SELECT * FROM packages WHERE published=1 AND booking_enabled=1 ORDER BY featured DESC, home_order, id DESC LIMIT 30").all().catch(() => ({ results: [] }))).results) || [];
@@ -155,7 +154,7 @@ async function google(env) {
 
 // Reservas del cliente (por teléfono) para que la IA pueda decir si un pago ya está acreditado.
 // Se comparan los últimos 8 dígitos: WhatsApp y el formulario pueden escribir el mismo número distinto (+55, 9 inicial, guiones).
-export async function reservasDe(db, contact) {
+async function reservasDe(db, contact) {
   const tail = String(contact || "").replace(/\D/g, "").slice(-8);
   if (tail.length < 8) return [];
   const rows = (await db.prepare(`SELECT b.id, b.day, b.time, b.pax, b.status, b.total, b.currency, b.phone, b.option_name, p.title FROM bookings b
@@ -181,7 +180,7 @@ export async function origenDe(env, text, referral = null) {
 
 // Calendario de las próximas dos semanas con el día de la semana: la IA se equivoca si calcula sola qué día cae cada fecha.
 const SEMANA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-export const proximos = (hoy) => Array.from({ length: 15 }, (_, i) => {
+const proximos = (hoy) => Array.from({ length: 15 }, (_, i) => {
   const d = new Date(Date.parse(hoy + "T12:00:00Z") + i * 864e5);
   return `${SEMANA[d.getUTCDay()]} ${d.toISOString().slice(0, 10)}${i === 0 ? " (hoy)" : i === 1 ? " (mañana)" : ""}`;
 }).join(", ");
@@ -425,7 +424,7 @@ Si NO conviene escribirle (dijo que no le interesa, que ya reservó, se despidi�
 export const textoLargo = (t) => String(t || "").replace(/https?:\/\/\S+/g, "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\s+/g, " ").trim().length;
 
 // "Alguien del equipo te va a escribir": si Gaspi lo promete, la charla queda marcada para una persona aunque falte la marca.
-export const PROMESA_PERSONA = /(compañer[oa] del equipo|colega (del|de nuestro) equipo|(alguien|una persona|alguno) (del|de nuestro) equipo (te|les|se) (va|van|vamos) a|en breve (un|una) (compañer|persona|colega)|le aviso a|(alguém|uma pessoa|um colega|uma colega|colega) da (nossa )?equipe (vai|irá|vão) |(nossa )?equipe (vai|irá) (te |lhe |vos )?(entrar em contato|chamar|responder|escrever|atender)|vou (te )?transferir|vou avisar (a|o) |someone from (our|the) team will|a (team member|colleague) will)/i;
+const PROMESA_PERSONA = /(compañer[oa] del equipo|colega (del|de nuestro) equipo|(alguien|una persona|alguno) (del|de nuestro) equipo (te|les|se) (va|van|vamos) a|en breve (un|una) (compañer|persona|colega)|le aviso a|(alguém|uma pessoa|um colega|uma colega|colega) da (nossa )?equipe (vai|irá|vão) |(nossa )?equipe (vai|irá) (te |lhe |vos )?(entrar em contato|chamar|responder|escrever|atender)|vou (te )?transferir|vou avisar (a|o) |someone from (our|the) team will|a (team member|colleague) will)/i;
 
 // Distancia de edición chica (para la clave Pix): cuántas letras cambian entre dos textos cortos.
 function distancia(a, b) {
@@ -440,7 +439,7 @@ function distancia(a, b) {
   return prev[n];
 }
 // Cualquier e-mail o clave parecida a la clave Pix de la agencia (hasta 4 letras distintas) se reemplaza por la exacta.
-export function clavePixExacta(texto, chave) {
+function clavePixExacta(texto, chave) {
   const k = String(chave || "").trim();
   if (!k || !k.includes("@")) return texto;
   return String(texto).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, (m) => (m.toLowerCase() !== k.toLowerCase() && distancia(m.toLowerCase(), k.toLowerCase()) <= 4 ? k : m));
@@ -463,8 +462,8 @@ export function pulir(t) {
 
 // Ficha del cliente: datos que la IA anota (fechas, personas…) y que se le pasan siempre, aunque la charla sea larga.
 const ETIQUETAS = { fechas: "Fechas del viaje", personas: "Personas", primera_vez: "Primera vez en Argentina", intereses: "Le interesa", paseo_elegido: "Paseo que eligió", hotel: "Hotel / zona", presupuesto: "Presupuesto", otros: "Otros datos" };
-export function leerFicha(t) { try { const o = JSON.parse(t || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } }
-export function sacarFicha(raw) {
+function leerFicha(t) { try { const o = JSON.parse(t || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } }
+function sacarFicha(raw) {
   const datos = {};
   const texto = String(raw || "").replace(/\[\[\s*FICHA\b([^\]]*)\]\]/gi, (_, body) => {
     for (const par of String(body).split("|")) {
@@ -587,8 +586,13 @@ async function chatDe(db, channel, contact, name) {
   await run(db, "INSERT INTO ia_chats (channel, contact, name) VALUES (?,?,?) ON CONFLICT(channel, contact) DO UPDATE SET name = CASE WHEN excluded.name <> '' THEN excluded.name ELSE ia_chats.name END", channel, contact, name || "");
   return one(db, "SELECT * FROM ia_chats WHERE channel=? AND contact=?", channel, contact);
 }
+// Devuelve el id del mensaje, o 0 si ya estaba guardado. Meta puede entregar el mismo aviso dos veces a la vez: la comprobación y el guardado
+// van en una sola sentencia, así nunca entran los dos (si no, Gaspi contestaba doble).
 export async function guardarMensaje(db, chatId, role, text, extId = "") {
-  const r = await run(db, "INSERT INTO ia_messages (chat_id, role, text, ext_id) VALUES (?,?,?,?)", chatId, role, String(text).slice(0, 4000), extId || "");
+  const ext = extId || "";
+  const r = await run(db, "INSERT INTO ia_messages (chat_id, role, text, ext_id) SELECT ?,?,?,? WHERE ?='' OR NOT EXISTS (SELECT 1 FROM ia_messages WHERE ext_id=? AND ext_id<>'')",
+    chatId, role, String(text).slice(0, 4000), ext, ext, ext);
+  if (ext && r?.meta?.changes === 0) return 0;
   await run(db, "UPDATE ia_chats SET updated_at=CURRENT_TIMESTAMP, msgs=msgs+1 WHERE id=?", chatId);
   return Number(r?.meta?.last_row_id) || 0;
 }
@@ -607,6 +611,7 @@ async function entrada(env, { channel, contact, name = "", text, extId = "", ref
   if (extId && (await one(db, "SELECT 1 x FROM ia_messages WHERE ext_id=? AND ext_id<>''", extId))) return { skip: "repetido" }; // Meta reintenta envíos
   let chat = await chatDe(db, channel, contact, name);
   const msgId = await guardarMensaje(db, chat.id, "user", text, extId);
+  if (extId && !msgId) return { skip: "repetido" }; // el mismo aviso entró dos veces al mismo tiempo
   if (chat.msgs === 0 || referral || !chat.origin) {
     const origin = await origenDe(env, text, referral);
     await run(db, "UPDATE ia_chats SET origin=? WHERE id=?", origin, chat.id);
@@ -762,7 +767,7 @@ export function idiomaTextos(rows) {
   const best = Object.entries(n).sort((a, b) => b[1] - a[1]);
   return best[0][1] > best[1][1] ? best[0][0] : "";
 }
-export async function idiomaDe(db, chatId, env) {
+async function idiomaDe(db, chatId, env) {
   const rows = ((await db.prepare("SELECT text FROM ia_messages WHERE chat_id=? AND role='user' AND text NOT LIKE '[%' ORDER BY id DESC LIMIT 6").bind(chatId).all()).results || []).map((r) => r.text);
   return idiomaTextos(rows) || lang2(env);
 }
@@ -835,7 +840,7 @@ export async function respuestaDelCelular(env, { channel, contact, text, extId =
     await run(db, "UPDATE ia_chats SET handoff=0, handoff_reason='' WHERE id=?", chat.id);
     return { relevo: true, chatId: chat.id };
   }
-  await guardarMensaje(db, chat.id, "agent", text, extId);
+  if (!(await guardarMensaje(db, chat.id, "agent", text, extId)) && extId) return { skip: "repetido" };
   const pausa = (await setting(db, KEY_PAUSA_CELULAR)) === "1";
   await run(db, `UPDATE ia_chats SET handoff=0, handoff_reason=''${pausa ? ", paused=1" : ""} WHERE id=?`, chat.id);
   return { paused: pausa, chatId: chat.id };
@@ -918,12 +923,12 @@ export async function seguimientos(env, { enviar, max = 10 } = {}) {
 // - nunca si ese teléfono ya tiene otra reserva pagada o en curso, si charló por WhatsApp en las últimas 24 h, o si las respuestas están detenidas;
 // - como la persona no escribió antes, WhatsApp exige una plantilla aprobada en Meta (nombre en el ajuste wa_tpl_pix; por defecto
 //   "reserva_pix_pendente", en pt_BR, es y en). Si la plantilla todavía no existe, no se manda nada y se anota el motivo.
-export const KEY_RECUPERO = "ia_recupero_pix"; // "0" = apagado
-export const KEY_TPL_PIX = "wa_tpl_pix";
-export const TPL_PIX = "reserva_pix_pendente";
+const KEY_RECUPERO = "ia_recupero_pix"; // "0" = apagado
+const KEY_TPL_PIX = "wa_tpl_pix";
+const TPL_PIX = "reserva_pix_pendente";
 const TPL_LANG = { pt: "pt_BR", es: "es", en: "en" };
 // El mismo texto que la plantilla de Meta (queda guardado en la charla para que Gaspi y el equipo sepan qué se le dijo).
-export const TPL_TXT = {
+const TPL_TXT = {
   pt: (n, pk, dia) => `Olá, ${n}! A sua reserva de ${pk} para ${dia} não foi confirmada porque o pagamento Pix não foi concluído. Quer que eu gere um novo Pix para garantir a vaga?`,
   es: (n, pk, dia) => `¡Hola, ${n}! Tu reserva de ${pk} para el ${dia} no se confirmó porque el pago con Pix no se completó. ¿Querés que te genere un nuevo Pix para asegurar tu lugar?`,
   en: (n, pk, dia) => `Hi ${n}! Your booking for ${pk} on ${dia} wasn't confirmed because the Pix payment wasn't completed. Would you like me to send you a new Pix to secure your spot?`,
@@ -964,7 +969,7 @@ export async function recuperarPix(env, { max = 10 } = {}) {
     if (chat && (await one(db, "SELECT COUNT(*) n FROM ia_messages WHERE chat_id = ? AND at > datetime('now', '-24 hours')", chat.id))?.n) { salta("charló hace poco: sigue el seguimiento normal"); continue; }
     const lg = /^pt/i.test(b.lang) ? "pt" : /^en/i.test(b.lang) ? "en" : /^es/i.test(b.lang) ? "es" : tel.startsWith("55") ? "pt" : "es";
     const nombre = String(b.name || "").trim().split(/\s+/)[0] || { pt: "viajante", es: "viajero", en: "there" }[lg]; // el nombre es obligatorio al reservar
-    const [y, m, d] = String(b.day).split("-");
+    const [, m, d] = String(b.day).split("-");
     const dia = `${d}/${m}${b.time ? (lg === "en" ? " at " : lg === "es" ? " a las " : " às ") + b.time : ""}`;
     const pk = `${b.title}${b.option_name ? ` (${b.option_name})` : ""}`;
     let usado = lg;

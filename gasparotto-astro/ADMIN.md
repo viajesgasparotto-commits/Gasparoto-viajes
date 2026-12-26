@@ -245,7 +245,7 @@ Objetivo: que el sitio venda más y que se pueda entregar a otras agencias sin t
 - **Medición**: los clics y formularios envían eventos `gv_whatsapp_click` / `gv_lead_form` a `dataLayer` y `generate_lead` a gtag/fbq si el sitio los tiene instalados.
 - **Marca por agencia**: nombre, logo, colores, idioma y textos de confianza salen de variables de `wrangler.jsonc` (`BRAND_*`, `SITE_LANG`).
 - Anti-spam del formulario: campo trampa oculto, límite de envíos por IP y chequeo de origen. Si algo falla, igual se abre WhatsApp: nunca se bloquea una consulta.
-- Cuando cambie `public/assets/conv.js`, subir `ASSET_V` en `functions/lib/brand.js`. Cuando cambie `tw.css`, `fx.js` o `filter.js`, subir su `?v=` en `functions/lib/render.js` / `functions/lib/ficha.js` (los assets se cachean un año).
+- **Versiones de archivos**: automáticas. `npm run build` calcula una huella de cada archivo de `/assets` (`scripts/build-assets.mjs` → `functions/lib/assets-version.js`, no va a git) y el código usa `asset("conv.js")`. No hay números que subir a mano; las menciones a `ASSET_V` o `?v=` de las versiones anteriores de este documento son históricas.
 
 ## Cambios (versión 14): ficha y listados
 - **Datos de la ficha** (panel → Paquetes → Editar → "Datos de la ficha"): datos clave, qué no incluye, paradas, tabla de opciones/sectores, preguntas frecuentes y galería. Una línea por ítem; los formatos están en cada campo. Se guardan en la columna `meta` (se agrega sola al entrar al panel).
@@ -275,7 +275,7 @@ Objetivo: que el sitio venda más y que se pueda entregar a otras agencias sin t
 3. En el sitio, el paquete muestra cada servicio con su precio y se puede consultar por separado. Si la suma de los precios sueltos supera el precio del paquete (misma moneda), se muestra cuánto se ahorra.
 
 ## Formulario de reserva en 2 pasos (v79)
-- Paso 1 "Tu viaje" (fecha, personas, resumen de precio) y paso 2 "Tus datos" (nombre, WhatsApp, comentarios). Markup en `functions/_middleware.js`, lógica en `public/assets/conv.js`, indicador en `tw.css` (`.tw-steps`), animación en `fx.ts`.
+- Paso 1 "Tu viaje" (fecha, personas, resumen de precio) y paso 2 "Tus datos" (nombre, WhatsApp, comentarios). Markup en `functions/lib/pagina-ficha.js`, lógica en `public/assets/conv.js`, indicador en `tw.css` (`.tw-steps`), animación en `fx.ts`.
 - Versiones de assets subidas: `ASSET_V` = 10 (`brand.js`), `tw.css ?v=15` y `fx.js ?v=9` (`render.js`). Hay que desplegar con `npm run deploy` (corre el build de CSS y fx).
 - Evento nuevo de medición: `gv_form_step` (dataLayer) al pasar al paso 2.
 
@@ -386,7 +386,7 @@ Auditoría del login, las sesiones, los permisos, el origen de los pedidos y la 
 - Una ruta nueva dentro de una sección: se escribe en el módulo de esa sección (cada uno recibe `{ ctx, request, env, url, res, id, method, params, user }` y devuelve `null` si el pedido no es suyo).
 - Una sección nueva: crear `functions/lib/api/<seccion>.js` con una función `manejarXxx`, sumarla a `PANEL` (con sesión) o `PUBLICAS` (sin sesión) en `router.js`, y si debe quedar en el historial, agregar su recurso a `LOG_ENT` en `functions/api/[[path]].js`.
 - Las secciones no se importan entre sí: solo el router las junta. Los módulos de `functions/lib/api/` no exportan `onRequest*` a propósito, para que Cloudflare Pages no los tome como rutas.
-- Pruebas: `npm run test:rutas` verifica que cada ruta siga respondiendo donde corresponde. `npm test` corre todas las pruebas juntas.
+- Pruebas: `npm run test:rutas` verifica que cada ruta siga respondiendo donde corresponde. `npm test` revisa el código (`npm run lint`) y corre todas las pruebas `test:*`; `npm test -- ia pix` corre solo esas. Una prueba nueva entra sola con agregarla a `package.json`.
 
 ## Actividades: flujo de trabajo (v97)
 - **Tildar completa al instante**, sin modal. La constancia (nota y link) es una acción aparte: "Agregar constancia" o "Editar constancia".

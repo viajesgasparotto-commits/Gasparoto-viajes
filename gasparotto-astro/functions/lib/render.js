@@ -1,9 +1,10 @@
 // Layout único del sitio público: cabecera, pie, SEO. Todas las páginas pasan por renderPage().
+import { asset } from "./assets.js";
 import { esc } from "./html.js";
 import { BRAND, LOGO, siteUrl, absUrl, clip } from "./seo.js";
 
 // Animaciones (Motion): se ocultan los [data-fx] solo si hay JS y el usuario no pidió "reducir movimiento".
-// Si fx.js no carga en 4 s, se muestra todo igual. Cuando cambie tw.css o fx.js, subir ?v= en renderPage() (tw.css ?v=19, fx.js ?v=8).
+// Si fx.js no carga en 4 s, se muestra todo igual.
 const FX_BOOT = `(function(d){if(!matchMedia("(prefers-reduced-motion: reduce)").matches){d.classList.add("fx-on");setTimeout(function(){if(!window.__fx)d.classList.remove("fx-on")},4000)}})(document.documentElement)`;
 
 // ---- Utilidades del blog (las usan las tarjetas, la ficha y el RSS) ----
@@ -92,12 +93,12 @@ export function renderPage(_shell, m) {
 <html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(m.title)}</title><meta name="description" content="${esc(m.desc || "")}"><link rel="canonical" href="${esc(canonical)}">
 <meta property="og:type" content="${esc(m.ogType || "website")}"><meta property="og:site_name" content="${esc(BRAND)}"><meta property="og:title" content="${esc(m.title)}"><meta property="og:description" content="${esc(m.desc || "")}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:locale" content="${OG_LOCALE[lang] || "es_AR"}"><meta name="robots" content="${esc(m.robots || "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1")}">${shareImgs.map((u) => `<meta property="og:image" content="${esc(u)}">`).join("")}${img ? `<meta property="og:image:alt" content="${esc(m.imageAlt || m.title)}">` : ""}<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(m.title)}"><meta name="twitter:description" content="${esc(m.desc || "")}">${img ? `<meta name="twitter:image" content="${esc(img)}">` : ""}${m.metaExtra || ""}
-<link rel="icon" href="${esc(LOGO)}"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Besley:ital,wght@0,500..800;1,500..800&family=Familjen+Grotesk:wght@400..700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Besley:ital,wght@0,500..800;1,500..800&family=Familjen+Grotesk:wght@400..700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap"></noscript><link rel="stylesheet" href="/assets/tw.css?v=23"><link rel="alternate" type="application/rss+xml" title="${esc(BRAND)} · Blog" href="/blog/feed.xml"><script>${FX_BOOT}</script>${ld}</head>
+<link rel="icon" href="${esc(LOGO)}"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Besley:ital,wght@0,500..800;1,500..800&family=Familjen+Grotesk:wght@400..700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Besley:ital,wght@0,500..800;1,500..800&family=Familjen+Grotesk:wght@400..700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap"></noscript><link rel="stylesheet" href="${asset("tw.css")}"><link rel="alternate" type="application/rss+xml" title="${esc(BRAND)} · Blog" href="/blog/feed.xml"><script>${FX_BOOT}</script>${ld}</head>
 <body><a href="#contenido" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[99] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow-soft"><span class="font-bold text-primary">${t.skip}</span></a>
 ${siteHeader(t)}
 <main id="contenido">${m.body}</main>
 ${siteFooter(t)}
-<script defer src="/assets/fx.js?v=9"></script></body></html>`;
+<script defer src="${asset("fx.js")}"></script></body></html>`;
 }
 
 // Tarjeta de entrada del blog (listados, portada y "Seguí leyendo"): foto, rótulo de categoría + minutos de lectura, título, bajada y fecha.

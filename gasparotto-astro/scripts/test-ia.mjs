@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { onRequest as api } from "../functions/api/[[path]].js";
 import { aiConfig, normalizeTurns } from "../functions/lib/ai.js";
-import { resetCatalogo, pulir } from "../functions/lib/asistente.js";
+import { resetCatalogo, pulir, recibir } from "../functions/lib/asistente.js";
 
 function d1() {
   const db = new DatabaseSync(":memory:");
@@ -152,7 +152,13 @@ reset();
 await inbound(p2);
 assert.equal(of("generativelanguage").length, 0, "aviso repetido: no se contesta de nuevo");
 assert.equal((await one("SELECT COUNT(*) n FROM leads WHERE source='ia'")).n, 1, "una sola consulta por conversación");
-console.log("✓ historial: la IA ve la charla; los avisos repetidos de Meta se ignoran");
+// El mismo aviso entregado dos veces a la vez (Meta lo hace si tarda la respuesta): se guarda y se contesta una sola vez.
+reset();
+const doble = { channel: "whatsapp", contact: "5511999990000", name: "Ana", text: "Somos duas pessoas", extId: "wa:doble" };
+const dos = await Promise.all([recibir(env, doble), recibir(env, doble)]);
+assert.equal((await one("SELECT COUNT(*) n FROM ia_messages WHERE text='Somos duas pessoas'")).n, 1, "aviso doble simultáneo: se guardó dos veces");
+assert.deepEqual(dos.map((x) => x.skip || "contesta").sort(), ["contesta", "repetido"], "aviso doble simultáneo: tiene que contestar uno solo");
+console.log("✓ historial: la IA ve la charla; los avisos repetidos de Meta se ignoran, también si llegan juntos");
 
 // 6) Derivación a una persona
 reset();
@@ -777,7 +783,7 @@ console.log("\nTodo OK: asistente IA");
   await env.DB.prepare("UPDATE packages SET pay_mode='pix' WHERE id=?").bind(pkgId).run();
   const ins = (phone, status, ago, day = "2099-02-10", extra = "") => env.DB.prepare(`INSERT INTO bookings (package_id, day, time, pax, name, phone, status, hold_until, total, currency, lang, created_at) VALUES (?,?,?,?,?,?,?,datetime('now',?),?,?,?,datetime('now',?))`)
     .bind(pkgId, day, extra, 2, "Lia Souza", phone, status, `-${ago - 20} minutes`, 30000, "BRL", "pt-BR", `-${ago} minutes`).run().then((r) => r.meta.last_row_id);
-  const web = await ins("+55 11 97777-1111", "pendiente", 45);            // vence sola (se pasa a "vencida") y se le escribe
+  await ins("+55 11 97777-1111", "pendiente", 45);            // vence sola (se pasa a "vencida") y se le escribe
   const joven = await ins("+55 11 97777-2222", "pendiente", 10);          // todavía puede pagar: nada
   const yaPago = await ins("+55 11 97777-3333", "vencida", 60);           // después reservó de nuevo y pagó: nada
   await ins("+55 11 97777-3333", "pagada", 30);

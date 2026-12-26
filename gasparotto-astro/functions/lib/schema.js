@@ -3,7 +3,7 @@ import { SITE } from "./site.js";
 import { slugify } from "./html.js";
 
 // Esquema embebido: el panel crea y migra las tablas la primera vez que se usa (idempotente).
-export const SCHEMA = [
+const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS posts (
     id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL,
     excerpt TEXT DEFAULT '', content TEXT DEFAULT '', image TEXT DEFAULT '', category TEXT DEFAULT 'Blog',

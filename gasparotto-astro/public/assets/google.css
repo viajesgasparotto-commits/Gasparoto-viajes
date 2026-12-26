@@ -58,23 +58,6 @@ a.gvr-src:focus-visible{outline:3px solid #93c5ea;outline-offset:2px;border-radi
 @media(prefers-reduced-motion:reduce){.gvr-fotos img{transition:none}}
 
 /* Portada (variant "reviews"): presentación a la izquierda (título, nota grande, botones) y comentarios a la derecha; fotos abajo. */
-.gvr--home{gap:0}
-.gvr-top{display:grid;gap:2.5rem;min-width:0}
-@media(min-width:1024px){.gvr-top{grid-template-columns:minmax(0,19rem) minmax(0,1fr);gap:4rem;align-items:center}}
-.gvr-kick{margin:0;font-size:.875rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--gv-accent,#7f1d35)}
 .gvr-h{margin:.85rem 0 0;font-family:var(--font-display,Georgia,serif);font-size:clamp(2rem,3.4vw,2.875rem);font-weight:600;line-height:1.06;letter-spacing:-.02em;color:#0c1e38;text-wrap:balance}
-.gvr-big{display:flex;align-items:center;gap:1rem;margin-top:1.75rem;padding-top:1.5rem;border-top:1px solid rgba(12,30,56,.15)}
-.gvr-big b{font-family:var(--font-display,Georgia,serif);font-size:4rem;font-weight:600;line-height:.85;color:#0c1e38;font-variant-numeric:tabular-nums}
-.gvr-big .gvr-stars{font-size:1.25rem}
-.gvr-big span:not(.gvr-stars){display:block;margin-top:.4rem;font-size:.9375rem;line-height:1.35;color:#52627a}
-.gvr--home .gvr-act{margin-top:1.75rem}
-.gvr--home .gvr-wrap{min-width:0}
-.gvr--home .gvr-list{padding-bottom:.75rem}
-.gvr--home .gvr-card{flex-basis:min(21rem,86%);padding:1.5rem;border-color:transparent;box-shadow:0 1px 2px rgb(7 26 51/.05),0 14px 30px -18px rgb(7 26 51/.35)}
-.gvr--home .gvr-card .gvr-stars{font-size:1rem}
-.gvr--home .gvr-txt{font-size:1rem}
-.gvr--home .gvr-fotos{margin-top:3.5rem}
-@media(max-width:1023px){.gvr--home .gvr-prev{left:-.5rem}.gvr--home .gvr-next{right:-.5rem}}
 
 /* Sin comentarios (Google solo devolvió la nota): título a la izquierda, nota y botones a la derecha, sin hueco vacío. */
-@media(min-width:900px){.gvr-top--solo{grid-template-columns:minmax(0,1fr)}.gvr-top--solo .gvr-intro{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"k b" "h b" "h a";column-gap:4rem;align-items:end}.gvr-top--solo .gvr-kick{grid-area:k}.gvr-top--solo .gvr-h{grid-area:h;max-width:36rem}.gvr-top--solo .gvr-big{grid-area:b;margin-top:0;padding:0 0 0 2rem;border-top:0;border-left:1px solid rgba(12,30,56,.15)}.gvr-top--solo .gvr-act{grid-area:a;margin-top:1.25rem;padding-left:2rem}}

@@ -72,7 +72,7 @@ export function parsePrice(s) {
 }
 
 // SQLite guarda "YYYY-MM-DD HH:MM:SS" en UTC.
-export const isoDate = (d) => (d ? String(d).replace(" ", "T").replace(/Z?$/, "Z") : undefined);
+const isoDate = (d) => (d ? String(d).replace(" ", "T").replace(/Z?$/, "Z") : undefined);
 export const ymd = (d) => String(d || "").slice(0, 10);
 
 // ---------- Sanitizador HTML (allowlist) ----------

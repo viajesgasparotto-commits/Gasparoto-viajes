@@ -2,6 +2,7 @@
 // Se consulta a Google como mucho una vez por día (caché en la tabla settings). Si falla, se siguen mostrando los
 // últimos datos buenos; si nunca hubo datos, el bloque muestra solo los botones "Ver avaliações" y "Deixar uma avaliação".
 // Ya no hay carga manual de calificación ni de comentarios. La clave nunca sale al navegador: las fotos pasan por /google-foto/<n>.
+import { asset } from "./assets.js";
 import { esc } from "./html.js";
 import { BRAND } from "./seo.js";
 
@@ -199,5 +200,5 @@ export async function googleBlock(env, variant = "reviews") {
     ? `<div class="gvr-map"><iframe title="${esc(G.map(BRAND))}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="${esc(mapSrc)}"></iframe></div>`
     : "";
   if (!head && !cards && !map) return "";
-  return `<div class="gvr"><link rel="stylesheet" href="/assets/google.css?v=5">${head}${cards}${photos}${map}${cards ? '<script src="/assets/google.js?v=2" defer></script>' : ""}</div>`;
+  return `<div class="gvr"><link rel="stylesheet" href="${asset("google.css")}">${head}${cards}${photos}${map}${cards ? '<script src="${asset("google.js")}" defer></script>' : ""}</div>`;
 }

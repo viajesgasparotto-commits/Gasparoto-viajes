@@ -120,7 +120,7 @@ async function saveVersion(db, post, by) {
   return r.meta?.last_row_id || 0;
 }
 
-export const TOOLS = [
+const TOOLS = [
   { name: "blog_listar_categorias", title: "Categorías del blog", description: "Lista las categorías del blog (clave, nombre y cuántas notas tiene cada una).", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } },
   { name: "blog_listar_entradas", title: "Notas del blog", description: "Lista notas del blog (id, título, estado, categoría, fecha y dirección). Sirve para no repetir temas y para enlazar notas entre sí.", inputSchema: { type: "object", properties: { buscar: STR("Texto a buscar en el título o la dirección (opcional)."), estado: { type: "string", enum: ["todas", "publicadas", "borradores", "programadas"], description: "Por defecto, todas." }, limite: { type: "integer", minimum: 1, maximum: 100, description: "Máximo de resultados (por defecto 30)." } } }, annotations: { readOnlyHint: true } },
   { name: "blog_ver_entrada", title: "Ver una nota", description: "Devuelve una nota completa (incluido el HTML del contenido) por id o por dirección.", inputSchema: { type: "object", properties: { id: { type: "integer" }, slug: STR("Dirección de la nota.") } }, annotations: { readOnlyHint: true } },

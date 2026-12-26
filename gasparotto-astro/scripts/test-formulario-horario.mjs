@@ -1,17 +1,19 @@
-// Formulario de la ficha con reserva por horario: contrato entre public/assets/conv.js y el markup que arma functions/_middleware.js.
+// Formulario de la ficha con reserva por horario: contrato entre public/assets/conv.js y el markup que arma functions/lib/pagina-ficha.js.
 // No hay DOM en el proyecto, así que se verifica por texto: selectores, campos, textos en ES y PT, y la versión del script.
 // Uso: npm run test:formulario-horario
+import { createHash } from "node:crypto";
+import { asset } from "../functions/lib/assets.js";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
 const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 const conv = read("public/assets/conv.js");
-const mw = read("functions/_middleware.js");
+const mw = read("functions/lib/pagina-ficha.js"); // el markup de la ficha
 const brand = read("functions/lib/brand.js");
 const reservas = read("functions/lib/api/reservas.js");
 
 // 1) Todo lo que conv.js busca con [data-…] existe en el markup del servidor. Los botones de horario los crea el propio script.
-const createdByScript = new Set(["data-time", "data-day", "data-itt", "data-itd", "data-slug", "data-bad", "data-x", "data-ok", "data-d", "data-t"]); // + la ventana para elegir fecha/horario de cada servicio (itModal) // botones de día y de horario, y los renglones y selectores del itinerario de un paquete: los crea conv.js
+const createdByScript = new Set(["data-panel" /* secciones de la portada: src/components/home */, "data-time", "data-day", "data-itt", "data-itd", "data-slug", "data-bad", "data-x", "data-ok", "data-d", "data-t"]); // + la ventana para elegir fecha/horario de cada servicio (itModal) // botones de día y de horario, y los renglones y selectores del itinerario de un paquete: los crea conv.js
 const queried = [...new Set([...conv.matchAll(/\[(data-[a-z-]+)/g)].map((m) => m[1]))];
 for (const attr of queried) {
   if (createdByScript.has(attr)) continue;
@@ -55,10 +57,11 @@ for (const k of ["timeBad", "timeFull", "timeLeft", "timeLeftOne", "timeGone", "
   assert.ok(conv.includes("L." + k), `texto definido y sin uso: ${k}`);
 }
 
-// 5) Versión del script: conv.js se cachea un año, así que cada cambio sube ASSET_V.
-const v = Number(brand.match(/ASSET_V = "(\d+)"/)?.[1]);
-assert.ok(v >= 15, `ASSET_V debe ser al menos 15 (está en ${v}): conv.js cambió y el caché de un año lo ocultaría`);
-console.log(`✓ ASSET_V = ${v}`);
+// 5) Versión del script: conv.js se cachea un año, así que su dirección lleva una huella del contenido (scripts/build-assets.mjs).
+const huella = createHash("sha256").update(conv).digest("hex").slice(0, 10);
+assert.equal(asset("conv.js"), `/assets/conv.js?v=${huella}`, "la versión de conv.js no corresponde a su contenido: corré npm run assets");
+assert.ok(brand.includes('asset("conv.js")'), "brand.js no usa la versión automática");
+console.log("✓ versión automática de conv.js");
 
 // 6) La reserva manda la hora y el servidor responde con ella; /api/avail también lista los horarios llenos (para "Sin lugar").
 assert.ok(/date: d\.date, time: d\.time/.test(conv), "/api/book no recibe el horario");

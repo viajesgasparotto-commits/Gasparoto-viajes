@@ -10,7 +10,7 @@ export const slugify = (s = "") =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
 
 // Dado el índice del "<div" de apertura, devuelve el índice justo después de su "</div>" de cierre.
-export function balancedEnd(html, start) {
+function balancedEnd(html, start) {
   const re = /<(\/?)div\b/gi;
   re.lastIndex = start;
   let depth = 0, m;
@@ -36,7 +36,7 @@ export function videoBlock(p, extra = "") {
 }
 
 // Widgets de texto dentro de <main> que contienen precios o descuentos.
-export const TOKEN_RE = /R\$\s?[\d.,]+|Desconto\s\d+%/g;
+const TOKEN_RE = /R\$\s?[\d.,]+|Desconto\s\d+%/g;
 export function findPriceWidgets(html) {
   const r = mainRange(html);
   if (!r) return [];
@@ -79,7 +79,7 @@ export const WA_ICON = '<svg class="size-5 shrink-0" viewBox="0 0 24 24" width="
 // Páginas nuevas: se reutiliza <head>+header+footer de una página real y solo se cambia <main>.
 // Del <head> original se descartan título, canonical, meta de descripción/OG/Twitter/robots y el JSON-LD
 // (describen la página /blog/, no la nueva) y se reemplazan por los de la página nueva.
-export function buildHead(head, { title, desc = "", canonical = "", image = "", ogType = "website", ld = "" }) {
+function buildHead(head, { title, desc = "", canonical = "", image = "", ogType = "website", ld = "" }) {
   const lang = (head.match(/<html[^>]*\blang="([^"]+)"/) || [])[1] || "pt-BR";
   const locale = /^es/i.test(lang) ? "es_AR" : lang.replace("-", "_");
   head = head
@@ -232,7 +232,7 @@ export function pkgCard(p, wa, L, i = 0) {
 }
 
 // Ahorro real de un paquete: solo si TODOS sus servicios tienen precio en la misma moneda y la suma supera el precio del paquete.
-export function bundleSavings(p, parts) {
+function bundleSavings(p, parts) {
   const cur = (s) => String(s || "").match(/^[^\d]*/)[0].trim().toUpperCase(), num = (s) => Number(parsePrice(s));
   if (!p.price || !parts.length || !num(p.price)) return null;
   let sum = 0;

@@ -93,7 +93,7 @@ async function login(msg){
     </form>
     <p class="lgf"><span>Conexión protegida · la sesión dura 30 días</span><span class="lgpw">Powered by <b>Alex Villalon</b></span></p>
   </main></div>`;
-  const T=term(),t0=Date.now();let me=null;
+  const T=term();let me=null;
   T.line('<span class="c">$</span> iniciando panel…');
   if(msg)T.line(esc(msg),'wt');
   await T.step('Cargando módulos del panel',null,0);
@@ -841,7 +841,7 @@ async function profile(uid){
   $('#save').onclick=async()=>{
     const b={profile_public:$('#p-pub').checked?1:0};$$('[data-p]').forEach(i=>b[i.dataset.p]=i.value.trim());
     if(!b.name){toast('Escribí tu nombre','err');return}
-    let r;try{r=await api(uid?`authors/${uid}`:'profile','PUT',b)}catch{return}
+    try{await api(uid?`authors/${uid}`:'profile','PUT',b)}catch{return}
     if(own&&ME.user)ME.user.name=b.name;dirty=false;toast('Perfil guardado');profile(uid)}}
 
 /* ---------- formulario ---------- */

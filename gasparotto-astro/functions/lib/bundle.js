@@ -55,7 +55,7 @@ export function bundleItems(p, svcs) {
 export const spanOf = (items) => Math.max(1, ...items.map((i) => i.day));
 // Días que tiene el cliente para repartir los servicios ("libre"): la ventana del panel o, si no la cargaron, 30 días
 // (cada servicio puede ir en la fecha que el cliente quiera, mientras tenga lugar; el día del itinerario queda como recomendado).
-export const WIN_DEFAULT = 30, WIN_MAX = 60;
+const WIN_DEFAULT = 30, WIN_MAX = 60;
 export const winOf = (p, items) => Math.max(spanOf(items), Math.min(WIN_MAX, Number(parseMeta(p.meta).win) || WIN_DEFAULT));
 
 // ---------- Niños en paquetes ----------

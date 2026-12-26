@@ -7,7 +7,7 @@
 // Caché: el system puede traer CORTE_CACHE. Lo de antes (reglas, catálogo) es igual en todas las charlas y Claude lo cobra 20 veces más barato
 // cuando se repite; lo de después (datos de esta charla) va aparte. Gemini lo recibe todo junto.
 
-export const DEFAULT_MODELS = { gemini: "gemini-3.5-flash", claude: "claude-sonnet-5-5" };
+const DEFAULT_MODELS = { gemini: "gemini-3.5-flash", claude: "claude-sonnet-5-5" };
 export const CORTE_CACHE = "\n\n<<<FIN_PARTE_FIJA>>>\n\n";
 const TIMEOUT_MS = 15000; // por intento: Cloudflare da ~30 s para terminar después de responderle a Meta
 

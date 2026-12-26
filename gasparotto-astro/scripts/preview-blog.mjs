@@ -20,8 +20,6 @@ const stmt = (q) => {
 };
 const DB = { prepare: stmt, batch: async (list) => { for (const s of list) s._run(); return []; }, exec: async (q) => sql.exec(q) };
 
-const P = (n, rest = {}) => ({ ...rest });
-const lorem = (t) => `<p>${t}</p>`;
 const body = `
 <p>Buenos Aires no se entiende en un día, pero sí se puede empezar bien. Después de acompañar a miles de viajeros, estas son las ideas que más usamos para que la primera visita se sienta como la décima: sin apuros, sin trampas para turistas y con lugar para improvisar.</p>
 <h2>Elegí bien el barrio donde dormir</h2>

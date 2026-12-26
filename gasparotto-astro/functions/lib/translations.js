@@ -3,11 +3,11 @@
 import { ES, EN, TRANSLATED } from "./i18n.js";
 
 // Idiomas disponibles por tipo de contenido (paquetes y notas: español e inglés).
-export const LANGS_BY_KIND = { packages: [ES, EN], posts: [ES, EN] };
+const LANGS_BY_KIND = { packages: [ES, EN], posts: [ES, EN] };
 export const langAllowed = (kind, lang) => (LANGS_BY_KIND[kind] || []).includes(lang);
 
 // Campos traducibles y su largo máximo. Lo que no está acá sigue siendo el contenido portugués (fechas, imágenes, categorías, paquetes incluidos).
-export const TRANS_FIELDS = {
+const TRANS_FIELDS = {
   packages: { title: 200, excerpt: 600, content: 200000, details: 20000, times: 2000, seo_title: 120, seo_description: 320, image_alt: 200, price: 60, price_old: 60, meta_es: 60000, meta_en: 60000 },
   posts: { title: 200, excerpt: 600, content: 200000, seo_title: 120, seo_description: 320, image_alt: 200 },
 };
@@ -32,7 +32,7 @@ const rowOf = (r) => (r ? { ref_id: r.ref_id, slug: r.slug, data: parse(r.data),
 const COLS = "ref_id, slug, data, status, updated_at, updated_by";
 
 // live = true (por defecto): solo traducciones publicadas (lo que ve el público). live = false: cualquiera (panel).
-export async function translationBySlug(db, kind, slug, live = true, lang = ES) {
+async function translationBySlug(db, kind, slug, live = true, lang = ES) {
   return rowOf(await one(db, `SELECT ${COLS} FROM translations WHERE kind=? AND lang=? AND slug=?${live ? " AND status=?" : ""}`, kind, lang, slug, ...(live ? [LIVE_STATUS] : [])));
 }
 export async function translationByRef(db, kind, refId, live = true, lang = ES) {

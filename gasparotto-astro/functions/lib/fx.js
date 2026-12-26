@@ -6,7 +6,7 @@
 // - Lo que se cobra no cambia: Pix en reales; Mercado Pago Argentina en pesos con esta misma cotización (ver mparRate en mpar.js),
 //   así el precio en pesos que ve el cliente es el que paga. El monto queda fijo al crear el pago.
 // - Freno de emergencia sin tocar el panel: variable FX_OFF=1 en Cloudflare.
-export const FX_CFG = "fx_cfg", FX_RATES = "fx_rates";
+const FX_CFG = "fx_cfg", FX_RATES = "fx_rates";
 export const FX_SRC = "https://open.er-api.com/v6/latest/BRL";
 const STALE_MS = 12 * 3600e3;
 const get = async (db, k) => (await db.prepare("SELECT value FROM settings WHERE key=?").bind(k).first().catch(() => null))?.value || "";
@@ -14,7 +14,7 @@ const put = (db, k, v) => db.prepare("INSERT INTO settings (key, value) VALUES (
 const num = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : 0; };
 const parse = (s) => { try { return JSON.parse(s) || {}; } catch { return {}; } };
 
-export async function fxCfg(db) {
+async function fxCfg(db) {
   const c = parse(await get(db, FX_CFG));
   return { on: c.on === 1 || c.on === true, margin: c.margin === undefined ? 4 : num(c.margin, 0, 30), manual: { ARS: num(c.manual?.ARS, 0, 100000), USD: num(c.manual?.USD, 0, 10) } };
 }
@@ -31,7 +31,7 @@ export async function setFxCfg(db, b) {
   return true;
 }
 // Cotización de mercado guardada: { ARS, USD, at (ms) }. Valores fuera de rango se descartan.
-export async function fxMarket(db) {
+async function fxMarket(db) {
   const r = parse(await get(db, FX_RATES));
   return { ARS: num(r.ARS, 1, 100000), USD: num(r.USD, 0.01, 10), at: Number(r.at) || 0 };
 }

@@ -7,7 +7,7 @@ import { cleanTxt, json, sameOrigin } from "./http.js";
 // ---------- Consultas (leads): el endpoint de alta es público; el resto requiere sesión ----------
 const LEAD_STATUS = ["nuevo", "contactado", "vendido", "perdido"];
 
-export async function crearConsulta(request, env) {
+async function crearConsulta(request, env) {
   if (!env.DB) return json({ error: "sin base" }, 503);
   const ip = request.headers.get("cf-connecting-ip") || "x";
   const b = await request.json().catch(() => ({}));

@@ -23,7 +23,7 @@ const add = async (slug, { meta, tb = 1, adv = 1, cap = 10 } = {}) => {
   return db.prepare("SELECT * FROM packages WHERE slug=?").bind(slug).first();
 };
 const p = await add("tigre");
-const env = {}, day = addDays(todayBA(), 5), month = day.slice(0, 7);
+const env = {}, day = addDays(todayBA(), 5);
 const base = { day, name: "Ana", phone: "+54 9 11 5555 1234", message: "" };
 const slotsOf = async (pk, d = day) => (await monthState(db, pk, d.slice(0, 7))).days.find((x) => x.day === d);
 

@@ -3,7 +3,7 @@
 import { esc } from "./html.js";
 
 export const CLIENTES_PATH = "/clientes/";
-export const HOME_MIN = 4;
+const HOME_MIN = 4;
 
 export const clientesText = (lang) => /^en/i.test(lang || "")
   ? { title: "Our clients", eyebrow: "Travelers who went with us", lead: "Real photos of clients who experienced Buenos Aires with Gasparotto Viajes.", desc: "Real photos of Gasparotto Viajes clients in Buenos Aires: city tours, tango shows and day trips.", empty: "Photos of our clients will be here very soon.", all: "See all photos", next: "Want to be next?", nextLead: "Choose your tour and book in a few minutes.", cta: "See tours", contact: "Talk to us", photo: "Gasparotto Viajes client" }

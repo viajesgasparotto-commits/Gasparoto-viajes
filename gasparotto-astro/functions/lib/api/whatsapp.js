@@ -27,7 +27,7 @@ export async function responder(env, to, text, lang = "pt") {
   return enviarTexto(env, to, text);
 }
 
-export async function procesarWhatsapp(env, body) {
+async function procesarWhatsapp(env, body) {
   const phoneId = String(env.WHATSAPP_PHONE_ID || "").trim();
   // Entregado / leído / fallido de los mensajes que mandamos (para saber si de verdad le llegan al cliente).
   await guardarEstados(env, estadosDe(body, phoneId)).catch((e) => console.error("estados:", e?.message));

@@ -1,0 +1,92 @@
+// Consultas a la base que usan las páginas públicas: tarjetas, relacionados, buscador del blog, categorías y conteos.
+// Todo lo que se repite en cada visita pasa por memoize (edge.js); el panel lo limpia al guardar.
+import { listCategories, catPath } from "./categories.js";
+import { memoize } from "./edge.js";
+
+// Lista de filas (vacía si no hay base o falla la consulta: una página nunca se cae por esto).
+export const rows = async (env, sql, ...b) => (env.DB ? await env.DB.prepare(sql).bind(...b).all().then((r) => r.results).catch(() => []) : []);
+// Notas ya publicadas: sin fecha, o con fecha de hoy o anterior en Buenos Aires.
+export const LIVE = "(publish_date='' OR publish_date<=date('now','-3 hours'))";
+
+// Entradas relacionadas: las elegidas en el panel; si no hay, las de la misma categoría; si no, las más recientes.
+const POST_CARD_COLS = "id,slug,title,excerpt,image,image_alt,category,publish_date,created_at,read_mins,CASE WHEN read_mins>0 THEN 0 ELSE LENGTH(content) END AS content_len";
+const POST_KEY = "COALESCE(NULLIF(publish_date,''),created_at)";
+
+// "Seguí leyendo": las que se eligieron a mano en el panel y, si no hay (o ya no están publicadas), las más nuevas de la misma categoría.
+// Siempre se completan hasta 3 con las últimas del blog. Solo se leen las columnas de la tarjeta (nunca el texto completo) para que el costo no crezca con la cantidad de notas.
+export async function relatedFor(env, p) {
+  const cols = `SELECT ${POST_CARD_COLS} FROM posts WHERE published=1 AND id != ? AND ${LIVE}`;
+  const ids = String(p.related_ids || "").split(",").map(Number).filter(Boolean).slice(0, 30); // con 30 alcanza para saltear las que ya no están publicadas
+  if (ids.length) {
+    const got = await rows(env, `${cols} AND id IN (${ids.map(() => "?").join(",")})`, p.id, ...ids);
+    const byId = new Map(got.map((x) => [x.id, x]));
+    const manual = ids.map((i) => byId.get(i)).filter(Boolean).slice(0, 3);
+    if (manual.length) return manual;
+  }
+  const order = (n) => ` ORDER BY ${POST_KEY} DESC, id DESC LIMIT ${n}`;
+  let out = p.category ? await rows(env, `${cols} AND category = ?${order(3)}`, p.id, p.category) : [];
+  if (out.length < 3) {
+    const have = out.map((x) => x.id);
+    const more = await rows(env, `${cols}${have.length ? ` AND id NOT IN (${have.map(() => "?").join(",")})` : ""}${order(3 - out.length)}`, p.id, ...have);
+    out = out.concat(more);
+  }
+  return out;
+}
+
+// Nota anterior (más vieja) y siguiente (más nueva) en el orden del blog. Usa el índice posts_order: una lectura por lado, sin importar cuántas notas haya.
+export async function adjacentFor(env, p) {
+  const key = String(p.publish_date || p.created_at || "");
+  if (!key || !env.DB) return null;
+  const base = `SELECT slug,title FROM posts WHERE published=1 AND ${LIVE}`;
+  // Rango sobre la fecha (<= / >=) para que el índice arranque en esta nota; con "< ? OR (= ? AND id <)" SQLite recorría desde la punta.
+  const [older, newer] = await Promise.all([
+    rows(env, `${base} AND ${POST_KEY} <= ? AND NOT (${POST_KEY} = ? AND id >= ?) ORDER BY ${POST_KEY} DESC, id DESC LIMIT 1`, key, key, p.id),
+    rows(env, `${base} AND ${POST_KEY} >= ? AND NOT (${POST_KEY} = ? AND id <= ?) ORDER BY ${POST_KEY} ASC, id ASC LIMIT 1`, key, key, p.id),
+  ]);
+  return { older: older[0] || null, newer: newer[0] || null };
+}
+
+// Buscador del blog: sin acentos ni mayúsculas ("iguazu" encuentra "Iguazú"). Busca en título, bajada y descripción SEO (no en el texto completo, para que el costo no crezca con el largo de las notas).
+const FOLD_FROM = "áàâãäéèêëíìîïóòôõöúùûüçñÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑ", FOLD_TO = "aaaaaeeeeiiiiooooouuuucnaaaaaeeeeiiiiooooouuuucn";
+const sqlFold = (expr) => `LOWER(${[...FOLD_FROM].reduce((e, ch, i) => `REPLACE(${e},'${ch}','${FOLD_TO[i]}')`, expr)})`;
+const foldText = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const likeEsc = (w) => w.replace(/[\\%_]/g, "\\$&");
+const SEARCH_MAX = 24;
+export async function searchPosts(env, q) {
+  const words = [...new Set(foldText(q).split(/\s+/).filter((w) => w.length >= 2))].slice(0, 5);
+  if (!words.length || !env.DB) return [];
+  const like = words.map((w) => `%${likeEsc(w)}%`);
+  const sql = `SELECT ${POST_CARD_COLS.replace("CASE WHEN read_mins>0 THEN 0 ELSE LENGTH(content) END AS content_len", "content_len")}, (${words.map(() => "CASE WHEN ht LIKE ? ESCAPE '\\' THEN 3 ELSE 0 END").join(" + ")}) AS score
+    FROM (SELECT id,slug,title,excerpt,image,image_alt,category,publish_date,created_at,read_mins, CASE WHEN read_mins>0 THEN 0 ELSE LENGTH(content) END AS content_len,
+      ${sqlFold("title")} AS ht, ${sqlFold("title||' '||COALESCE(excerpt,'')||' '||COALESCE(seo_description,'')")} AS hay
+      FROM posts WHERE published=1 AND ${LIVE})
+    WHERE ${words.map(() => "hay LIKE ? ESCAPE '\\'").join(" AND ")}
+    ORDER BY score DESC, ${POST_KEY} DESC, id DESC LIMIT ${SEARCH_MAX}`;
+  return rows(env, sql, ...like, ...like);
+}
+
+// Columnas que usan las tarjetas de paquete (pkgCard, traducción y tipo/horarios salen de meta): sin el contenido HTML,
+// que es lo más pesado de cada fila y las tarjetas no muestran.
+export const PKG_CARD_COLS = "id, slug, title, excerpt, image, image_alt, meta, price, price_old, booking_enabled, category, featured, created_at";
+// Paquetes relacionados (ficha de paquete): misma categoría primero, después los destacados / más recientes.
+// Se piden 12 y después se sacan los que la ficha ya muestra arriba (servicios incluidos / paquetes que lo contienen).
+// Todas las tarjetas publicadas se guardan 5 min (compartidas entre instancias) y el orden se arma acá: antes cada ficha recorría la tabla.
+const allPkgCards = (env) => memoize("cards", 300e3, () => env.DB.prepare(`SELECT ${PKG_CARD_COLS} FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC`).all().then((r) => r.results || []), (v) => v.length > 0, true);
+export const relatedPkgRows = (env, p) => allPkgCards(env).then((list) => {
+  // Lo que completa el viaje, no lo que compite: primero uno de cada OTRA categoría (el más antiguo del catálogo: los clásicos de la agencia),
+  // después el segundo de cada una, y al final los de la misma categoría.
+  const cat = p.category || "", turn = new Map(), pos = new Map();
+  for (const x of list.filter((y) => y.id !== p.id).sort((a, b) => a.id - b.id)) { const c = x.category || "", n = turn.get(c) || 0; turn.set(c, n + 1); pos.set(x.id, n + (c === cat ? 1000 : 0)); }
+  return list.filter((x) => pos.has(x.id)).sort((a, b) => pos.get(a.id) - pos.get(b.id) || a.id - b.id).slice(0, 12);
+}).catch(() => []);
+export const pickRelated = (list, skip = []) => list.filter((x) => !skip.includes(x.slug)).slice(0, 3);
+// Cantidad de elementos publicados por categoría: en el sitio solo se muestran las categorías con contenido.
+export async function liveCounts(db) {
+  // Se guardan las filas (no el Map) para poder compartirlas entre instancias por el caché del datacenter.
+  const rows = await memoize("counts", 600e3, async () => (await db.prepare(`SELECT kind, category, COUNT(*) n FROM (SELECT 'posts' kind, category FROM posts WHERE published=1 AND ${LIVE} UNION ALL SELECT 'packages', category FROM packages WHERE published=1) GROUP BY kind, category`).all().catch(() => ({ results: [] }))).results || [], (v) => v.length > 0, true);
+  return new Map(rows.map((r) => [r.kind + ":" + r.category, r.n]));
+}
+// Todas las categorías (las dos clases): se leen en cada página, así que se guardan 60 s como el conteo.
+export const allCats = (db) => memoize("cats", 600e3, () => listCategories(db), (v) => Array.isArray(v) && v.length > 0, true);
+export const publicCats = (cats, counts, kind, keep = "") => cats.filter((c) => c.kind === kind && (counts.get(kind + ":" + c.slug) || c.slug === keep));
+export const toChips = (kind, list) => list.map((c) => ({ label: c.label, path: catPath(kind, c) }));

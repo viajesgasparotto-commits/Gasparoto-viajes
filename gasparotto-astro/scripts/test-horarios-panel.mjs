@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { onRequest } from "../functions/api/[[path]].js";
-import { normMeta, timesOf } from "../functions/lib/ficha.js";
+import { normMeta } from "../functions/lib/ficha.js";
 import { addDays, monthState, todayBA } from "../functions/lib/booking.js";
 
 function d1() {
@@ -104,11 +104,11 @@ console.log("✓ monthState: mismos números por día y por horario");
 
 // 8) contrato estático del panel y de la ficha (no hay navegador en este entorno)
 const read = (f) => readFileSync(new URL("../" + f, import.meta.url), "utf8");
-const adm = read("public/admin/admin.js"), conv = read("public/assets/conv.js"), brand = read("functions/lib/brand.js"), render = read("functions/lib/render.js");
+const adm = read("public/admin/admin.js"), conv = read("public/assets/conv.js"), assets = read("functions/lib/assets-version.js");
 for (const k of ['id="av-trows"', 'id="av-tadd"', 'class="av-ti"', "times:rows", "Guardar cambios"]) assert.ok(adm.includes(k), "admin.js: falta " + k);
 assert.ok(!adm.includes("cargá los horarios de salida en “Datos de la ficha”"), "el aviso ya no manda a buscar el textarea");
 for (const k of ["tw-slot", '"gv:pax"', "timeAdj", "slotShort", "scrollIntoView", "prefers-reduced-motion"]) assert.ok(conv.includes(k), "conv.js: falta " + k);
-assert.ok(Number(brand.match(/ASSET_V = "(\d+)"/)[1]) >= 16, "ASSET_V sin subir"); assert.ok(Number(render.match(/tw\.css\?v=(\d+)/)[1]) >= 18, "tw.css sin versión nueva");
+for (const f of ["conv.js", "tw.css"]) assert.match(assets, new RegExp(`"${f.replace(".", "\.")}": "[0-9a-f]{10}"`), f + " sin versión");
 assert.ok(read("public/assets/tw.css").includes(".tw-slot") && read("src/styles/tw.css").includes(".tw-slot"), "faltan estilos tw-slot");
 assert.ok(read("public/admin/admin.css").includes(".av-tr{") && read("src/styles/admin.css").includes(".av-tr{"), "faltan estilos del editor de horarios");
 console.log("✓ contrato estático: editor del panel, ficha, versiones y estilos");

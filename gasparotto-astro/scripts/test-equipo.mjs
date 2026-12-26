@@ -193,7 +193,6 @@ console.log("✓ constancia: nota y link al completar, link validado, visible en
 // 12) revisión del administrador y aviso de actividad nueva
 await call("POST", `tasks/${tL}/done`, { done: true, note: "listo", link: "https://ejemplo.com/ok" }, ana);
 r = await call("GET", "alerts", null, owner); assert.ok(r.data.alerts.some((a) => a.key === "unrev"), "el admin ve entregas sin revisar");
-const per = (await call("GET", "tasks", null, ana)).data.mine.find((t) => t.id === tL);
 const per0 = (await call("GET", "tasks/report?days=30", null, owner)).data.recent.find((x) => x.task_id === tL && x.note === "listo").period;
 r = await call("PUT", `tasks/${tL}/review`, { user_id: anaId, period: per0, status: "redo" }, owner); assert.equal(r.status, 400, "corrección sin motivo");
 r = await call("PUT", `tasks/${tL}/review`, { user_id: anaId, period: per0, status: "redo", review_note: "Faltan las fotos del Obelisco" }, ana); assert.equal(r.status, 403, "el editor no revisa");

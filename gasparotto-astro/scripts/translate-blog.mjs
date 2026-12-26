@@ -24,7 +24,7 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { sanitizeHtml } from "../functions/lib/seo.js";
-import { TRANS_FIELDS, cleanTranslation, SLUG_RE } from "../functions/lib/translations.js";
+import { cleanTranslation, SLUG_RE } from "../functions/lib/translations.js";
 
 export const LANG_NAMES = {
   es: "español rioplatense (Argentina): voseo (vos, contanos, consultá, reservá), tono cercano y claro de una agencia de viajes de Buenos Aires",

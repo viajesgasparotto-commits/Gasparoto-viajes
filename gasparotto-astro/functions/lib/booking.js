@@ -7,7 +7,7 @@ import { normTime, optionsOf, optionTimes, qtyTable, timesOf } from "./ficha.js"
 const num = (v, d, lo, hi) => { const n = Math.round(Number(v)); return Math.min(hi, Math.max(lo, Number.isFinite(n) ? n : d)); };
 const pad = (n) => String(n).padStart(2, "0");
 
-export const WEEKDAYS_ALL = [0, 1, 2, 3, 4, 5, 6]; // 0 = domingo (igual que Date.getUTCDay)
+const WEEKDAYS_ALL = [0, 1, 2, 3, 4, 5, 6]; // 0 = domingo (igual que Date.getUTCDay)
 export const isMonth = (s) => /^\d{4}-(0[1-9]|1[0-2])$/.test(s || "");
 export const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || "") && !Number.isNaN(Date.parse(s + "T00:00:00Z"));
 // "Hoy" en horario de Buenos Aires / Brasilia (UTC-3), igual que el resto del sitio.
@@ -15,7 +15,7 @@ export const todayBA = () => new Date(Date.now() - 3 * 3600e3).toISOString().sli
 // Hora actual "HH:MM" en Buenos Aires / Brasilia (UTC-3): para no vender un horario de hoy que ya salió.
 export const nowTimeBA = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(11, 16);
 // "YYYY-MM-DD HH:MM" de Buenos Aires dentro de h horas: el primer momento de salida que todavía se vende con anticipación mínima en horas.
-export const cutoffBA = (h) => new Date(Date.now() - 3 * 3600e3 + h * 3600e3).toISOString().slice(0, 16).replace("T", " ");
+const cutoffBA = (h) => new Date(Date.now() - 3 * 3600e3 + h * 3600e3).toISOString().slice(0, 16).replace("T", " ");
 export const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 export function parseWeekdays(v) {

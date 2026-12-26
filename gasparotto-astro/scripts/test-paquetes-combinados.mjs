@@ -5,7 +5,6 @@
 import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import { onRequest } from "../functions/api/[[path]].js";
-import { normMeta } from "../functions/lib/ficha.js";
 import { addDays, todayBA } from "../functions/lib/booking.js";
 
 function d1() {

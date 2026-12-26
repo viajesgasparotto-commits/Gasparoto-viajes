@@ -11,8 +11,8 @@ import { holdKids, markPaid } from "./pix.js";
 import { fxArsRate } from "./fx.js";
 
 const MP = "https://api.mercadopago.com";
-export const MPAR_MINUTES = 35; // retención del cupo mientras paga (igual que el Pix); la preferencia vence al mismo tiempo
-export const RATE_KEY = "mpar_rate"; // settings: pesos por 1 real
+const MPAR_MINUTES = 35; // retención del cupo mientras paga (igual que el Pix); la preferencia vence al mismo tiempo
+const RATE_KEY = "mpar_rate"; // settings: pesos por 1 real
 
 const token = (env) => String((env && env.MPAR_ACCESS_TOKEN) || "").trim();
 export const mparEnabled = (env) => !!token(env);
@@ -46,7 +46,7 @@ export const toArsCents = (brlCents, rate) => Math.ceil((Number(brlCents) / 100)
 export const canPayMpar = (env, b, rate) => mparEnabled(env) && rate > 0 && String(b.currency || "").toUpperCase() === "BRL" && Number(b.total) >= 100;
 
 const refOf = (b) => `gvar-${b.id}-${String(b.token || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 8) || "r"}`;
-export const MPAR_REF = /^gvar-(\d{1,12})-[A-Za-z0-9]{1,16}$/;
+const MPAR_REF = /^gvar-(\d{1,12})-[A-Za-z0-9]{1,16}$/;
 
 // Crea (o devuelve, si ya existe y sigue vigente) la preferencia de pago de una reserva pendiente. b = fila de bookings (con hold_left), p = paquete.
 // Devuelve { ok, url, amount (pesos), expires_in } o { error, status }.

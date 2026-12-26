@@ -3,7 +3,7 @@
 import { cleanLinks, parseLinks } from "./activity.js";
 import { slugify } from "./html.js";
 
-export const PROFILE_MAX = { name: 80, headline: 120, bio: 1500, experience: 1500 };
+const PROFILE_MAX = { name: 80, headline: 120, bio: 1500, experience: 1500 };
 const AVATAR_RE = /^(https:\/\/|\/media\/|\/assets\/)/i;
 export const AUTHOR_COLS = "id, name, slug, headline, bio, experience, avatar, links, profile_public";
 
@@ -39,7 +39,7 @@ export async function uniqueSlug(db, name, selfId, wanted = "") {
 }
 
 // Fila de la base → objeto listo para mostrar. Sin perfil público solo se conoce el nombre.
-export function publicAuthor(r) {
+function publicAuthor(r) {
   if (!r) return null;
   const isPublic = !!r.profile_public && !!r.slug;
   return isPublic

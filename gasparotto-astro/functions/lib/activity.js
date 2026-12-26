@@ -40,7 +40,7 @@ export async function taskBoard(db, today) {
 }
 
 // ---------- Links adjuntos de las actividades ----------
-export const MAX_LINKS = 8;
+const MAX_LINKS = 8;
 
 // Acepta una lista [{label, url}] o un texto con una línea por link ("Etiqueta | https://..." o solo la URL).
 // Solo http/https: nunca javascript:, data: ni similares. Devuelve { links, bad } (bad = líneas descartadas).

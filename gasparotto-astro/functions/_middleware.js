@@ -336,7 +336,7 @@ ${phoneField}
 <button type="submit" class="${bk.enabled ? "tw-btn tw-btn--primary" : "tw-btn tw-btn--wa"} mt-6 min-h-14 w-full text-base">${bk.enabled ? BOOK_ICON : WA_ICON}<span>${esc(bk.enabled ? BT.send : L.fSend)}</span></button>
 <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="absolute -left-[9999px] size-px opacity-0">
 <p class="gv-lead-msg" role="status" aria-live="polite"></p>
-<p class="m-0 mt-4 text-xs leading-relaxed text-mute">${esc(bk.enabled ? BT.legal : L.legal)}</p>
+<p class="m-0 mt-4 text-xs leading-relaxed text-mute" data-legal>${esc(bk.enabled ? BT.legal : L.legal)}</p>
 <button type="button" data-back-step class="tw-link mx-auto mt-2 flex min-h-11 cursor-pointer items-center gap-1.5 border-0 bg-transparent px-4 text-sm font-semibold text-mute">${BACK_ICON}<span>${esc(ST.back)}</span></button>
 </div>
 </div>

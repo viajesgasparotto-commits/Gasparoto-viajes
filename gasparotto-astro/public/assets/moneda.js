@@ -54,6 +54,17 @@
     s.addEventListener("change", function () { CUR = s.value; pref(CUR); share(); apply(); });
     d.appendChild(s);
     document.body.appendChild(d);
+    // En el celular, la ficha tiene abajo la barra fija "A partir de … · Reservar": el selector va encima de la barra,
+    // nunca sobre el precio (antes lo tapaba).
+    function place() {
+      try {
+        var bars = document.querySelectorAll(".fixed.inset-x-0.bottom-0"), h = 0;
+        for (var i = 0; i < bars.length; i++) { var b = bars[i], cs = getComputedStyle(b); if (b !== d && b.offsetHeight && cs.display !== "none" && cs.visibility !== "hidden") h = Math.max(h, b.offsetHeight); }
+        d.style.bottom = (h ? h + 10 : 12) + "px";
+      } catch (e) {}
+    }
+    place();
+    try { window.addEventListener("resize", place); setTimeout(place, 800); } catch (e) {}
   }
   // El formulario de reserva (conv.js) lee esto: en pesos, y sin Pix, solo si hay cobro en pesos (j.mp).
   function share() {

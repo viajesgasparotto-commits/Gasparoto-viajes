@@ -11,12 +11,18 @@ export const LIVE = "(publish_date='' OR publish_date<=date('now','-3 hours'))";
 const POST_CARD_COLS = "id,slug,title,excerpt,image,image_alt,category,publish_date,created_at,read_mins,CASE WHEN read_mins>0 THEN 0 ELSE LENGTH(content) END AS content_len";
 const POST_KEY = "COALESCE(NULLIF(publish_date,''),created_at)";
 
-// Índice liviano de las notas publicadas (dirección, título y categoría), del más viejo al más nuevo. Se guarda 30 min, compartido entre instancias.
-export const postIndex = (env) => memoize("postidx", 1800e3, () => rows(env, `SELECT id,slug,title,category FROM posts WHERE published=1 AND ${LIVE} ORDER BY id`), (v) => v.length > 0, true);
-
 // Palabras que están en casi todas las notas o no dicen de qué trata.
-const STOP = new Set("buenos aires argentina argentino argentina argentinos argentinas para como onde quando qual quais quanto mais melhor melhores guia dicas completo vale pena fazer saindo ficar visita preco precos horario horarios com sem dos das uma por que nao esta seus sua entre sobre desde los las una del con sin que".split(" "));
-const temas = (p) => new Set(foldText(`${p.slug} ${p.title}`).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w) && !/^20\d\d$/.test(w)).map((w) => w.replace(/s$/, "")));
+const STOP = new Set("buenos aires argentina argentino argentinos argentinas para como onde quando qual quais quanto mais melhor melhores guia dicas completo vale pena fazer saindo ficar visita preco precos horario horarios com sem dos das uma por que nao esta seus sua entre sobre desde los las una del con sin".split(" "));
+const temas = (s) => [...new Set(s.split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w) && !/^20\d\d$/.test(w)).map((w) => w.replace(/s$/, "")))];
+
+// Índice liviano de las notas publicadas (dirección, título, categoría y palabras del tema), del más viejo al más nuevo.
+// Las palabras se calculan acá, una vez cada 30 min y compartidas entre instancias: hacerlo en cada visita gastaba casi todo el
+// tiempo de procesador que Cloudflare permite por pedido, y con muchas visitas juntas algunas respondían 503.
+export const postIndex = (env) => memoize("postidx", 1800e3, async () => {
+  const list = await rows(env, `SELECT id,slug,title,category FROM posts WHERE published=1 AND ${LIVE} ORDER BY id`);
+  const plain = foldText(list.map((x) => `${x.slug} ${x.title}`.replace(/\n/g, " ")).join("\n")).split("\n");
+  return list.map((x, i) => ({ ...x, w: temas(plain[i]) }));
+}, (v) => v.length > 0, true);
 
 // "Seguí leyendo": las que se eligieron a mano en el panel y, si no hay (o ya no están publicadas), las dos más parecidas por tema
 // (palabras en común del título, las raras pesan más) y la nota que le sigue en su categoría. Esa tercera arma una cadena: así toda nota
@@ -29,13 +35,11 @@ export async function relatedFor(env, p) {
   };
   const manual = await get(String(p.related_ids || "").split(",").map(Number).filter(Boolean).slice(0, 30)); // con 30 alcanza para saltear las que ya no están publicadas
   if (manual.length) return manual;
-  const all = await postIndex(env), rest = all.filter((x) => x.id !== p.id);
+  const all = await postIndex(env), mine = all.find((x) => x.id === p.id)?.w || temas(foldText(`${p.slug} ${p.title}`));
+  const rest = all.filter((x) => x.id !== p.id);
   if (!rest.length) return [];
-  const words = new Map(rest.map((x) => [x.id, temas(x)])), freq = new Map();
-  for (const w of words.values()) for (const k of w) freq.set(k, (freq.get(k) || 0) + 1);
-  const mine = [...temas(p)];
-  const score = (x) => mine.reduce((s, k) => s + (words.get(x.id).has(k) ? Math.log(1 + rest.length / freq.get(k)) : 0), 0) + (x.category === p.category ? 0.5 : 0);
-  const best = rest.map((x) => ({ x, s: score(x) })).sort((a, b) => b.s - a.s || b.x.id - a.x.id).map((r) => r.x.id);
+  const peso = mine.map((k) => { let n = 0; for (const x of rest) if (x.w.includes(k)) n++; return n ? Math.log(1 + rest.length / n) : 0; });
+  const best = rest.map((x) => { let s = x.category === p.category ? 0.5 : 0; mine.forEach((k, i) => { if (peso[i] && x.w.includes(k)) s += peso[i]; }); return [s, x.id]; }).sort((a, b) => b[0] - a[0] || b[1] - a[1]).slice(0, 4).map((r) => r[1]);
   const same = all.filter((x) => x.category === p.category && x.id !== p.id), next = same.find((x) => x.id > p.id) || same[0];
   const two = best.filter((i) => i !== next?.id).slice(0, next ? 2 : 3);
   return get(next ? [...two, next.id] : two);

@@ -75,7 +75,9 @@
     if (!j || !j.on || !j.rates || !(j.rates.ARS > 0) || !(j.rates.USD > 0)) return;
     FX = j;
     var p = pref();
-    CUR = p === "BRL" || p === "ARS" || p === "USD" ? p : j.cur || "BRL";
+    // En portugués se arranca siempre en reales, aunque se entre desde Argentina: es el brasileño que ya está de viaje y paga con Pix.
+    // Si el visitante elige otra moneda en el selector, se respeta.
+    CUR = p === "BRL" || p === "ARS" || p === "USD" ? p : G.lang !== "es" && G.lang !== "en" ? "BRL" : j.cur || "BRL";
     pill();
     share();
     apply();

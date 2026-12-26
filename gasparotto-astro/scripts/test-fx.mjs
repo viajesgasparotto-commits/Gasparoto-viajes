@@ -108,13 +108,15 @@ console.log("✓ Mercado Pago para visitas desde Argentina en cualquier idioma, 
   const nodes = [mkText("A partir de R$ 1.250,00 por pessoa", card), mkText("Total R$ 500", form), mkText("Sem preço", card), mkText("De R$ 200 por R$ 150", card)];
   const body = { appendChild() {} };
   const ctx = {
-    window: { __GV: { lang: "pt" } }, location: { pathname: "/paquetes/tango/" }, sessionStorage: { getItem: () => null, setItem() {} },
+    window: { __GV: { lang: "es" } }, location: { pathname: "/paquetes/tango/" }, sessionStorage: { getItem: () => null, setItem() {} },
     localStorage: { getItem: () => null, setItem() {} }, NodeFilter: { SHOW_TEXT: 4 }, Intl, Math, Number, String, JSON, Date, setTimeout, clearTimeout,
     MutationObserver: class { observe() {} },
     document: { readyState: "complete", body, createElement: () => ({ setAttribute() {}, appendChild() {}, addEventListener() {} }),
       createTreeWalker: () => { let i = 0; return { nextNode: () => nodes[i++] || null }; } },
     fetch: async () => ({ ok: true, json: async () => ({ on: true, cur: "ARS", rates: { BRL: 1, ARS: 312, USD: 0.1872 } }) }),
   };
+  // En portugués arranca en reales aunque la visita entre desde Argentina
+  for (const lang of ["pt-BR", "pt"]) { const w = { __GV: { lang } }; vm.runInNewContext(code, { ...ctx, window: w }); await new Promise((ok) => setTimeout(ok, 20)); assert.equal(w.__GVFX.cur, "BRL"); assert.equal(nodes[0].nodeValue, "A partir de R$ 1.250,00 por pessoa"); }
   vm.runInNewContext(code, ctx);
   await new Promise((ok) => setTimeout(ok, 20));
   assert.equal(nodes[0].nodeValue, "A partir de $ 390.000 por pessoa");

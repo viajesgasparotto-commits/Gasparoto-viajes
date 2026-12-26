@@ -168,6 +168,8 @@ html.gvbk-lock, html.gvbk-lock body { overflow: hidden; }
 
 /* ---- Flujo de reserva nuevo: fechas a la vista, pasos cortos y pie fijo ---- */
 .gvcols { padding-top: 0; }
+.gv-aside { scrollbar-width: none; }
+.gv-aside::-webkit-scrollbar { display: none; }
 @media (min-width: 1024px) { .gvh-buy { display: none; } }
 .gv-qd { margin: 1rem 0 0; }
 .gv-qd[hidden] { display: none; }

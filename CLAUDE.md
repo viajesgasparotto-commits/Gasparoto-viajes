@@ -1,0 +1,49 @@
+# Gasparotto Viajes: guía para Claude Code
+
+Web de una agencia de turismo receptivo de Buenos Aires (público: sobre todo brasileños), con reservas, cobros, blog, panel y un vendedor por WhatsApp ("Gaspi"). El código está en `gasparotto-astro/`; los comandos se corren ahí.
+
+**Este repositorio es público.** No guardar claves, datos de clientes, reservas, cifras de ventas ni identificadores de cuentas, ni en el código ni en documentos ni en commits.
+
+## Cómo trabajar con el dueño
+- Escribirle en español rioplatense y con palabras simples; no es programador.
+- Publicar, borrar datos, cambiar ajustes de cuentas o campañas: siempre preguntar antes y esperar el sí.
+- Claves, tokens, códigos de verificación y datos de pago los carga él. Nunca pedirle que los pegue en el chat.
+- Decir claramente qué se probó y qué no. Si algo se rompió, contarlo.
+
+## Tecnología
+Astro (páginas fijas) + Cloudflare Pages Functions + D1 (base) + R2 (fotos) + Tailwind 4. JavaScript sin framework en el navegador. Comentarios y textos del panel en español.
+
+## Comandos
+- `npm ci` una vez (genera también CSS y versiones de archivos).
+- `npm test`: lint y todas las pruebas `test:*`. `npm test -- ia pix`: solo las que contienen esos nombres. Una prueba nueva entra sola al agregarla a `package.json`.
+- `npm run build`; `npm run lint`.
+- `npm run deploy`: compila y publica **en producción**. Necesita la sesión de Wrangler, que está en el Codespace del dueño. Subir a `main` no publica nada.
+- Prueba local de la compra y comparación de páginas: `scripts/local/LEEME.md`.
+
+## Mapa del código
+- `functions/_middleware.js`: qué responde cada dirección, idiomas y caché.
+- `functions/lib/pagina-ficha.js`: página de producto y formulario de reserva. `ficha.js`: precios, opciones, horarios, tabla por cantidad.
+- `functions/lib/landing.js`: textos de las categorías que venden (tango, city tour, passeios, Colonia) en PT/ES/EN.
+- `functions/lib/datos-sitio.js`: consultas de las páginas públicas y notas relacionadas. `feeds.js`: sitemap, RSS, catálogo de Meta. `seo.js`: datos estructurados.
+- `functions/lib/api/`: API del panel y de reservas. `booking.js`: cupos. `pix.js`, `pix-manual.js`, `mpar.js`: cobros. `fx.js`: monedas.
+- `functions/lib/asistente.js`, `herramientas.js`, `ai.js`, `whatsapp.js`: Gaspi.
+- `functions/lib/mcp*.js`: conector para el blog y los productos.
+- `public/assets/conv.js`: formulario, calendario y pago. `ficha.js`: fechas rápidas. `moneda.js`: conversión en el navegador (`fx.js` es otra cosa: animaciones, se genera).
+- `public/admin/admin.js`: panel. `cron/`: aviso programado de Gaspi.
+- Más detalle: `ADMIN.md`, `IA-WHATSAPP.md`, `WHITE-LABEL.md`. `ADMIN.md` conserva notas de versiones viejas; ante una duda manda el código.
+
+## Reglas que ya costaron un error
+- **Caché compartido**: lo guardado con `memoize(..., true)` sobrevive a la publicación. Si cambia la forma de lo guardado, cambiar la clave (y la lista `SHARED` de `edge.js`). No hacerlo tiró el blog 3 minutos el 26/12/2026.
+- **Procesador por visita**: Cloudflare limita el tiempo por pedido; los cálculos pesados van dentro de `memoize`, no en cada visita. Si se pasa, responde 503.
+- **D1**: cuidar las filas leídas (el plan gratuito permite 5 millones por día). Consultas con índice y resultados en caché.
+- **HTML compartido**: la página guardada es la misma para todos. Nada propio del visitante (país, moneda) en el servidor; eso va en el navegador.
+- **Versiones de archivos**: usar `asset("archivo.js")`; la versión se calcula sola.
+- **Moneda**: los precios se cargan en reales. La web en portugués arranca siempre en reales. Hay un solo intérprete de precios: `priceCents`.
+- **Precio total o por persona**: `unitLabel` lo resuelve; no escribir "por pessoa" a mano en una tarjeta.
+- **Mercado Pago y Pix**: al confirmar un pago se verifica monto y reserva contra el proveedor. No aflojar esas comprobaciones.
+- **Mensajes de WhatsApp**: Meta puede repetir un aviso; `guardarMensaje` devuelve 0 si ya estaba.
+- No inventar horarios, precios ni lo que incluye un producto: sale del panel o se pregunta.
+- Después de publicar, recorrer el sitemap en vivo y confirmar que todo responda 200.
+
+## Volver atrás
+Ramas `respaldo-2026-12-26` (antes de los cambios de reserva) y `publicado-2026-12-26`.

@@ -8,7 +8,7 @@ const rules = {
   "use-isnan": "error", "valid-typeof": "error", "no-empty": ["error", { allowEmptyCatch: true }],
 };
 export default [
-  { ignores: ["dist/**", ".astro/**", ".wrangler/**", "public/assets/fx.js"] },
+  { ignores: ["dist/**", ".astro/**", ".wrangler/**", "public/assets/fx.js", "scripts/local/**"] },
   { files: ["functions/**/*.js", "scripts/**/*.mjs", "cron/**/*.js"], languageOptions: { ecmaVersion: 2024, sourceType: "module", globals: { ...globals.node, ...globals.serviceworker } }, rules },
   { files: ["public/assets/*.js"], languageOptions: { ecmaVersion: 2022, sourceType: "script", globals: globals.browser }, rules },
   // El panel declara "dirty" en window (cambios sin guardar) y usa nombres propios que coinciden con los del navegador (history, when).

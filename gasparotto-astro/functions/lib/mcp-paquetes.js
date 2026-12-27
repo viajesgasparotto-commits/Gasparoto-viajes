@@ -72,7 +72,7 @@ export const PKG_GUIDE = [
 const looksHtml = (s) => /<(p|h2|h3|ul|ol|div|blockquote|strong|a)\b/i.test(String(s || ""));
 const has = (a, k) => a[k] !== undefined && a[k] !== null;
 const arr = (v) => (Array.isArray(v) ? v : []);
-const ok = (data, text) => ({ content: [{ type: "text", text: text || JSON.stringify(data, null, 2) }], structuredContent: data });
+const ok = (data, text) => ({ content: [{ type: "text", text: text || JSON.stringify(data) }], structuredContent: data });
 const fail = (text) => ({ content: [{ type: "text", text }], isError: true });
 
 // Argumentos de Claude → columnas y meta del panel. Solo cambia lo que viene; el resto queda como estaba.

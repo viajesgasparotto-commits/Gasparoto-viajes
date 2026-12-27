@@ -24,6 +24,7 @@ Astro (páginas fijas) + Cloudflare Pages Functions + D1 (base) + R2 (fotos) + T
 - `functions/_middleware.js`: qué responde cada dirección, idiomas y caché.
 - `functions/lib/pagina-ficha.js`: página de producto y formulario de reserva. `ficha.js`: precios, opciones, horarios, tabla por cantidad.
 - `functions/lib/landing.js`: textos de las categorías que venden (tango, city tour, passeios, Colonia) en PT/ES/EN.
+- `functions/lib/vitrine.js` + `public/assets/vitrine.js`: tarjetas para comparar shows de tango, filtros y eventos de fecha única (dato "Data exclusiva": pasada la fecha no se listan).
 - `functions/lib/datos-sitio.js`: consultas de las páginas públicas y notas relacionadas. `feeds.js`: sitemap, RSS, catálogo de Meta. `seo.js`: datos estructurados.
 - `functions/lib/api/`: API del panel y de reservas. `booking.js`: cupos. `pix.js`, `pix-manual.js`, `mpar.js`: cobros. `fx.js`: monedas.
 - `functions/lib/asistente.js`, `herramientas.js`, `ai.js`, `whatsapp.js`: Gaspi.

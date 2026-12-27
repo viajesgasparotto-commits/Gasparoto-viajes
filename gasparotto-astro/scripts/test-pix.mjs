@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { ensureSchema } from "../functions/lib/schema.js";
 import { createBooking, addDays, todayBA, bookingConfig } from "../functions/lib/booking.js";
-import { createPix, syncPayment, verifyWebhook, canPayPix, PIX_MINUTES, pixProvider, wooviRefOf, cancelPix } from "../functions/lib/pix.js";
+import { createPix, syncPayment, verifyWebhook, canPayPix, PIX_MINUTES, pixProvider, wooviRefOf, cancelPix, sinEmojis } from "../functions/lib/pix.js";
 
 function d1() {
   const db = new DatabaseSync(":memory:");
@@ -155,6 +155,7 @@ console.log("✓ modo de reserva: por defecto WhatsApp; Pix solo si el paquete l
   assert.equal(wooviRefOf({ event: "OPENPIX:CHARGE_COMPLETED", charge: { correlationID: wx.ref } }), wx.ref);
   assert.equal(wooviRefOf({ event: "OPENPIX:CHARGE_EXPIRED", charge: { correlationID: wx.ref } }), "");
   assert.equal(wooviRefOf({ evento: "teste_webhook" }), "");
+  assert.equal(sinEmojis("🔥 City Tour ❤️ Clássico 🇧🇷 · 2026-12-30 09:00 · 2 p."), "City Tour Clássico · 2026-12-30 09:00 · 2 p.", "Woovi rechaza el cobro si la descripción lleva emojis");
   assert.equal(wooviRefOf({ event: "OPENPIX:CHARGE_COMPLETED", charge: { correlationID: "x; DROP" } }), "");
   // pagado y correcto: pagada
   charges.get(wx.ref).value = 50000;

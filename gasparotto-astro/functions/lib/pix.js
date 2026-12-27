@@ -41,6 +41,8 @@ export async function verifyWebhook(env, request, dataId) {
   return safeEq(hex(await crypto.subtle.sign("HMAC", key, enc.encode(manifest))), String(parts.v1));
 }
 
+// Woovi rechaza el cobro entero si la descripción lleva un emoji ("Emoji não é permitido no comentário", 24/12/2026): se quitan del título.
+export const sinEmojis = (s) => String(s).replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0f\u20e3]/gu, "").replace(/\s+/g, " ").trim();
 const host = (env) => { try { return new URL(env.SITE_URL).hostname.replace(/^www\./, ""); } catch { return "reservas.invalid"; } };
 
 // Paquete que combina servicios: al alargar la retención del paquete mientras se paga, los servicios (reservas hijas) se alargan igual.
@@ -164,7 +166,7 @@ async function createWoovi(db, env, b, p) {
   const body = {
     correlationID: ref,
     value: Math.round(Number(b.total)), // centavos
-    comment: `${p.title} · ${b.day}${b.time ? " " + b.time : ""} · ${b.pax} p.`.slice(0, 140),
+    comment: sinEmojis(`${p.title} · ${b.day}${b.time ? " " + b.time : ""} · ${b.pax} p.`).slice(0, 140),
     expiresIn: PIX_MINUTES * 60,
   };
   let r, j;

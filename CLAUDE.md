@@ -25,6 +25,7 @@ Astro (páginas fijas) + Cloudflare Pages Functions + D1 (base) + R2 (fotos) + T
 - `functions/lib/pagina-ficha.js`: página de producto y formulario de reserva. `ficha.js`: precios, opciones, horarios, tabla por cantidad.
 - `functions/lib/landing.js`: textos de las categorías que venden (tango, city tour, passeios, Colonia) en PT/ES/EN.
 - `functions/lib/vitrine.js` + `public/assets/vitrine.js`: tarjetas para comparar shows de tango, filtros y eventos de fecha única (dato "Data exclusiva": pasada la fecha no se listan).
+- `functions/lib/versiones.js`: copias antes de cada edición o borrado del panel (10 por ficha) y papelera. `errores.js`: fallas anotadas para el panel (sin datos de clientes). `api/sistema.js`: sus rutas.
 - `functions/lib/datos-sitio.js`: consultas de las páginas públicas y notas relacionadas. `feeds.js`: sitemap, RSS, catálogo de Meta. `seo.js`: datos estructurados.
 - `functions/lib/api/`: API del panel y de reservas. `booking.js`: cupos. `pix.js`, `pix-manual.js`, `mpar.js`: cobros. `fx.js`: monedas.
 - `functions/lib/asistente.js`, `herramientas.js`, `ai.js`, `whatsapp.js`: Gaspi.
@@ -43,6 +44,9 @@ Astro (páginas fijas) + Cloudflare Pages Functions + D1 (base) + R2 (fotos) + T
 - **Moneda**: los precios se cargan en reales. La web en portugués arranca siempre en reales. Hay un solo intérprete de precios: `priceCents`.
 - **Precio total o por persona**: `unitLabel` lo resuelve; no escribir "por pessoa" a mano en una tarjeta.
 - **Mercado Pago y Pix**: al confirmar un pago se verifica monto y reserva contra el proveedor. No aflojar esas comprobaciones.
+- **Avisos de pago**: si el proveedor no contesta al verificar (`retry`), se responde 503 para que repita el aviso; nunca "recibido". `conciliarPix` (cron) busca los Pix cuyo aviso se perdió.
+- **Esquema** (`schema.js`): se revisa entero solo si cambió su huella. Una columna o tabla nueva va en ese archivo y la huella cambia sola. En Workers no compartir una promesa con consultas entre pedidos.
+- **Guardar fichas**: el `PUT` acepta cambios parciales; mandar solo lo que cambia, no la fila entera del listado.
 - **Mensajes de WhatsApp**: Meta puede repetir un aviso; `guardarMensaje` devuelve 0 si ya estaba.
 - No inventar horarios, precios ni lo que incluye un producto: sale del panel o se pregunta.
 - Después de publicar, recorrer el sitemap en vivo y confirmar que todo responda 200.

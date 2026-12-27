@@ -25,9 +25,7 @@ function read(name, text) {
   return {
     dinner,
     drinks: only ? "" : FREE.test(s) ? (/(à vontade|libres?) (no|durante o|en la|durante la) (jantar|cena)/i.test(s) ? "meal" : "free") : /\b(vinho|cerveja|bebidas?|refrigerante)\b/i.test(s) ? "some" : "",
-    transfer: only || !/\btraslados?\b/i.test(s) ? "" : back ? "back" : /regi[ãó]o? ?n? central|zona c[eé]ntrica/i.test(s) ? "center"
-      : /[aá]reas? atendidas?|regi[õo]es atendidas|zonas? (atendidas|cubiertas)/i.test(s) ? "zone" // "Traslado conforme áreas atendidas": no se promete para cualquier hotel
-      : /ida e volta|ida y vuelta/i.test(s) ? "round" : "yes",
+    transfer: only || !/\btraslados?\b/i.test(s) ? "" : back ? "back" : /regi[ãó]o? ?n? central|zona c[eé]ntrica/i.test(s) ? "center" : "round",
   };
 }
 // Las formas de ir a ese show: una por opción cargada; sin opciones, el producto mismo con su lista de "qué incluye".
@@ -40,13 +38,13 @@ export function variantsOf(p) {
 
 const TXT = {
   pt: { only: "Somente show", dinner: "Com jantar", from: "a partir de ", ask: "Consultar", see: "Ver e reservar", best: "Melhor preço", all: "Todos", transfer: "Com traslado", upTo: (n) => `Até ${n}`, label: "Filtrar os shows", none: "Nenhum show com essa combinação. Tire um filtro para ver mais.",
-    one: "1 show", many: "{n} shows", d: { free: "Bebidas à vontade", meal: "Bebidas à vontade no jantar", some: "Bebida incluída" }, t: { round: "Traslado ida e volta", yes: "Traslado", zone: "Traslado (consulte as áreas)", center: "Traslado (região central)", back: "Traslado de volta" }, plain: "Ingresso, sem jantar", noT: "Sem traslado",
+    one: "1 show", many: "{n} shows", d: { free: "Bebidas à vontade", meal: "Bebidas à vontade no jantar", some: "Bebida incluída" }, t: { round: "Traslado ida e volta", center: "Traslado (região central)", back: "Traslado de volta" }, plain: "Ingresso, sem jantar", noT: "Sem traslado",
     ev: "Noite de Réveillon", evP: "Ceia com tango no dia 31 de dezembro.", evL: (n, m) => `Réveillon 31/12: ${n} ${n === 1 ? "ceia" : "ceias"} com tango, a partir de ${m}` },
   es: { only: "Solo show", dinner: "Con cena", from: "desde ", ask: "Consultar", see: "Ver y reservar", best: "Mejor precio", all: "Todos", transfer: "Con traslado", upTo: (n) => `Hasta ${n}`, label: "Filtrar los shows", none: "Ningún show con esa combinación. Sacá un filtro para ver más.",
-    one: "1 show", many: "{n} shows", d: { free: "Bebidas libres", meal: "Bebidas libres en la cena", some: "Bebida incluida" }, t: { round: "Traslado ida y vuelta", yes: "Traslado", zone: "Traslado (consultá las zonas)", center: "Traslado (zona céntrica)", back: "Traslado de regreso" }, plain: "Entrada, sin cena", noT: "Sin traslado",
+    one: "1 show", many: "{n} shows", d: { free: "Bebidas libres", meal: "Bebidas libres en la cena", some: "Bebida incluida" }, t: { round: "Traslado ida y vuelta", center: "Traslado (zona céntrica)", back: "Traslado de regreso" }, plain: "Entrada, sin cena", noT: "Sin traslado",
     ev: "Noche de Año Nuevo", evP: "Cena con tango el 31 de diciembre.", evL: (n, m) => `Año Nuevo 31/12: ${n} ${n === 1 ? "cena" : "cenas"} con tango, desde ${m}` },
   en: { only: "Show only", dinner: "With dinner", from: "from ", ask: "Ask us", see: "See and book", best: "Best price", all: "All", transfer: "With transfer", upTo: (n) => `Up to ${n}`, label: "Filter the shows", none: "No show matches. Remove a filter to see more.",
-    one: "1 show", many: "{n} shows", d: { free: "Unlimited drinks", meal: "Unlimited drinks with dinner", some: "Drink included" }, t: { round: "Round-trip transfer", yes: "Transfer", zone: "Transfer (check areas)", center: "Transfer (central area)", back: "Return transfer" }, plain: "Ticket, no dinner", noT: "No transfer",
+    one: "1 show", many: "{n} shows", d: { free: "Unlimited drinks", meal: "Unlimited drinks with dinner", some: "Drink included" }, t: { round: "Round-trip transfer", center: "Transfer (central area)", back: "Return transfer" }, plain: "Ticket, no dinner", noT: "No transfer",
     ev: "New Year's Eve", evP: "Dinner and tango on December 31.", evL: (n, m) => `New Year's Eve: ${n} tango ${n === 1 ? "dinner" : "dinners"}, from ${m}` },
 };
 const CHEAP = 30000; // tope del filtro de precio, en centavos de real

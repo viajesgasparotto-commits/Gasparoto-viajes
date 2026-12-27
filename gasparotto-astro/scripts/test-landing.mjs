@@ -64,8 +64,6 @@ assert.deepEqual(V([["Somente Show", "R$ 180", "", "Show de tango. Sem jantar, b
 assert.deepEqual(V([["Cena Show", "R$ 290", "", "Jantar, vinho e cerveja à vontade no jantar e traslado de ida e volta."], ["Solo Show", "R$ 120", "", "Ingresso. Não inclui jantar."]]), ["jantar/meal/round", "show/-/-"]);
 assert.deepEqual(V([], "Traslado de ida e volta (região central; Palermo com custo adicional)\nJantar gourmet de 3 etapas\n2 taças de vinho ou 1 refrigerante"), ["jantar/some/center"], "bebida limitada no se anuncia como libre");
 assert.deepEqual(V([], "Jantar com menu fixo\nBebidas liberadas\nIngresso para o espetáculo"), ["jantar/free/-"], "sin traslado cargado no se promete");
-assert.deepEqual(V([], "Jantar de gala\nVinhos, cerveja e refrigerantes\nTraslado conforme áreas atendidas"), ["jantar/some/zone"], "traslado con zonas: no se promete a todos");
-assert.deepEqual(V([], "Ceia\nBebidas à vontade\nTraslado de ida e volta nas regiões atendidas"), ["jantar/free/zone"]); assert.deepEqual(V([], "Jantar\nTraslado"), ["jantar/-/yes"]);
 const ev = (d) => ({ meta: JSON.stringify({ facts: [["Data exclusiva", d]] }) });
 assert.equal(eventDay(ev("31/12/2026")), "2026-12-31"); assert.equal(notPast(ev("31/12/2020")), false); assert.equal(notPast(ev("31/12/2099")), true); assert.equal(notPast({ meta: "{}" }), true);
 const addEv = (title, d) => call("POST", "packages", { title, category: "show-de-tango", price: "R$ 1200", published: 1, content: "<p>x</p>", price_old: "", details: "Ceia de gala\nTraslados de retorno às 00:30", meta: JSON.stringify({ kind: "servicio", facts: [["Data exclusiva", d]] }) });

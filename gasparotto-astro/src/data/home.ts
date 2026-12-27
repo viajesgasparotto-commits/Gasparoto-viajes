@@ -8,7 +8,7 @@ export const meta = {
 export const hero = {
   lines: ["Buenos Aires,", "sob medida."],
   sub: "Shows de tango, city tour e passeios montados de acordo com as suas datas e o seu jeito de viajar.",
-  secondary: { label: "Ver experiências", href: "#paquetes" },
+  secondary: { label: "Ver passeios e preços", href: "#paquetes" },
   proof: "Reserve online e pague com Pix, em reais. Agência em Buenos Aires desde 2006.",
   alt: "Entardecer sobre o Obelisco e a Avenida 9 de Julio, em Buenos Aires",
 };
@@ -43,6 +43,7 @@ export const mix = {
 export const featured = {
   title: "Os mais procurados",
   lead: "Escolha a data, reserve online em poucos minutos e pague com Pix, em reais.",
+  all: { label: "Ver todos os passeios", href: "/paquetes/" },
 };
 
 export const how = {

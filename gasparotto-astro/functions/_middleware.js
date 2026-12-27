@@ -1,7 +1,7 @@
 import { privacyPage } from "./lib/privacy.js";
 import { esc, labels, pkgSection, chipsRow, listShell, CARD_GRID, waLink, kindSwitch, responsiveImgs } from "./lib/html.js";
 import { injectTheme } from "./lib/brand.js";
-import { googleBlock, googlePhoto, placesData } from "./lib/google.js";
+import { googleBlock, googlePhoto, placesData, googleLine } from "./lib/google.js";
 import { siteUrl, isProdHost, absUrl, clip, pageTitle, sanitizeHtml, ldScript, postLd, blogIndexLd, personLd, buildRobots, breadcrumbLd, orgLd, websiteLd, BRAND, LOGO, initBrand } from "./lib/seo.js";
 import { compareTable, filterBar, kindOf, partsOf } from "./lib/ficha.js";
 import { bundleItems, bundleQuote, isBundle, loadParts } from "./lib/bundle.js";
@@ -19,6 +19,7 @@ import { mparEnabled, mparRate } from "./lib/mpar.js";
 import { fxArsRate } from "./lib/fx.js";
 import { packagePage } from "./lib/pagina-ficha.js";
 import { landing, landingBody, landingLd } from "./lib/landing.js";
+import { vitrine, notPast } from "./lib/vitrine.js";
 import { sitemap, feed, metaCatalog } from "./lib/feeds.js";
 import { rows, LIVE, relatedFor, postIndex, adjacentFor, searchPosts, PKG_CARD_COLS, relatedPkgRows, pickRelated, liveCounts, allCats, publicCats, toChips } from "./lib/datos-sitio.js";
 import { fixedPage as trFixedPage, translationMap, overlayPkgs, catLabel, langLinks, altsFor, langSwitch, LANG_CSS } from "./lib/sitio-es.js";
@@ -99,6 +100,7 @@ async function staticPage(env, url, name, status = 200, extra = (b) => b) {
   const meta = m ? JSON.parse(m[1]) : {};
   src = dropMarks(extra(m ? src.slice(m[0].length) : src));
   // Reseñas de Google (API de Places): el bloque reemplaza el marcador <div data-panel="google"> de portada y contacto.
+  if (src.includes('data-panel="nota"')) src = putPanel(src, "nota", await googleLine(env));
   if (src.includes('data-panel="google"')) src = putPanel(src, "google", await googleBlock(env, (src.match(/data-panel="google"[^>]*data-v="(\w+)"/) || [])[1]));
   const path = new URL(url).pathname;
   const home = path === "/";
@@ -286,7 +288,7 @@ async function handlePt(ctx) {
   if (env.DB) {
     // Servicios: todo lo que se vende solo (lo que no es un paquete). Un paquete combina varios de estos servicios.
     if (path === "/servicios/") {
-      const every = loc(await rows(env, "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC"));
+      const every = loc((await rows(env, "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC")).filter(notPast));
       const all = every.filter((x) => kindOf(x) !== "paquete"), hasBundles = every.some((x) => kindOf(x) === "paquete");
       const T = tr(env);
       const svcCats = [...new Set(all.map((x) => x.category))].map((sl) => cats.find((c) => c.kind === "packages" && c.slug === sl)).filter(Boolean);
@@ -311,7 +313,7 @@ async function handlePt(ctx) {
         return Response.redirect(url.origin + (rd ? rd.to_path : "/paquetes/"), rd ? 301 : 302);
       }
       if (c && c.listing && path !== c.listing) return Response.redirect(url.origin + c.listing, 301);
-      const found = await rows(env, c ? "SELECT * FROM packages WHERE published=1 AND category=? ORDER BY featured DESC, created_at DESC, id DESC" : "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC", ...(c ? [c.slug] : []));
+      const found = (await rows(env, c ? "SELECT * FROM packages WHERE published=1 AND category=? ORDER BY featured DESC, created_at DESC, id DESC" : "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC", ...(c ? [c.slug] : []))).filter(notPast);
       const every = loc(found);
       // ?tipo=paquete | servicio filtra el listado (los paquetes combinan varios servicios; los servicios se venden solos).
       const tipo = ["paquete", "servicio"].includes(url.searchParams.get("tipo")) ? url.searchParams.get("tipo") : "";
@@ -330,7 +332,7 @@ async function handlePt(ctx) {
       if (P) {
         const bySlug = P.posts.length ? new Map((await postIndex(env)).map((x) => [x.slug, x])) : new Map();
         const posts = P.posts.map((s) => bySlug.get(s)).filter(Boolean);
-        return listPage(env, P.title, P.desc, path, listShell(P.h1, P.lead, cardsOf("") + landingBody(P, list, posts)), undefined, landingLd(env, P, list, path, L.lang));
+        return listPage(env, P.title, P.desc, path, listShell(P.h1, P.lead, (c.slug === "show-de-tango" ? pkgChips(c.slug, path) + vitrine(list, new Map(found.map((x) => [x.id, x])), L) : cardsOf("")) + landingBody(P, list, posts), true), undefined, landingLd(env, P, list, path, L.lang));
       }
       // Categoría sin descripción propia: título y descripción armados con lo que hay publicado (antes repetían "Paseos | Gasparotto Viajes").
       // Una categoría vacía no se indexa (Google la toma como página vacía) pero sigue funcionando para quien llega por un enlace.

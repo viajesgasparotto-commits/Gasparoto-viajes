@@ -170,6 +170,14 @@ const apiQuote = (q) => {
 };
 const photosHtml = (G, photos) => `<div class="gvr-fotos"><h3>${esc(G.photos)}</h3><ul>${photos.map((p, i) => `<li><figure><img src="/google-foto/${i}" alt="${esc(G.alt(BRAND))}" loading="lazy" decoding="async"${p.w && p.h ? ` width="${p.w}" height="${p.h}"` : ""}>${p.author ? `<figcaption>${p.authorUri ? `<a href="${esc(p.authorUri)}" target="_blank" rel="noopener">${esc(G.by(p.author))}</a>` : esc(G.by(p.author))}</figcaption>` : ""}</figure></li>`).join("")}</ul></div>`;
 
+// Una línea con la nota de Google para la foto de portada (mismo mínimo de opiniones que el bloque completo).
+export async function googleLine(env) {
+  const lg = gl(env), d = await placesData(env), r = Number(d?.rating) || 0, n = d?.count || 0;
+  if (!(r >= 1 && r <= 5 && n >= MIN_COUNT)) return "";
+  const c = n.toLocaleString(GT[lg].loc), t = lg === "es" ? `${c} opiniones en Google` : lg === "en" ? `${c} Google reviews` : `${c} avaliações no Google`;
+  return `<p class="m-0 mb-4 text-[0.9375rem] font-semibold text-white"><span aria-hidden="true" style="color:#ffc857">${"★".repeat(Math.round(r))}</span> ${esc(lg === "en" ? r.toFixed(1) : r.toFixed(1).replace(".", ","))} <span class="font-normal text-white/85">· ${esc(t)}</span></p>`;
+}
+
 // Bloque de reseñas para portada y contacto. Estilos en /assets/google.css (colores y formas de la marca).
 //   variant "reviews" (portada): calificación + comentarios + fotos, sin mapa.
 //   variant "map" (contacto): calificación + mapa de la ficha.

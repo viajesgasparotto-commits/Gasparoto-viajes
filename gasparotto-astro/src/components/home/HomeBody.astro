@@ -17,23 +17,23 @@ const { meta, featured } = d;
 const head = "<!--" + JSON.stringify(meta) + "-->\n";
 ---
 <Fragment set:html={head} /><Hero d={d} />
-<Trust d={d} />
-<section class="tw tw-section bg-white"><div class="tw-wrap"><Fragment set:html={'<div data-panel="google" hidden></div>'} /></div></section>
-{/* Franja "Nossos clientes": fotos subidas en el panel (aparece con 4 fotos o más). */}
-<Fragment set:html={'<div data-panel="clientes" hidden></div>'} />
-<Intents d={d} />
-
+{/* Orden pensado para vender: lo más pedido con precio va pegado a la foto; después las categorías y recién ahí las razones para confiar. */}
 <section id="paquetes" class="tw tw-section bg-white">
   <div class="tw-wrap">
-    <div data-fx="up" class="mb-14 max-w-2xl">
+    <div data-fx="up" class="mb-8 max-w-2xl sm:mb-14">
       <h2 class="m-0 font-display text-h2 font-semibold text-ink">{featured.title}</h2>
       <p class="m-0 mt-5 text-lead text-mute">{featured.lead}</p>
     </div>
     {/* El motor reemplaza este marcador por las tarjetas de paquetes destacados. Es un <div hidden>: si no se reemplaza, no se ve. */}
-    <Fragment set:html={'<div data-panel="featured" hidden></div>'} />
+    <div class="tw-carril"><Fragment set:html={'<div data-panel="featured" hidden></div>'} /></div>
+    <p class="m-0 mt-8"><a href={featured.all.href} class="tw-link font-semibold text-primary">{featured.all.label} →</a></p>
   </div>
 </section>
-
+<Intents d={d} />
+<section class="tw tw-section bg-white"><div class="tw-wrap"><Fragment set:html={'<div data-panel="google" hidden></div>'} /></div></section>
+{/* Franja "Nossos clientes": fotos subidas en el panel (aparece con 4 fotos o más). */}
+<Fragment set:html={'<div data-panel="clientes" hidden></div>'} />
+<Trust d={d} />
 <Mix d={d} />
 <How d={d} />
 <Fragment set:html={'<div data-panel="posts" hidden></div>'} />

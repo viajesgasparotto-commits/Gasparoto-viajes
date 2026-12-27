@@ -7,7 +7,7 @@ import * as pt from "../../data/home";
 const { d = pt } = Astro.props;
 const { hero } = d;
 ---
-<section data-hero data-hero-photo class="tw-home relative isolate flex min-h-[min(100svh,56rem)] items-end overflow-hidden bg-night text-white">
+<section data-hero data-hero-photo class="tw-home relative isolate flex min-h-[min(88svh,46rem)] sm:min-h-[min(100svh,56rem)] items-end overflow-hidden bg-night text-white">
   <img
     src="/assets/hero-obelisco.webp"
     alt={hero.alt}
@@ -18,8 +18,9 @@ const { hero } = d;
   />
   <div aria-hidden="true" class="absolute inset-0 -z-10 bg-linear-to-t from-night/90 via-night/30 to-night/25 lg:bg-linear-to-r lg:from-night/75 lg:via-night/15 lg:to-transparent"></div>
 
-  <div class="tw-wrap pb-24 pt-40 sm:pb-28 lg:pb-32">
+  <div class="tw-wrap pb-12 pt-32 sm:pb-28 sm:pt-40 lg:pb-32">
     {/* El título entra línea por línea desde atrás de una máscara: es el único movimiento de entrada de la portada. */}
+    <Fragment set:html={'<div data-panel="nota" hidden></div>'} />
     <h1 class="m-0 max-w-4xl font-display text-display font-semibold text-white">
       {hero.lines.map((l) => (
         <Fragment>
@@ -29,8 +30,8 @@ const { hero } = d;
     </h1>
     <p data-fx="hero" class="m-0 mt-8 max-w-lg text-lead text-white/90">{hero.sub}</p>
     <div data-fx="hero" class="mt-10 flex flex-wrap gap-3">
-      <Btn variant="light" href={T.WA_URL} track={`hero-${T.AB}`}>{T.AB_CTA}</Btn>
-      <Btn variant="ghost" href={hero.secondary.href}>{hero.secondary.label}</Btn>
+      <Btn variant="light" href={hero.secondary.href}>{hero.secondary.label}</Btn>
+      <Btn variant="ghost" href={T.WA_URL} track={`hero-${T.AB}`}>{T.AB_CTA}</Btn>
     </div>
     <p data-fx="hero" class="m-0 mt-6 max-w-md text-[0.9375rem] text-white/80">{hero.proof}</p>
   </div>

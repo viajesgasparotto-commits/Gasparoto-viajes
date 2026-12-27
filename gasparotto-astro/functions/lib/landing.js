@@ -6,6 +6,7 @@ import { esc, labels, unitLabel } from "./html.js";
 import { flatUpTo, optionsOf, priceCents } from "./ficha.js";
 import { BRAND, absUrl, siteUrl, breadcrumbLd } from "./seo.js";
 import { langPathOf, pick } from "./i18n.js";
+import { eventDay } from "./vitrine.js";
 
 const langKey = (lang) => pick(lang, "pt", "es", "en");
 
@@ -259,11 +260,14 @@ const money = (c) => `R$ ${(c / 100).toLocaleString("pt-BR", c % 100 ? { minimum
 export function landing(slug, lang, list, ptSlug) {
   const k = langKey(lang), make = PAGES[slug]?.[k];
   if (!make || !list.length) return null;
+  const all = list;
+  list = list.filter((p) => !eventDay(p)); // Réveillon y otras fechas únicas: no cuentan para "9 opções a partir de…"
+  if (!list.length) return null;
   // "A partir de": sin contar los traslados, que no son un paseo ni un show.
   const cents = list.filter((p) => !/trasl|transfer/i.test(p.title)).flatMap((p) => { const o = optionsOf(p).map((x) => x.cents).filter((n) => n > 0); return o.length ? o : [priceCents(p.price)]; }).filter((n) => n > 0);
   if (!cents.length) return null;
   const P = make({ n: list.length, min: money(Math.min(...cents)), max: money(Math.max(...cents)) });
-  const by = new Map(list.map((p) => [ptSlug.get(p.id) || p.slug, p]));
+  const by = new Map(all.map((p) => [ptSlug.get(p.id) || p.slug, p]));
   return { ...P, k, pick: P.pick.filter(([s]) => by.has(s)).map(([s, text]) => ({ p: by.get(s), text })), posts: P.posts || [] };
 }
 

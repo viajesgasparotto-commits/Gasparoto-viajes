@@ -5,7 +5,7 @@ const { addDays, todayBA } = await import(R+"functions/lib/booking.js");
 const db=new DatabaseSync(":memory:");
 const mk=(sql,args=[])=>({bind:(...a)=>mk(sql,a),run:async()=>{const r=db.prepare(sql).run(...args);return{meta:{changes:Number(r.changes),last_row_id:Number(r.lastInsertRowid)}}},first:async()=>db.prepare(sql).get(...args)??null,all:async()=>({results:db.prepare(sql).all(...args)})});
 const O="http://localhost:8788"; let country="AR", paid=false;
-const env={DB:{prepare:s=>mk(s),batch:async l=>{for(const x of l)await x.run();return[]}},SITE_URL:O,ADMIN_PASSWORD:"clave-general-123",SITE_LANG:"pt-BR",WHATSAPP_NUMBER:"5491155551234",MP_ACCESS_TOKEN:"TEST-1",MPAR_ACCESS_TOKEN:"APP_USR-1",ASSETS:{fetch:async()=>new Response("",{status:404})}};
+const env={DB:{prepare:s=>mk(s),batch:async l=>{for(const x of l)await x.run();return[]}},SITE_URL:O,ADMIN_PASSWORD:"clave-general-123",SITE_LANG:"pt-BR",WHATSAPP_NUMBER:"5491155551234",MP_ACCESS_TOKEN:"TEST-1",MPAR_ACCESS_TOKEN:"APP_USR-1",ASSETS:{fetch:async u=>{const p=new URL(u.url||u).pathname,f=R+"dist"+p+(p.endsWith("/")?"index.html":"");return fs.existsSync(f)&&fs.statSync(f).isFile()?new Response(fs.readFileSync(f),{headers:{"content-type":"text/html"}}):new Response("",{status:404})}}};
 globalThis.fetch=async(u,o)=>{u=String(u);
  if(u.includes("er-api"))return Response.json({result:"success",rates:{ARS:295,USD:0.18}});
  if(u.endsWith("/v1/payments"))return Response.json({id:9876,point_of_interaction:{transaction_data:{qr_code:"000201PIXDEMO",qr_code_base64:""}}});

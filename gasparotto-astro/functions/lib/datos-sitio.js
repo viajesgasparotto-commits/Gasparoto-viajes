@@ -2,6 +2,7 @@
 // Todo lo que se repite en cada visita pasa por memoize (edge.js); el panel lo limpia al guardar.
 import { listCategories, catPath } from "./categories.js";
 import { memoize } from "./edge.js";
+import { notPast } from "./vitrine.js";
 
 // Lista de filas (vacía si no hay base o falla la consulta: una página nunca se cae por esto).
 export const rows = async (env, sql, ...b) => (env.DB ? await env.DB.prepare(sql).bind(...b).all().then((r) => r.results).catch(() => []) : []);
@@ -89,6 +90,7 @@ export const PKG_CARD_COLS = "id, slug, title, excerpt, image, image_alt, meta, 
 // Todas las tarjetas publicadas se guardan 5 min (compartidas entre instancias) y el orden se arma acá: antes cada ficha recorría la tabla.
 const allPkgCards = (env) => memoize("cards", 300e3, () => env.DB.prepare(`SELECT ${PKG_CARD_COLS} FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC`).all().then((r) => r.results || []), (v) => v.length > 0, true);
 export const relatedPkgRows = (env, p) => allPkgCards(env).then((list) => {
+  list = list.filter(notPast); // un Réveillon que ya pasó no se recomienda
   // Lo que completa el viaje, no lo que compite: primero uno de cada OTRA categoría (el más antiguo del catálogo: los clásicos de la agencia),
   // después el segundo de cada una, y al final los de la misma categoría.
   const cat = p.category || "", turn = new Map(), pos = new Map();

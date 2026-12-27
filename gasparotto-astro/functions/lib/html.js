@@ -168,8 +168,9 @@ export function chipsRow(items, activePath = "") {
 }
 
 // Contenedor de las páginas de listado (paquetes, blog, categorías): banda azul noche con título y bajada, y el contenido debajo.
-export const listShell = (h1, lead, inner) =>
-  `<div class="tw tw-page bg-white"><section data-hero class="bg-night text-white"><div class="tw-wrap py-14 sm:py-20"><h1 data-fx="hero" class="m-0 max-w-4xl font-display text-title font-semibold text-white">${esc(h1)}</h1>${lead ? `<p data-fx="hero" class="m-0 mt-6 max-w-xl text-lead text-white/80">${esc(lead)}</p>` : ""}</div></section><div class="tw-wrap pb-24 pt-12 sm:pt-16">${inner}</div></div>`;
+// tight = en el celular la banda azul ocupa menos, para que la primera tarjeta con precio se vea antes (categorías que venden).
+export const listShell = (h1, lead, inner, tight = false) =>
+  `<div class="tw tw-page bg-white"><section data-hero class="bg-night text-white"><div class="tw-wrap ${tight ? "py-8" : "py-14"} sm:py-20"><h1 data-fx="hero" class="m-0 max-w-4xl font-display text-title font-semibold text-white">${esc(h1)}</h1>${lead ? `<p data-fx="hero" class="m-0 ${tight ? "mt-3 sm:mt-6" : "mt-6"} max-w-xl text-lead text-white/80">${esc(lead)}</p>` : ""}</div></section><div class="tw-wrap pb-24 ${tight ? "pt-3" : "pt-12"} sm:pt-16">${inner}</div></div>`;
 
 // Grilla común de tarjetas (paquetes y blog).
 export const CARD_GRID = "grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-x-8 gap-y-14";

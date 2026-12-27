@@ -8,7 +8,7 @@ export const meta = {
 export const hero = {
   lines: ["Buenos Aires,", "a tu medida."],
   sub: "Shows de tango, city tour y paseos armados según tus fechas y tu forma de viajar.",
-  secondary: { label: "Ver experiencias", href: "#paquetes" },
+  secondary: { label: "Ver paseos y precios", href: "#paquetes" },
   proof: "Reservá online en pocos minutos. Agencia en Buenos Aires desde 2006.",
   alt: "Atardecer sobre el Obelisco y la Avenida 9 de Julio, en Buenos Aires",
 };
@@ -42,6 +42,7 @@ export const mix = {
 export const featured = {
   title: "Los más elegidos",
   lead: "Elegí la fecha y reservá online en pocos minutos.",
+  all: { label: "Ver todos los paseos", href: "/paquetes/" },
 };
 
 export const how = {

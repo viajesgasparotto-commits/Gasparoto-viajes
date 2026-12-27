@@ -8,7 +8,7 @@ export const meta = {
 export const hero = {
   lines: ["Buenos Aires,", "your way."],
   sub: "Tango shows, city tours and day trips planned around your dates and the way you like to travel.",
-  secondary: { label: "See experiences", href: "#paquetes" },
+  secondary: { label: "See tours and prices", href: "#paquetes" },
   proof: "Book online in a few minutes. A Buenos Aires travel agency since 2006.",
   alt: "Sunset over the Obelisk and 9 de Julio Avenue in Buenos Aires",
 };
@@ -42,6 +42,7 @@ export const mix = {
 export const featured = {
   title: "Most popular",
   lead: "Choose the date and book online in a few minutes.",
+  all: { label: "See all tours", href: "/paquetes/" },
 };
 
 export const how = {

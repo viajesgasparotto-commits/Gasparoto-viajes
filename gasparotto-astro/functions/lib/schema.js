@@ -81,6 +81,14 @@ const SCHEMA = [
     task_id INTEGER NOT NULL, user_id INTEGER NOT NULL, period TEXT NOT NULL, done_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (task_id, user_id, period))`,
   // Seguridad: clave de firma de las sesiones (aleatoria, generada sola; no se deriva de ninguna contraseña) y registro de intentos de ingreso fallidos.
   `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+  // Copias previas a cada edición o borrado desde el panel (functions/lib/versiones.js) y fallas del servidor (functions/lib/errores.js).
+  `CREATE TABLE IF NOT EXISTS versiones (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, ref_id INTEGER NOT NULL, title TEXT DEFAULT '', data TEXT NOT NULL,
+    por TEXT DEFAULT '', motivo TEXT DEFAULT '', at TEXT DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE INDEX IF NOT EXISTS versiones_ref ON versiones (kind, ref_id, id)`,
+  `CREATE TABLE IF NOT EXISTS errores (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, donde TEXT NOT NULL, msg TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 1, visto INTEGER NOT NULL DEFAULT 0,
+    at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE (donde, msg))`,
   `CREATE TABLE IF NOT EXISTS translations (
     kind TEXT NOT NULL, ref_id INTEGER NOT NULL, lang TEXT NOT NULL, slug TEXT NOT NULL,
     data TEXT NOT NULL DEFAULT '{}', updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -160,14 +168,43 @@ const MIGRATIONS = {
     // Idioma de la página desde la que se reservó (pt-BR / es / en): el voucher sale en ese idioma.
     lang: "TEXT DEFAULT ''",
     // Pix sin pagar: cuándo Gaspi le escribió (o se decidió no escribirle) para ofrecerle un Pix nuevo. Una sola vez por reserva.
-    recover_at: "TEXT DEFAULT ''" },
+    recover_at: "TEXT DEFAULT ''",
+    // Conciliación: cuándo se le preguntó por última vez al medio de pago por un Pix sin confirmar (conciliarPix en pix.js).
+    pay_checked_at: "TEXT DEFAULT ''" },
   // Conector de Claude: can_edit_live = 1 deja corregir notas ya publicadas (con copia previa) sin poder publicar notas nuevas ni despublicar.
   api_keys: { can_edit_live: "INTEGER NOT NULL DEFAULT 0" },
 };
 
+// Índices que dependen de columnas agregadas con ALTER: van después de las migraciones.
+const INDICES = [
+  // Listado del blog: el orden (fecha de publicación, id) sale del índice y D1 lee solo las filas de la página.
+  "CREATE INDEX IF NOT EXISTS posts_order ON posts (published, COALESCE(NULLIF(publish_date,''),created_at) DESC, id DESC)",
+  "CREATE UNIQUE INDEX IF NOT EXISTS users_slug ON users (slug) WHERE slug <> ''",
+  "CREATE INDEX IF NOT EXISTS posts_author ON posts (author_id, published)",
+  "CREATE INDEX IF NOT EXISTS posts_cat_order ON posts (published, category, COALESCE(NULLIF(publish_date,''),created_at) DESC, id DESC)",
+  // Los servicios de un paquete se buscan por la reserva madre en cada cambio de estado.
+  "CREATE INDEX IF NOT EXISTS bookings_parent ON bookings (parent_id) WHERE parent_id > 0",
+];
+// Huella del esquema: cambia sola si se toca cualquier tabla, columna, índice o categoría fija de este archivo.
+const HUELLA = (() => {
+  const s = JSON.stringify([SCHEMA, MIGRATIONS, INDICES, SITE.fixedCategories || []]);
+  let a = 5381, b = 52711;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = (a * 33) ^ c; b = (b * 31) ^ c; }
+  return `${s.length}-${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
+})();
+
+// Cloudflare arranca instancias nuevas todo el tiempo y cada una revisaba el esquema entero (unas 60 sentencias en una docena de viajes a la base).
+// Ahora la huella queda guardada: si coincide, alcanza con una lectura. Si no (base nueva, código nuevo o base restaurada a otra fecha), se revisa todo.
+// Cada pedido hace su propia revisión hasta que una termina: en Workers no se puede esperar la consulta que empezó otro pedido.
 let done = false;
 export async function ensureSchema(db) {
   if (done) return;
+  await prepare(db);
+  done = true;
+}
+async function prepare(db) {
+  const v = await db.prepare("SELECT value FROM settings WHERE key='schema_huella'").first().catch(() => null); // sin tabla: base nueva
+  if (v && v.value === HUELLA) return;
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
   for (const [table, cols] of Object.entries(MIGRATIONS)) {
     const have = new Set((await db.prepare(`PRAGMA table_info(${table})`).all()).results.map((c) => c.name));
@@ -177,19 +214,12 @@ export async function ensureSchema(db) {
         catch (e) { if (!/duplicate column/i.test(String(e?.message))) throw e; } // otra instancia ya la creó
       }
   }
-  // Índices del listado del blog: el orden (fecha de publicación, id) sale del índice y D1 lee solo las filas de la página.
-  // Van después de las migraciones porque usan publish_date, que se agrega con ALTER en bases viejas.
-  await db.batch([
-    db.prepare("CREATE INDEX IF NOT EXISTS posts_order ON posts (published, COALESCE(NULLIF(publish_date,''),created_at) DESC, id DESC)"),
-    db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS users_slug ON users (slug) WHERE slug <> ''"),
-    db.prepare("CREATE INDEX IF NOT EXISTS posts_author ON posts (author_id, published)"),
-    db.prepare("CREATE INDEX IF NOT EXISTS posts_cat_order ON posts (published, category, COALESCE(NULLIF(publish_date,''),created_at) DESC, id DESC)"),
-  ]);
+  await db.batch(INDICES.map((s) => db.prepare(s)));
   await seedCategories(db);
   // Categorías fijas de la portada (site.js): si faltan, se crean al final de la lista (las existentes no se tocan).
   for (const [i, c] of (SITE.fixedCategories || []).entries())
     await db.prepare("INSERT OR IGNORE INTO categories (kind, slug, label, sort_order) VALUES ('packages', ?, ?, ?)").bind(c.slug, c.label, 900 + i).run();
-  done = true;
+  await db.prepare("INSERT INTO settings (key, value) VALUES ('schema_huella', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(HUELLA).run();
 }
 
 // Una sola vez (tabla vacía): crea las categorías a partir de lo que ya existe y pasa posts.category de

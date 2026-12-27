@@ -3,6 +3,9 @@
 import { recibir, recibirAdjunto, recibirBoton, recibirSinTexto, respuestaDelCelular, seguimientos, reintentos, recuperarPix, BTN_SI, BTN_NO } from "../asistente.js";
 import { firmaValida, mensajesDe, ecosDe, estadosDe, guardarEstados, enviarBotonLink, enviarTexto, enviarBotones, marcarLeido, waReady } from "../whatsapp.js";
 import { json } from "./http.js";
+import { ensureSchema } from "../schema.js";
+import { conciliarPix } from "../pix.js";
+import { anotarError, latido } from "../errores.js";
 import { safeEq } from "./sesion.js";
 
 // Si la respuesta lleva el enlace de UN paquete, sale con un botón "Reservar" (más fácil de tocar que un enlace suelto).
@@ -59,7 +62,7 @@ async function procesarWhatsapp(env, body) {
       }
       if (r.reply) await responder(env, m.from, r.reply, r.lang);
       for (const x of r.extra || []) await enviarTexto(env, m.from, x); // p. ej. el código Pix de una reserva hecha por la IA
-    } catch (e) { console.error("whatsapp:", e?.message || e); }
+    } catch (e) { await anotarError(env.DB, "WhatsApp", e); }
   }
 }
 
@@ -68,17 +71,21 @@ async function manejarSeguimiento(request, env) {
   const key = String(env.IA_CRON_KEY || "").trim();
   const got = String(request.headers.get("x-cron-key") || "");
   if (!key || !safeEq(got, key)) return json({ error: "No autorizado" }, 401);
-  if (!env.DB || !waReady(env)) return json({ error: "WhatsApp no está configurado" }, 503);
+  if (!env.DB) return json({ error: "sin base" }, 503);
+  // Los pagos se concilian siempre, aunque WhatsApp o la IA estén apagados.
+  await ensureSchema(env.DB); await latido(env.DB, "cron");
+  const pagos = await conciliarPix(env.DB, env).catch(async (e) => { await anotarError(env.DB, "conciliación de pagos", e); return {}; });
+  if (!waReady(env)) return json({ off: "WhatsApp no está configurado", ...pagos });
   // Una sola pasada a la vez: si la anterior sigue (muchas charlas o la IA lenta), esta no arranca. Así nadie recibe dos seguimientos.
   const db = env.DB, ahora = Date.now();
   const lock = await db.prepare("SELECT value FROM settings WHERE key='ia_cron_lock'").first().catch(() => null);
-  if (lock && ahora - Number(lock.value) < 4 * 60e3) return json({ off: "la pasada anterior sigue en curso" });
+  if (lock && ahora - Number(lock.value) < 4 * 60e3) return json({ off: "la pasada anterior sigue en curso", ...pagos });
   await db.prepare("INSERT INTO settings (key, value) VALUES ('ia_cron_lock', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(String(ahora)).run().catch(() => {});
   try {
     const enviar = (to, text, lang) => responder(env, to, text, lang);
     const r = await reintentos(env, { enviar });
     const rp = await recuperarPix(env).catch((e) => ({ recupero_error: String(e?.message || e).slice(0, 200) }));
-    return json({ ...(await seguimientos(env, { enviar })), ...r, ...rp });
+    return json({ ...pagos, ...(await seguimientos(env, { enviar })), ...r, ...rp });
   } finally {
     await db.prepare("DELETE FROM settings WHERE key='ia_cron_lock' AND value=?").bind(String(ahora)).run().catch(() => {});
   }

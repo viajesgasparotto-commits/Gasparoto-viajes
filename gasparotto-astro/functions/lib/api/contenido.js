@@ -13,6 +13,8 @@ import { bundleItems, bundleQuote, loadParts, refreshBundlesWith } from "../bund
 import { applyTokens, esc, findPriceWidgets, slugify } from "../html.js";
 import { clip, sanitizeHtml, stripTags } from "../seo.js";
 import { json } from "./http.js";
+import { cambios, guardarVersion } from "../versiones.js";
+import { todayBA } from "../booking.js";
 
 const TABLES = {
   posts: ["slug", "title", "excerpt", "content", "image", "image_alt", "category", "seo_title", "seo_description", "legacy_id", "published", "featured", "publish_date", "related_ids", "video"],
@@ -206,14 +208,34 @@ export async function manejarContenido({ ctx, request, env, url, res, id, method
     }
     if (method === "GET") return json((await env.DB.prepare(`SELECT ${await listColumns(env.DB, res)} FROM ${res} ORDER BY created_at DESC, id DESC`).all()).results);
     if (method === "DELETE" && rid) {
-      const o = await env.DB.prepare(`SELECT title FROM ${res} WHERE id=?`).bind(rid).first();
+      const o = await env.DB.prepare(`SELECT * FROM ${res} WHERE id=?`).bind(rid).first();
+      if (!o) return json({ error: "No existe" }, 404);
+      if (res === "packages") {
+        // Con viajeros por delante no se borra: sus reservas quedarían sin producto (sin voucher, sin cupo y sin poder moverlas).
+        const n = (await env.DB.prepare("SELECT COUNT(*) n FROM bookings WHERE package_id=? AND day>=? AND (status='pagada' OR (status='pendiente' AND hold_until > datetime('now')))").bind(rid, todayBA()).first())?.n || 0;
+        if (n) return json({ error: `No se puede borrar: tiene ${n} reserva${n > 1 ? "s" : ""} por delante. Pasalo a borrador para dejar de venderlo.` }, 409);
+        const en = ((await env.DB.prepare("SELECT title, meta FROM packages WHERE id<>? AND meta LIKE ?").bind(rid, `%"${o.slug}"%`).all()).results || []).filter((x) => (parseMeta(x.meta).parts || []).includes(o.slug));
+        if (en.length) return json({ error: `No se puede borrar: forma parte de ${en.map((x) => "“" + x.title + "”").join(", ")}. Quitalo de ahí primero.` }, 409);
+      }
+      await guardarVersion(env.DB, res, o, user.name || user.email, "borrado"); // va a la papelera
       await env.DB.prepare(`DELETE FROM ${res} WHERE id=?`).bind(rid).run();
       ctx.act = { title: o?.title || "" };
       return json({ ok: true });
     }
     if (method === "POST" || (method === "PUT" && rid)) {
       const d = await request.json().catch(() => null);
-      if (!d) return json({ error: "JSON inválido" }, 400);
+      if (!d || typeof d !== "object" || Array.isArray(d)) return json({ error: "JSON inválido" }, 400);
+      // Al editar, lo que no viene en el pedido queda como estaba (antes se vaciaba).
+      const prev = rid ? await env.DB.prepare(`SELECT * FROM ${res} WHERE id=?`).bind(rid).first() : null;
+      if (method === "PUT") {
+        if (!prev) return json({ error: "No existe" }, 404);
+        // Dos personas con la misma ficha abierta: quien guarda segundo se entera, en vez de pisar lo del otro sin saberlo.
+        if (d.base_updated_at !== undefined && !d.force && String(d.base_updated_at || "") !== String(prev.updated_at || "")) {
+          const q = prev.updated_by ? await env.DB.prepare("SELECT name, email FROM users WHERE id=?").bind(prev.updated_by).first() : null;
+          return json({ error: `${q ? q.name || q.email : "Otra persona"} guardó cambios en esta ficha mientras la tenías abierta.`, code: "stale", updated_at: prev.updated_at || "" }, 409);
+        }
+        for (const c of cols) if (d[c] === undefined) d[c] = prev[c];
+      }
       d.title = String(d.title || "").trim();
       d.slug = slugify(d.slug || d.title);
       if (!d.title || !d.slug) return json({ error: "Falta el título" }, 400);
@@ -246,9 +268,8 @@ export async function manejarContenido({ ctx, request, env, url, res, id, method
         d.meta = normMeta(d.meta);
         // Oferta con vencimiento: foto de los precios de antes (o, si la oferta terminó, se reponen). Ver ofertas.js.
         {
-          const oldRow = method === "PUT" ? await env.DB.prepare("SELECT price, price_old, meta FROM packages WHERE id=?").bind(rid).first() : null;
           const om = parseMeta(d.meta);
-          offerOnSave(d, om, oldRow);
+          offerOnSave(d, om, prev);
           d.meta = JSON.stringify(om);
         }
         // Opciones con precio: el precio "a partir de" del producto es el de la opción más barata (no se carga dos veces).
@@ -275,7 +296,6 @@ export async function manejarContenido({ ctx, request, env, url, res, id, method
       }
       if (res === "packages") d.details = String(d.details || "").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 30).join("\n");
       for (const c of cols) if (typeof d[c] === "string" && d[c].length > (MAX[c] || 1000)) return json({ error: `El campo "${c}" es demasiado largo` }, 400);
-      if (method === "PUT" && d.content === undefined) d.content = (await env.DB.prepare(`SELECT content FROM ${res} WHERE id=?`).bind(rid).first())?.content || "";
       d.content = sanitizeHtml(d.content || "");
       for (const c of ["excerpt", "seo_title", "seo_description", "image_alt"]) if (d[c]) d[c] = stripTags(d[c]);
       // Blog: lo que quede vacío se completa solo (resumen desde el contenido, texto alternativo desde el título).
@@ -293,8 +313,8 @@ export async function manejarContenido({ ctx, request, env, url, res, id, method
       try {
         if (method === "POST") newId = (await env.DB.prepare(`INSERT INTO ${res} (${cols}) VALUES (${cols.map(() => "?")})`).bind(...vals).run()).meta?.last_row_id;
         else {
-          const old = await env.DB.prepare(`SELECT slug, published FROM ${res} WHERE id=?`).bind(rid).first();
-          if (!old) return json({ error: "No existe" }, 404);
+          const old = prev;
+          if (cambios(prev, Object.fromEntries(cols.map((c, i) => [c, vals[i]]))).length) await guardarVersion(env.DB, res, prev, user.name || user.email);
           wasPub = old.published;
           await env.DB.prepare(`UPDATE ${res} SET ${cols.map((c) => c + "=?")}, updated_at=CURRENT_TIMESTAMP WHERE id=?`).bind(...vals, rid).run();
           // Si cambió el slug, la URL vieja redirige (301) a la nueva: no se pierde el posicionamiento ni los enlaces.
@@ -323,7 +343,7 @@ export async function manejarContenido({ ctx, request, env, url, res, id, method
       // Un servicio cambió (precio, opciones o dirección): los paquetes con precio automático que lo incluyen se recalculan solos.
       let bundles = 0;
       if (res === "packages" && parseMeta(d.meta).kind !== "paquete") bundles = await refreshBundlesWith(env.DB, d.slug).catch(() => 0);
-      return json({ ok: true, id: newId, slug: d.slug, url: URL_PREFIX[res] + d.slug + "/", ...(bundles ? { bundles } : {}) });
+      return json({ ok: true, id: newId, slug: d.slug, url: URL_PREFIX[res] + d.slug + "/", updated_at: (await env.DB.prepare(`SELECT updated_at u FROM ${res} WHERE id=?`).bind(newId).first())?.u || "", ...(bundles ? { bundles } : {}) });
     }
   }
 

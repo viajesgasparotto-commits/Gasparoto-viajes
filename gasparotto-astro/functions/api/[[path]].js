@@ -3,16 +3,20 @@
 import { handle } from "../lib/api/router.js";
 import { logActivity } from "../lib/activity.js";
 import { purge } from "../lib/edge.js";
+import { anotarError } from "../lib/errores.js";
 
 // ---------- Historial: cada cambio hecho desde el panel queda registrado con quién lo hizo ----------
-const LOG_ENT = { posts: "entrada", packages: "paquete", categories: "categoría", subcategories: "subcategoría", prices: "precio", leads: "consulta", bookings: "reserva", slots: "disponibilidad", "booking-config": "disponibilidad", users: "usuario", tasks: "actividad", favorites: "favoritos", "claude-keys": "conexión de Claude", clientes: "foto de cliente" };
-const PURGE = new Set(["posts", "packages", "categories", "subcategories", "prices", "favorites", "booking-config", "clientes", "translations"]);
+const LOG_ENT = { versiones: "copia", posts: "entrada", packages: "paquete", categories: "categoría", subcategories: "subcategoría", prices: "precio", leads: "consulta", bookings: "reserva", slots: "disponibilidad", "booking-config": "disponibilidad", users: "usuario", tasks: "actividad", favorites: "favoritos", "claude-keys": "conexión de Claude", clientes: "foto de cliente" };
+const PURGE = new Set(["versiones", "posts", "packages", "categories", "subcategories", "prices", "favorites", "booking-config", "clientes", "translations"]);
 export async function onRequest(ctx) {
   const m = ctx.request.method, [res0, id0] = ctx.params.path || [];
   const loggable = !!LOG_ENT[res0] && m !== "GET" && m !== "HEAD";
   let body = null;
   if (loggable) body = await ctx.request.clone().json().catch(() => null);
-  const r = await handle(ctx);
+  // Una falla inesperada responde en claro y queda anotada (antes salía la página de error de Cloudflare y nadie se enteraba).
+  let r;
+  try { r = await handle(ctx); }
+  catch (e) { await anotarError(ctx.env.DB, `${m} /api/${res0 || ""}`, e); return new Response(JSON.stringify({ error: "Algo falló en el servidor. Probá de nuevo en unos segundos.", code: "server" }), { status: 500, headers: { "content-type": "application/json", "cache-control": "no-store" } }); }
   // Al guardar contenido se limpian las lecturas guardadas y las páginas afectadas (en los demás datacenters vence sola en 60 s).
   if (PURGE.has(res0) && m !== "GET" && m !== "HEAD" && r.status < 300) {
     const j = await r.clone().json().catch(() => ({}));

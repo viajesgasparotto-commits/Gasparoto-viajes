@@ -8,6 +8,7 @@ import { canPayPix, cancelPix, createPix, pixPayee, pixProvider, setPixPayee, sy
 import { fxQuote, setFxCfg, refreshFx, curFor } from "../fx.js";
 import { canPayMpar, cancelMpar, createMpar, mparCheck, mparEnabled, mparRate, mparManualRate, setMparRate, syncMparPayment, syncMparRef, toArsCents, verifyMparWebhook } from "../mpar.js";
 import { ensureSchema } from "../schema.js";
+import { anotarError } from "../errores.js";
 import { leadLimited, lockedOut, noteFail } from "./guard.js";
 import { cleanTxt, json, sameOrigin } from "./http.js";
 
@@ -249,6 +250,10 @@ async function publicBookStatus(url, request, env) {
   return json({ status, paid: status === "pagada", left: status === "pendiente" ? row.hold_left : 0 });
 }
 
+// Llegó un aviso pero el medio de pago no contestó al verificarlo: se responde 503 para que lo mande de nuevo.
+// Antes se respondía "recibido" y ese pago podía quedar sin confirmar.
+async function avisoPendiente(env, r) { await anotarError(env.DB, "Pix", `El medio de pago no responde (${r.status})`); return json({ ok: false, retry: true }, 503); }
+
 // POST /api/pay/webhook: aviso de Mercado Pago. Se responde 200 rápido siempre que la firma sea válida (si no, reintenta durante días).
 async function payWebhook(request, url, env) {
   if (!env.DB) return json({ ok: false }, 503);
@@ -257,7 +262,7 @@ async function payWebhook(request, url, env) {
   const type = String(body.type || url.searchParams.get("type") || url.searchParams.get("topic") || "");
   if (!(await verifyWebhook(env, request, dataId))) return json({ error: "firma inválida" }, 401);
   if (type !== "payment" || !dataId) return json({ ok: true, ignored: true });
-  try { await ensureSchema(env.DB); await syncPayment(env.DB, env, dataId); } catch { return json({ ok: false }, 500); }
+  try { await ensureSchema(env.DB); const r = await syncPayment(env.DB, env, dataId); if (r.retry) return avisoPendiente(env, r); } catch (e) { await anotarError(env.DB, "aviso de pago", e); return json({ ok: false }, 500); }
   return json({ ok: true });
 }
 
@@ -268,7 +273,7 @@ async function wooviWebhook(request, env) {
   if (!env.DB) return json({ ok: false }, 503);
   const ref = wooviRefOf(await request.json().catch(() => ({})));
   if (!ref) return json({ ok: true, ignored: true });
-  try { await ensureSchema(env.DB); await syncPayment(env.DB, env, ref); } catch { return json({ ok: false }, 500); }
+  try { await ensureSchema(env.DB); const r = await syncPayment(env.DB, env, ref); if (r.retry) return avisoPendiente(env, r); } catch (e) { await anotarError(env.DB, "aviso de pago", e); return json({ ok: false }, 500); }
   return json({ ok: true });
 }
 
@@ -477,7 +482,7 @@ export async function manejarReservas({ request, env, url, res, id, method, user
     const tbSave = sentTimes && !allTimes.length && tb === null ? 0 : tb;
     // Horas de anticipación: si el panel no manda el campo (versión vieja en caché), se conserva el valor actual.
     const advH = b.min_advance_hours === undefined ? null : c.advanceHours;
-    const stmts = [env.DB.prepare("UPDATE packages SET booking_enabled=?, min_pax=?, max_pax=?, daily_capacity=?, weekdays=?, min_advance_days=?, min_advance_hours=COALESCE(?, min_advance_hours), horizon_days=?, pay_mode=?, time_booking=COALESCE(?, time_booking) WHERE id=?")
+    const stmts = [env.DB.prepare("UPDATE packages SET booking_enabled=?, min_pax=?, max_pax=?, daily_capacity=?, weekdays=?, min_advance_days=?, min_advance_hours=COALESCE(?, min_advance_hours), horizon_days=?, pay_mode=?, time_booking=COALESCE(?, time_booking), updated_at=CURRENT_TIMESTAMP WHERE id=?")
       .bind(c.enabled ? 1 : 0, c.min_pax, c.max_pax, c.capacity, c.weekdays.join(","), c.advance, advH, c.horizon, c.enabled ? c.pay : "whatsapp", tbSave, pid)];
     if (sentTimes || sentOpt) stmts.push(env.DB.prepare("UPDATE packages SET meta=? WHERE id=?").bind(JSON.stringify({ ...meta0, ...(sentTimes ? { times } : {}) }), pid));
     // Reservas futuras que quedaron en un horario que ya no existe: siguen valiendo, pero conviene avisar para moverlas desde Reservas.

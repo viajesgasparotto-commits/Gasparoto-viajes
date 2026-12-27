@@ -11,6 +11,7 @@
 // no se cree: se vuelve a pedir el cobro a Woovi con el AppID del servidor y se compara referencia, estado y monto.
 // WOOVI_API (opcional): https://api.woovi-sandbox.com para probar en el ambiente de pruebas de Woovi.
 import { setBookingStatus } from "./booking.js";
+import { anotarError } from "./errores.js";
 
 const MP = "https://api.mercadopago.com";
 const enc = new TextEncoder();
@@ -82,6 +83,29 @@ export async function cancelPix(env, ref) {
   try { await fetch(`${MP}/v1/payments/${encodeURIComponent(ref)}`, { method: "PUT", headers: auth(env), body: JSON.stringify({ status: "cancelled" }) }); } catch {}
 }
 
+// El medio de pago no contestó (caído, saturado o la clave no anda): no se sabe si pagó. retry = hay que volver a preguntar.
+// Con 404 u otro rechazo claro no se insiste.
+const sinRespuesta = (status) => ({ paid: false, ...(!status || status >= 500 || [401, 403, 408, 429].includes(status) ? { retry: true, status: "sin respuesta " + (status || "de red") } : {}) });
+
+// Red de seguridad: los Pix que figuran sin pagar se vuelven a preguntar por si el aviso se perdió (cliente que pagó y cerró la página).
+// Lo corre el cron. Cada reserva se consulta como mucho cada 30 min, durante 48 h, y solo si ya pasaron 3 min desde que se creó.
+export async function conciliarPix(db, env, max = 6) {
+  if (!pixEnabled(env)) return { conciliados: 0, revisados: 0 };
+  const rows = (await db.prepare(`SELECT id, payment_ref FROM bookings WHERE status IN ('pendiente','vencida') AND COALESCE(payment_ref,'') <> '' AND COALESCE(parent_id,0)=0
+    AND created_at >= datetime('now','-48 hours') AND created_at <= datetime('now','-3 minutes') AND COALESCE(pay_checked_at,'') <= datetime('now','-30 minutes')
+    ORDER BY COALESCE(pay_checked_at,''), id DESC LIMIT ?`).bind(max).all()).results || [];
+  const pagadas = [];
+  for (const b of rows) {
+    const r = await syncPayment(db, env, b.payment_ref);
+    if (r.paid) pagadas.push(b.id);
+    else if (r.status === "amount_mismatch") await anotarError(db, "Pix", `La reserva #${b.id} tiene un pago por un monto distinto: revisala`);
+    // Si el medio de pago no contesta no se marca: se reintenta en la próxima pasada.
+    if (r.retry) { await anotarError(db, "Pix", `El medio de pago no responde (${r.status})`); break; }
+    await db.prepare("UPDATE bookings SET pay_checked_at=CURRENT_TIMESTAMP WHERE id=?").bind(b.id).run();
+  }
+  return { conciliados: pagadas.length, revisados: rows.length, ...(pagadas.length ? { pagadas } : {}) };
+}
+
 // Consulta un pago y, si está aprobado y coincide con la reserva, la deja "pagada". Lo usan el webhook y la consulta de estado.
 // Devuelve { paid:boolean, status?:string, id? }.
 export async function syncPayment(db, env, paymentId) {
@@ -90,9 +114,9 @@ export async function syncPayment(db, env, paymentId) {
   let pay;
   try {
     const r = await fetch(`${MP}/v1/payments/${paymentId}`, { headers: auth(env) });
-    if (!r.ok) return { paid: false };
+    if (!r.ok) return sinRespuesta(r.status);
     pay = await r.json();
-  } catch { return { paid: false }; }
+  } catch { return sinRespuesta(0); }
   const bid = Number(pay.external_reference);
   if (!Number.isInteger(bid) || bid < 1) return { paid: false };
   const b = await db.prepare("SELECT id, status, total, payment_ref FROM bookings WHERE id=?").bind(bid).first();
@@ -170,9 +194,9 @@ async function syncWoovi(db, env, ref) {
   let c;
   try {
     const r = await fetch(`${WOOVI(env)}/api/v1/charge/${encodeURIComponent(ref)}`, { headers: wauth(env) });
-    if (!r.ok) return { paid: false };
+    if (!r.ok) return sinRespuesta(r.status);
     c = ((await r.json()) || {}).charge || {};
-  } catch { return { paid: false }; }
+  } catch { return sinRespuesta(0); }
   if (String(c.correlationID || "") !== ref) return { paid: false };
   if (c.status !== "COMPLETED") return { paid: false, status: String(c.status || "").toLowerCase(), id: b.id };
   if (Math.round(Number(c.value)) !== Number(b.total) || String(b.currency || "BRL").toUpperCase() !== "BRL") return { paid: false, status: "amount_mismatch", id: b.id };

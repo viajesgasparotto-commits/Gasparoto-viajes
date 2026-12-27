@@ -33,7 +33,7 @@ async function api(path,method='GET',body){
   const r=await fetch('/api/'+path,{method,headers:{'content-type':'application/json'},body:body&&JSON.stringify(body)});
   const d=await r.json().catch(()=>({}));
   if(r.status===401&&path!=='login'){login();throw 0}
-  if(!r.ok){if(path!=='login')toast(esc(d.error||'Error'),'err');throw d}
+  if(!r.ok){if(path!=='login'&&d.code!=='stale')toast(esc(d.error||'Error'),'err');throw d}
   return d}
 const load=async(k,force)=>{if(force||!DATA[k])DATA[k]=await api(k);return DATA[k]};
 // Categorías: CATS[kind][slug] = fila (kind: 'posts' | 'packages'), en el orden definido en el panel
@@ -235,6 +235,7 @@ async function home(){const v=$('#v');v.innerHTML='<div class="sk"></div><div cl
       </div></section>
       <section class="card"><h3>Estado del sistema</h3>
         <ul class="sys"><li><span class="dot ${ME.db?'ok':'bad'}"></span>Base de datos${ME.db?'':' <small>(falta el binding D1)</small>'}</li><li><span class="dot ${ME.r2?'ok':'warn'}"></span>Imágenes${ME.r2?'':' <small>(sin bucket R2)</small>'}</li><li><span class="dot ${ME.whatsapp?'ok':'warn'}"></span>WhatsApp${ME.whatsapp?'':' <small>(sin número)</small>'}</li></ul>
+        <div id="salud"></div>
         ${nop?`<p class="sysnote"><span class="chip warn">${nop} paquete${nop>1?'s':''} sin precio</span> <button class="link" data-go="prices">Cargar precios</button></p>`:''}
         <small class="muted">Sitio: <b>${esc((ME.site||'').replace(/^https?:\/\//,''))}</b> · Atajo: Ctrl/⌘ + S guarda al editar</small>
       </section>
@@ -253,7 +254,7 @@ async function home(){const v=$('#v');v.innerHTML='<div class="sk"></div><div cl
     };
     $('.home-side')?.appendChild(gc);
     api('google-reviews').then(d=>apiBox(d.places)).catch(()=>apiBox(null)); }
-  paintHomeAlerts();
+  paintHomeAlerts();if(isAdmin())salud();
   fetch('/api/bookings?count=1',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{const e=$('#kpi-res');if(e&&d)e.textContent=d.pending||0}).catch(()=>{});
   $$('[data-go]').forEach(b=>b.onclick=e=>{e.preventDefault();const g=b.dataset.go;tab=g;location.hash=g;shell(true);
     if(g==='posts'&&b.dataset.new)form({published:1});else if(g==='packages'&&b.dataset.new)form({published:1,meta:JSON.stringify({kind:'paquete'})});
@@ -688,8 +689,9 @@ async function list(){
   <div class="toolbar lt-bar lt-bar2"><div class="bk-search">${ic('search')}<input id="q" type="search" placeholder="Buscar por título o dirección…" aria-label="Buscar"></div>
     <select id="ca" class="lt-sel" aria-label="Categoría"><option value="">Todas las categorías</option>${catList.map(([c,o])=>`<option value="${esc(c)}">${esc(o.label)}</option>`).join('')}</select>
     <select id="so" class="lt-sel" aria-label="Orden"><option value="n">Más recientes</option><option value="a">Título (A–Z)</option><option value="s">Más observaciones SEO</option></select>
-    <span class="grow"></span><small class="muted" id="ct"></small></div>
+    <span class="grow"></span><small class="muted" id="ct"></small><button type="button" class="link" id="pap">Papelera</button></div>
   <div id="rows"></div>`;
+  $('#pap').onclick=papelera;
   const row=r=>{const is=issues(k,r),st=stOf(r),u=PREFIX[k]+esc(r.slug)+'/',cat=CATS[k]?.[r.category];
     const [stl,stc]={pub:['Publicado','ok'],draft:['Borrador','neutral'],sched:['Programada','info']}[st];
     const tipoBadge=!isP&&tipoLbl(r)?`<span class="tag tipo-${tipoOf(r)}">${tipoLbl(r)}</span>`:'';
@@ -719,8 +721,8 @@ async function list(){
     else if(b.dataset.c){const f=await api(`${tab}/${r.id}`).catch(()=>null);if(f)form({...f,id:undefined,slug:'',title:f.title+' (copia)',published:0,legacy_id:''})}
     else if(b.dataset.pr&&optsOf(r).length){if(await confirmBox('Precio por opciones','“'+esc(r.title)+'” tiene '+optsOf(r).length+' opciones con precio. Se cambian en el formulario, en <b>Opciones y precios</b>.','Abrir formulario'))form(r)}
     else if(b.dataset.pr){const m=await modal({title:'Precio · '+r.title,fields:[['price_old','Precio anterior (opcional)',r.price_old,'$ 615'],['price','Precio',r.price,'$ 445']],ok:'Guardar'});
-      if(m){await api(`packages/${r.id}`,'PUT',{...r,price:m.price.trim(),price_old:m.price_old.trim()});toast('Precio actualizado');list()}}
-    else if(b.dataset.x&&await confirmBox('Borrar "'+esc(r.title)+'"','Esta acción no se puede deshacer.','Borrar',true)){await api(`${k}/${id}`,'DELETE');toast('Borrado');list()}}
+      if(m){await api(`packages/${r.id}`,'PUT',{price:m.price.trim(),price_old:m.price_old.trim()});toast('Precio actualizado');list()}}
+    else if(b.dataset.x&&await confirmBox('Borrar "'+esc(r.title)+'"','Deja de verse en el sitio y pasa a la papelera: se puede recuperar.','Borrar',true)){try{await api(`${k}/${id}`,'DELETE')}catch{return}toast('Pasó a la papelera');list()}}
   document.onkeydown=e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus()}}}
 
 
@@ -951,7 +953,7 @@ ta('m_gal','Galería de imágenes','(una foto por línea. Podés poner "direcci�
   </div><div>
    <div class="card stk"><h3>Publicación</h3><label><input type="checkbox" id="pub" ${r.published===0?'':'checked'}> Publicado</label><small>Desmarcalo para guardar como borrador (no se ve ni entra al sitemap).</small><br>
     ${isP?'':FEATH}<br><br>
-    <div class="row"><button class="p" id="save">${ic('check')}Guardar</button><button class="s" id="saveb">Guardar y volver</button></div><small>Ctrl/⌘ + S también guarda.</small> <span class="tag" id="dirty" hidden>● Sin guardar</span><div id="after"></div></div>
+    <div class="row"><button class="p" id="save">${ic('check')}Guardar</button><button class="s" id="saveb">Guardar y volver</button></div>${isNew?'':'<button type="button" class="link" id="vers" style="margin:8px 0">Versiones anteriores</button><br>'}<small>Ctrl/⌘ + S también guarda.</small> <span class="tag" id="dirty" hidden>● Sin guardar</span><div id="after"></div></div>
    ${isP?authCard(r):''}
    <div class="card"><h3>Imagen</h3>${r.image?`<img class="thumb" id="thumb" src="${esc(r.image)}" alt="">`:'<img class="thumb" id="thumb" hidden alt="">'}
     ${inp('image','URL de la imagen','https://… o subí un archivo')}<input type="file" id="file" accept="image/*" style="margin:0 0 10px"><small>Se achica y convierte a WebP antes de subir.</small>
@@ -1191,12 +1193,44 @@ ta('m_gal','Galería de imágenes','(una foto por línea. Podés poner "direcci�
     if(isP&&ed.textContent.trim()&&!ed.querySelector('h2,h3,ul,ol,blockquote,img,.gvb-dato,.gvb-tip')){const x=autoFmt(ed.innerText,{title:!g('title')});if(x.title){const ti=$('#f-title');ti.value=x.title;ti.dispatchEvent(new Event('input',{bubbles:true}))}if(x.html)ed.innerHTML=x.html}
     if(!g('title')){toast('Escribí un título','err');return}
     const d={};$$('[data-k]').forEach(i=>d[i.dataset.k]=i.value);d.content=ed.innerHTML;if(!isP){const ln=k=>(d[k]||'').split('\n').map(x=>x.trim()).filter(Boolean),sp=(x,c)=>{const i=x.indexOf(c);return i<0?[x,'']:[x.slice(0,i).trim(),x.slice(i+1).trim()]};d.meta=JSON.stringify({facts:ln('m_facts').map(x=>sp(x,':')),exc:ln('m_exc'),stops:ln('m_stops'),times:ln('m_times').map(x=>sp(x,'|')),table:ln('m_var').map(x=>x.split('|').map(c=>c.trim())),faq:ln('m_faq').map(x=>sp(x,'|')),gallery:ln('m_gal'),kind:d.m_kind||'',parts:IT.rows.map(x=>x.slug),plan:IT.rows.map(x=>[x.slug,x.day,x.time,x.option]),pmode:$('[name="it-mode"]:checked')?.value||'fijo',win:Math.min(60,Math.max(0,Math.round(+($('#it-win')?.value)||0))),auto:$('#it-auto')?.checked?1:0,disc:+($('#it-disc')?.value)||0,best:$('#f-best')?.checked?1:0,box:($('#f-box')?.value||'').trim(),flash:($('#f-flash')?.value||'').slice(0,16),qty:($('#f-qty')?.value||'').split('\n').map(l=>l.match(/^\s*(?:(.+?)\s*\|\s*)?(\d+)\s*[=:→]+\s*(.+?)\s*$/)).filter(Boolean).map(m=>[+m[2],m[3],(m[1]||'').trim()]),unit_lbl:($('#f-unit')?.value||'').trim(),options:OPT.filter(o=>o.name.trim()&&o.price.trim()).map(o=>[o.name.trim(),o.price.trim(),o.old.trim(),o.note.trim(),(o.times||'').trim()]),policies:POL.filter(p=>p.text.trim()).map(p=>[p.type,p.text.trim(),p.opt,p.type==='otra'?p.title.trim():''])})}d.published=$('#pub').checked?1:0;d.featured=$('#feat').checked?1:0;if(!isP)d.accepts_children=$('#f-kids')&&$('#f-kids').checked?1:0;if(isP)d.related_ids=$$('[data-rel]:checked').slice(0,3).map(i=>i.dataset.rel).join(',');
-    const res=await api(r.id?`${k}/${r.id}`:k,r.id?'PUT':'POST',d);dirty=false;DATA[k]=null;
+    if(r.id)d.base_updated_at=r.updated_at||'';
+    const send=()=>api(r.id?`${k}/${r.id}`:k,r.id?'PUT':'POST',d);let res;
+    try{res=await send()}catch(e){if(!e||e.code!=='stale')throw e;
+      if(!(await confirmBox('Alguien guardó antes que vos',esc(e.error)+' Si guardás igual, queda tu versión; la otra se conserva en “Versiones anteriores”.','Guardar igual',true)))return;
+      d.force=1;res=await send()}
+    delete d.base_updated_at;delete d.force;r.updated_at=res.updated_at||'';dirty=false;DATA[k]=null;
     if(back){toast('Guardado');list();return}
     Object.assign(r,d,{id:res.id||r.id,slug:res.slug});$('#f-slug').value=res.slug;upd();
     $('#after').innerHTML=d.published?`<br><a href="${esc(res.url)}" target="_blank">Ver publicado ↗</a>`:'';toast(`Guardado${d.published?` · <a href="${esc(res.url)}" target="_blank">ver</a>`:''}`)};
+  if($('#vers'))$('#vers').onclick=()=>versiones(k,r);
   $('#save').onclick=()=>save(false).catch(()=>{});$('#saveb').onclick=()=>save(true).catch(()=>{});
   document.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='s'&&$('#save')){e.preventDefault();$('#save').click()}}}
+
+/* ---------- estado del servidor (solo administradores) ---------- */
+async function salud(){const el=$('#salud');if(!el)return;const d=await fetch('/api/salud',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);if(!d||!$('#salud'))return;
+  const li=(c,t)=>`<li><span class="dot ${c}"></span><span>${t}</span></li>`,when=s=>esc(new Date(s).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}));
+  const it=[d.cron_ok===null?'':li(d.cron_ok?'ok':'bad',d.cron_ok?'Tareas automáticas al día':`Las tareas automáticas no corren desde el ${when(d.cron)}: no se revisan pagos perdidos ni salen seguimientos`),
+    ...d.sin_cupo.map(x=>li('bad',`Reserva #${x.id} (${esc(x.day.split('-').reverse().join('/'))}): pagada sin lugar disponible. Hay que resolverla`)),
+    ...d.pagos.map(x=>li('warn',`Último problema al cobrar con ${x.medio==='pix'?'Pix':'Mercado Pago'}: ${when(x.at)} <small>${esc(x.detail||x.error)}</small>`))].join('');
+  el.innerHTML=`<ul class="sys">${it}${d.errores.length?'':li('ok','Sin fallas nuevas del servidor')}</ul>${d.errores.length?`<details><summary><b>${d.errores.length} falla${d.errores.length>1?'s':''} del servidor sin revisar</b></summary>${d.errores.map(x=>`<p style="margin:8px 0"><b>${esc(x.donde)}</b>${x.n>1?` · ${x.n} veces`:''} <small class="muted">${esc(ago(x.at))}</small><br><small>${esc(x.msg)}</small></p>`).join('')}<button type="button" class="s" id="salud-ok">Marcar como revisadas</button></details>`:''}`;
+  if($('#salud-ok'))$('#salud-ok').onclick=async()=>{try{await api('salud','PUT',{});salud()}catch{}}}
+
+/* ---------- versiones anteriores y papelera ---------- */
+const VN={title:'título',seo_title:'título para Google',seo_description:'descripción para Google',excerpt:'resumen',content:'texto',price:'precio',price_old:'precio anterior',meta:'datos de la ficha',image:'imagen',image_alt:'texto de la imagen',slug:'dirección web',category:'categoría',published:'estado',details:'qué incluye',publish_date:'fecha',related_ids:'relacionadas',subcategory:'subcategoría',kids_policy:'precio de niños',accepts_children:'acepta niños',video:'video',author_id:'autor',reviewer_id:'revisor',sources:'fuentes',weekdays:'días',time_booking:'horarios',booking_enabled:'reserva online'};
+const verWhen=s=>new Date(parseUTC(s)).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'});
+// Ventana con una lista y un botón por fila. onPick(id) devuelve true si hay que cerrar.
+function listBox(title,note,rows,btn,onPick){const o=document.createElement('div');o.className='ov';
+  o.innerHTML=`<div class="md" role="dialog" aria-modal="true" aria-label="${esc(title)}" style="max-height:82vh;overflow:auto"><h3>${esc(title)}</h3><p class="muted">${note}</p>${rows.map(x=>`<div class="row" style="flex-wrap:nowrap;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--r-line,#e6e9f2)"><div class="grow" style="min-width:0"><b>${esc(x.t)}</b><br><small class="muted">${esc(x.s)}</small></div><button type="button" class="s" data-v="${x.id}">${btn}</button></div>`).join('')}<div class="row" style="justify-content:flex-end;margin-top:14px"><button type="button" class="s" data-n>Cerrar</button></div></div>`;
+  document.body.appendChild(o);$('[data-n]',o).focus();const close=()=>{o.remove();document.removeEventListener('keydown',kd)},kd=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',kd);
+  o.onclick=async e=>{if(e.target===o||e.target.closest('[data-n]'))return close();const b=e.target.closest('[data-v]');if(!b)return;b.disabled=true;try{if(await onPick(b.dataset.v))close()}catch{}b.disabled=false}}
+async function versiones(k,r){let l;try{l=await api(`versiones?kind=${k}&id=${r.id}`)}catch{return}
+  listBox('Versiones anteriores',l.length?'Cada vez que alguien guarda, queda la versión de antes (las últimas 10). Volver a una no cambia si está publicado ni las reglas de reserva.':'Todavía no hay copias: se guarda una cada vez que alguien edita.',
+    l.map(x=>({id:x.id,t:'Antes del '+verWhen(x.at),s:`${x.por||'Alguien'} cambió ${x.cambio.map(c=>VN[c]||c).join(', ')||'detalles'}${x.cambio.includes('seo_title')&&x.antes.seo_title?' · Google decía “'+x.antes.seo_title+'”':x.cambio.includes('title')?' · se llamaba “'+x.antes.title+'”':x.cambio.includes('price')?' · valía '+(x.antes.price||'sin precio'):''}`})),'Volver a esta',
+    async id=>{if(!(await leave())||!(await confirmBox('Volver a esta versión','La ficha queda como estaba en ese momento. Lo de ahora también se guarda, así que podés deshacerlo.','Volver a esta versión')))return false;
+      await api('versiones/'+id,'POST',{});dirty=false;DATA[k]=null;toast('Listo: volvió a la versión anterior');const f=await api(`${k}/${r.id}`);formView(f);return true})}
+async function papelera(){const k=tab;let l;try{l=(await api('versiones?papelera=1')).filter(x=>x.kind===k)}catch{return}
+  listBox('Papelera',l.length?'Lo que recuperes vuelve como borrador, para revisarlo antes de publicar.':'La papelera está vacía.',l.map(x=>({id:x.id,t:x.title,s:`Borrado por ${x.por||'alguien'} · ${verWhen(x.at)}`})),'Recuperar',
+    async id=>{await api('versiones/'+id,'POST',{});toast('Recuperado como borrador');DATA[k]=null;list();return true})}
 
 /* ---------- categorías ---------- */
 async function cats(){const v=$('#v');v.innerHTML='<div class="sk"></div><div class="sk"></div>';
@@ -1244,7 +1278,7 @@ function prices(){const v=$('#v');
     $('#pk').innerHTML=rows.length?`<div class="pr-wrap"><table class="tb2 pr-tb"><thead><tr><th>Paquete</th><th>Precio anterior</th><th>Precio</th><th><span class="sr">Guardar</span></th></tr></thead><tbody>${rows.map(r=>`<tr class="pr-row${r.published&&!r.price?' is-empty':''}" data-id="${r.id}"><td><div class="pr-t">${r.image?`<img src="${esc(r.image)}" alt="" loading="lazy">`:`<span class="pr-ph">${ic('image')}</span>`}<div><b>${esc(r.title)}</b>${r.published?'':'<span class="chip neutral">borrador</span>'}<small class="muted">${esc(CATS.packages[r.category]?.label||r.category)}</small></div></div></td>${optsOf(r).length?`<td colspan="2"><small class="muted">${optsOf(r).length} opciones · desde <b>${esc(r.price||'—')}</b>. Se cambian en el formulario (Opciones y precios).</small></td>`:`<td><input data-p="price_old" value="${esc(r.price_old)}" placeholder="Ej: R$ 615" aria-label="Precio anterior de ${esc(r.title)}"></td><td><input data-p="price" value="${esc(r.price)}" placeholder="Ej: R$ 445" aria-label="Precio de ${esc(r.title)}"></td>`}<td class="pr-go"><button class="p" data-sv disabled>${ic('check')}Guardar</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Todavía no creaste paquetes. Cuando crees uno en la sección Paquetes, vas a poder cambiarle el precio desde acá.</p>';
     $$('.pr-row').forEach(tr=>{const r=rows.find(x=>x.id==tr.dataset.id);if(!$('[data-p=price]',tr))return;const chg=()=>{$('[data-sv]',tr).disabled=$('[data-p=price]',tr).value.trim()===(r.price||'')&&$('[data-p=price_old]',tr).value.trim()===(r.price_old||'')};$$('input',tr).forEach(i=>i.oninput=chg)});
     $$('[data-sv]').forEach(b=>b.onclick=async()=>{const tr=b.closest('tr'),r=rows.find(x=>x.id==tr.dataset.id),n={price:$('[data-p=price]',tr).value.trim(),price_old:$('[data-p=price_old]',tr).value.trim()};
-      b.disabled=true;try{await api(`packages/${r.id}`,'PUT',{...r,...n});Object.assign(r,n);DATA.packages=null;tr.classList.toggle('is-empty',!!(r.published&&!r.price));toast(`Precio de “${esc(r.title)}” actualizado`);return}catch{}b.disabled=false})};
+      b.disabled=true;try{await api(`packages/${r.id}`,'PUT',n);Object.assign(r,n);DATA.packages=null;tr.classList.toggle('is-empty',!!(r.published&&!r.price));toast(`Precio de “${esc(r.title)}” actualizado`);return}catch{}b.disabled=false})};
   loadPk().catch(()=>{$('#pk').innerHTML='<p class="muted">No se pudieron cargar los paquetes.</p>'});}
 /* ---------- auditoría SEO ---------- */
 async function seo(){const v=$('#v');const [po,pk]=await Promise.all([load('posts',true),load('packages',true)]);

@@ -21,11 +21,12 @@ import { manejarReservas, manejarReservasPublicas } from "./reservas.js";
 import { sessionKey } from "./sesion.js";
 import { manejarUsuarios } from "./usuarios.js";
 import { manejarClientes } from "./clientes.js";
+import { manejarSistema } from "./sistema.js";
 
 // Rutas que no piden sesión (cada una valida origen y cupos por su cuenta).
 const PUBLICAS = [manejarConsultasPublicas, manejarEstadisticasPublicas, manejarReservasPublicas, manejarWhatsappPublico];
 // Rutas del panel: ya con sesión válida y base de datos lista. El orden no importa (cada una responde solo a sus /api/<recurso>).
-const PANEL = [manejarUsuarios, manejarEstadisticas, manejarConsultas, manejarReservas, manejarContenido, manejarEquipo, manejarMedios, manejarGoogle, manejarTraducciones, manejarAutores, manejarClaude, manejarIA, manejarClientes];
+const PANEL = [manejarUsuarios, manejarEstadisticas, manejarConsultas, manejarReservas, manejarContenido, manejarEquipo, manejarMedios, manejarGoogle, manejarTraducciones, manejarAutores, manejarClaude, manejarIA, manejarClientes, manejarSistema];
 // Rol "fotos": solo sube fotos de clientes. Fuera de esto (y de /api/me y /api/logout) no ve ni toca nada del panel.
 const SOLO_FOTOS = new Set(["clientes", "upload"]);
 

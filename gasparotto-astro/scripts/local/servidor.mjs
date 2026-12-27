@@ -25,6 +25,7 @@ await add({title:"Palacio Tango",category:"show-de-tango",price:"R$ 180",excerpt
 await add({title:"Colonia del Sacramento",category:"uruguay",price:"R$ 485",excerpt:"Uruguai."});
 await add({title:"Pacote Clássico",category:"paseos",price:"R$ 1",excerpt:"City Tour e tango.",meta:{kind:"paquete",parts:["city-tour-classico","palacio-tango"],plan:[["city-tour-classico",1,"",""],["palacio-tango",2,"","Só show"]],pmode:"fijo",auto:1,disc:5}});
 await add({title:"Señor Tango 2x1",category:"show-de-tango",price:"R$ 200",excerpt:"2x1",meta:{kind:"servicio",qty:[[2,"R$ 200"],[4,"R$ 400"]]}});
+await add({title:"Transfer AEP",accepts_children:1,category:"paseos",price:"R$ 145",excerpt:"Valor total, até 4 pessoas",meta:{kind:"servicio",qty:[[1,"R$ 145"],[2,"R$ 145"],[3,"R$ 145"],[4,"R$ 145"]]}});
 await add({title:"Transfer sob consulta",category:"paseos",price:"R$ 145",excerpt:"x"},null);
 await call("PUT","pay-config",{fx:{on:true,margin:0}}); console.log("fx",JSON.stringify(await call("GET","fx")), db.prepare("SELECT slug,price FROM packages").all().map(x=>x.slug+" "+x.price).join(", "));
 const T={css:"text/css",js:"text/javascript",webp:"image/webp",png:"image/png",svg:"image/svg+xml"};

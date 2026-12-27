@@ -547,6 +547,13 @@
           if (BU.disc) rows.push(["d", L.bdDisc.replace("{p}", BU.disc), "\u2212" + m(BU.sum - unit)]);
           rows.push(["s", L.bdPer, m(unit)]);
         }
+        // Precio por cantidad (transfer con valor total, 2x1…): un solo renglón con lo que vale para ese grupo. Multiplicar por persona daba un número distinto del total.
+        var qt = qtyNow();
+        if (qt && qt[n] != null) {
+          var qa = kidsOn ? Math.round(Number(adEl.value)) || 0 : 0, qc = kidsOn ? Math.round(Number(chEl.value)) || 0 : 0;
+          rows.push(["p", kidsOn ? qa + " " + (qa === 1 ? L.adultOne : L.adultMany) + (qc ? " + " + qc + " " + (qc === 1 ? L.childOne : L.childMany) : "") : n + " " + (n === 1 ? L.person : L.people), m(qt[n])]);
+          return rows;
+        }
         if (!kidsOn) { rows.push(["p", n + " " + (n === 1 ? L.person : L.people) + " \u00d7 " + m(unit), m(unit * n)]); return rows; }
         var a = Math.round(Number(adEl.value)) || 0, c = Math.round(Number(chEl.value)) || 0, ag = getAges(), by = {}, order = [];
         rows.push(["p", a + " " + (a === 1 ? L.adultOne : L.adultMany) + " \u00d7 " + m(unit), m(unit * a)]);

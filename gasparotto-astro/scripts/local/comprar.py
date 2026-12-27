@@ -27,6 +27,10 @@ with sync_playwright() as p:
         x.click("[data-next-step]"); x.wait_for_timeout(400); print("   sin completar -> paso2:",x.is_visible("[data-step='2']"), "tot", x.locator("[data-ft-total]").first.inner_text() if x.locator("[data-ft-total]").count() else None)
         if x.locator("[data-time]").count(): x.locator("[data-time]:visible").first.click(); x.click("[data-next-step]"); x.wait_for_timeout(300); print("   con horario -> paso2:",x.is_visible("[data-step='2']"))
         elif x.locator("[data-itt]").count(): x.select_option("[data-itt]",index=1); x.click("[data-next-step]"); x.wait_for_timeout(300); print("   con itinerario -> paso2:",x.is_visible("[data-step='2']"))
+    # Precio por cantidad (transfer con valor total): el desglose tiene que decir lo mismo que el total, no multiplicar por persona.
+    t=page(390,844,True); t.goto(O+"/paquetes/transfer-aep/"); t.wait_for_timeout(1300); t.click(".gvh-buy [data-qday] >> nth=0"); t.wait_for_timeout(500)
+    br=t.inner_text("[data-sum-break]") if t.is_visible("[data-sum-break]") else t.evaluate("document.querySelector('[data-sum-break]').textContent"); tot=t.evaluate("document.querySelector('[data-sum-total]').textContent")
+    print("transfer: desglose coincide con el total:", tot in br and "290" not in br, tot)
     e=page(390,844,True); g("/__c?c=BR"); e.goto(O+"/paquetes/city-tour-classico/"); e.wait_for_timeout(1300); e.click(".gvh-buy [data-qday] >> nth=0"); e.wait_for_timeout(400); e.click("[data-next-step]"); e.wait_for_timeout(300); print("BR:",e.is_checked("input[value=pix]"),e.inner_text("[data-submit-l]"),e.inner_text("[data-step='2'] [data-ft-total]"))
 
 print("capturas en", D)

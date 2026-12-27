@@ -78,3 +78,33 @@ for (const [u, one, din, ret] of [["", "Somente show", "Com jantar", "Traslado d
 assert.ok(!(await page("/paquetes/")).h.includes("Ceia passada") && !(await page("/servicios/")).h.includes("Ceia passada"));
 assert.match((await page("/paquetes/categoria/show-de-tango/")).h, /content="Compare 2 shows/, "un evento no cuenta en '2 opções a partir de'");
 console.log("✓ vitrina de tango: opciones leídas del panel, idiomas y eventos con fecha");
+
+// 6) Moneda: "$" son pesos argentinos (antes se informaban como reales a Google y al cobro) y los destinos en pesos tienen su página
+const { priceCurrency } = await import("../functions/lib/seo.js"), { precio } = await import("../functions/lib/ficha.js"), { canPayPix } = await import("../functions/lib/pix.js");
+for (const [t, c] of [["$ 217.000", "ARS"], ["AR$ 70.000", "ARS"], ["R$ 150", "BRL"], ["r$ 150", "BRL"], ["US$ 90", "USD"], ["U$S 90", "USD"], ["205", "BRL"], ["", "BRL"]]) assert.equal(priceCurrency({ PRICE_CURRENCY: "BRL" }, t), c, t);
+assert.equal(precio("$ 70.000"), "AR$ 70.000"); assert.equal(precio("R$150"), "R$ 150"); assert.equal(precio("US$ 90"), "US$ 90"); assert.equal(precio("AR$ 5"), "AR$ 5");
+assert.equal(canPayPix({ MP_ACCESS_TOKEN: "x" }, { currency: priceCurrency({}, "$ 217.000"), total: 21700000 }), false, "un precio en pesos no se cobra con Pix");
+const RE = new RegExp((await import("node:fs")).readFileSync(new URL("../public/assets/moneda.js", import.meta.url), "utf8").match(/var RE = \/(.+)\/g;/)[1], "g");
+assert.equal("AR$ 151.000 e R$ 150".replace(RE, "X"), "AR$ 151.000 e X", "el conversor no toma los pesos por reales");
+for (const [slug, label, title, price] of [["puerto-iguazu", "Puerto Iguazu", "Cataratas do Iguaçu – Lado Argentino e Gran Aventura", "$ 70.000"], ["foz-do-iguacu", "Foz do Iguacu", "Cataratas Argentinas – Saída de Foz", "$ 81.000"], ["el-calafate", "El Calafate", "Glaciar Perito Moreno", "$ 217.000"]]) {
+  const c = await call("POST", "categories", { kind: "packages", label }); assert.equal(c.slug ?? c.d?.slug ?? c.j?.slug ?? slug, slug);
+  await call("POST", "packages", { title, category: slug, price, published: 1, content: "<p>x</p>", price_old: "", meta: '{"kind":"servicio"}', image: "https://fotos.test/a.jpg" });
+  for (const u of ["", "/es", "/en"]) {
+    const g = await page(`${u}/paquetes/categoria/${slug}/`), txt = g.h.replace(/<script[\s\S]*?<\/script>|<[^>]+>/g, " ");
+    assert.ok(g.h.includes("AR$ " + price.slice(2)), slug + u + " en pesos"); assert.ok(!/(?<![A-Z])R\$ (70|81|217)/.test(txt), slug + u + " no dice reales");
+    assert.ok(g.h.includes('"FAQPage"') && /content="https:\/\/fotos\.test\/a\.jpg"/.test(g.h)); assert.ok(txt.split(/\s+/).length > 230, slug + u + " con contenido");
+    const T0 = g.h.match(/<title>([^<]+)/)[1], D0 = g.h.match(/name="description" content="([^"]+)/)[1]; assert.ok(T0.length <= 62, T0); assert.ok(D0.length >= 70 && D0.length <= 160, D0.length + " " + D0);
+  }
+}
+const h0 = (await page("/paquetes/categoria/show-de-tango/")).h; assert.match(h0, /og:image" content="[^"]*og-tango\.jpg/); assert.match(h0, /<!--email_off--><main/);
+console.log("✓ moneda en pesos, páginas de Iguazú, Foz y El Calafate, y foto al compartir");
+
+// 7) Aviso a Bing: solo desde el sitio real, solo páginas de contenido, y la clave coincide con su archivo
+const { avisarBuscadores, INDEXNOW_KEY } = await import("../functions/lib/indexnow.js"), f0 = globalThis.fetch; let sent = [];
+assert.equal((await import("node:fs")).readFileSync(new URL(`../public/${INDEXNOW_KEY}.txt`, import.meta.url), "utf8"), INDEXNOW_KEY);
+globalThis.fetch = async (u, o) => { sent.push([String(u), JSON.parse(o.body)]); return new Response("", { status: 202 }); };
+const E1 = { SITE_URL: "https://sitio.test" };
+assert.equal(await avisarBuscadores(E1, "https://abc.pages.dev", ["/blog/a/"]), false); assert.equal(await avisarBuscadores(E1, "https://sitio.test", ["/admin/", "/blog/"]), false); assert.equal(sent.length, 0);
+assert.equal(await avisarBuscadores(E1, "https://sitio.test", ["/blog/a/", "/blog/a/", "/paquetes/b/"]), true); assert.deepEqual(sent[0][1].urlList, ["https://sitio.test/blog/a/", "https://sitio.test/paquetes/b/"]);
+globalThis.fetch = async () => { throw new Error("caído"); }; assert.equal(await avisarBuscadores(E1, "https://sitio.test", ["/blog/a/"]), false, "si falla no rompe el guardado"); globalThis.fetch = f0;
+console.log("✓ aviso instantáneo a Bing");

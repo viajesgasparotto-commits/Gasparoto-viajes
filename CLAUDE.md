@@ -17,7 +17,7 @@ Astro (páginas fijas) + Cloudflare Pages Functions + D1 (base) + R2 (fotos) + T
 - `npm ci` una vez (genera también CSS y versiones de archivos).
 - `npm test`: lint y todas las pruebas `test:*`. `npm test -- ia pix`: solo las que contienen esos nombres. Una prueba nueva entra sola al agregarla a `package.json`.
 - `npm run build`; `npm run lint`.
-- `npm run deploy`: compila y publica **en producción**. Necesita la sesión de Wrangler, que está en el Codespace del dueño. Subir a `main` no publica nada.
+- `npm run deploy`: compila y publica **en producción**. Necesita la sesión de Wrangler, que está en el Codespace del dueño. Subir a `main` no publica nada. Para publicar otra rama: `npm run build && npx wrangler pages deploy dist --branch main` (sin `--branch main` queda solo como vista previa).
 - Prueba local de la compra y comparación de páginas: `scripts/local/LEEME.md`.
 
 ## Mapa del código
@@ -41,7 +41,7 @@ Astro (páginas fijas) + Cloudflare Pages Functions + D1 (base) + R2 (fotos) + T
 - **HTML compartido**: la página guardada es la misma para todos. Nada propio del visitante (país, moneda) en el servidor; eso va en el navegador.
 - **Primera pantalla**: nada de lo que se ve al entrar puede depender de que cargue el JavaScript (`data-fx="hero"` solo se desliza, con CSS). La foto principal se pide por adelantado con los mismos tamaños que el `<img>`.
 - **Versiones de archivos**: usar `asset("archivo.js")`; la versión se calcula sola.
-- **Moneda**: los precios se cargan en reales. La web en portugués arranca siempre en reales. Hay un solo intérprete de precios: `priceCents`.
+- **Moneda**: los precios se cargan en reales ("R$"). "$" o "AR$" son pesos argentinos: no se cobran con Pix. La web en portugués arranca siempre en reales. Hay un solo intérprete de precios: `priceCents`.
 - **Precio total o por persona**: `unitLabel` lo resuelve; no escribir "por pessoa" a mano en una tarjeta.
 - **Mercado Pago y Pix**: al confirmar un pago se verifica monto y reserva contra el proveedor. No aflojar esas comprobaciones.
 - **Avisos de pago**: si el proveedor no contesta al verificar (`retry`), se responde 503 para que repita el aviso; nunca "recibido". `conciliarPix` (cron) busca los Pix cuyo aviso se perdió.
@@ -50,6 +50,12 @@ Astro (páginas fijas) + Cloudflare Pages Functions + D1 (base) + R2 (fotos) + T
 - **Mensajes de WhatsApp**: Meta puede repetir un aviso; `guardarMensaje` devuelve 0 si ya estaba.
 - No inventar horarios, precios ni lo que incluye un producto: sale del panel o se pregunta.
 - Después de publicar, recorrer el sitemap en vivo y confirmar que todo responda 200.
+
+## Orden de versiones
+- `main` es siempre lo que está en la web. Trabajar en una rama, publicar desde ella con el sí del dueño y recién entonces pasarla a `main`.
+- Antes de publicar, mirar qué hay en producción (`npx wrangler pages deployment list`): suele haber más de una sesión trabajando. Si no coincide con la base de tu rama, juntar primero.
+- Mercado Pago (API de Orders) está en `claude/mercado-pago-orders`, sin publicar por pedido del dueño. `main` lo tuvo y lo sacó: al retomarlo hay que volver a aplicar 646578d (un merge solo no lo trae).
+- GitHub corre `npm test` y la compilación con cada cambio (`.github/workflows/pruebas.yml`). En rojo no se publica.
 
 ## Volver atrás
 Ramas `respaldo-2026-12-26` (antes de los cambios de reserva) y `publicado-2026-12-26`.

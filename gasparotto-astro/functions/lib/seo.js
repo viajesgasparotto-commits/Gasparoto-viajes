@@ -29,13 +29,15 @@ export const isProdHost = (env, url) => {
   try { return !!env.SITE_URL && new URL(siteUrl(env)).host === url.host; } catch { return false; }
 };
 
-// Moneda para el JSON-LD: se deduce del texto del precio; si es ambiguo ("$ 100") usa PRICE_CURRENCY (ej. ARS); por defecto BRL.
+// Moneda de un precio escrito en el panel (la usan Google, el catálogo de Meta y el cobro): "R$" reales, "US$" dólares, "$" o "AR$" pesos argentinos.
+// Un número sin símbolo usa PRICE_CURRENCY (por defecto BRL). Antes "$ 217.000" se informaba como reales.
 export function priceCurrency(env, text) {
   const t = String(text || "");
   if (/AR\$|\bARS\b/i.test(t)) return "ARS";
   if (/US\$|U\$S|\bUSD\b/i.test(t)) return "USD";
   if (/€|\bEUR\b/i.test(t)) return "EUR";
   if (/R\$|\bBRL\b/i.test(t)) return "BRL";
+  if (/(^|[^A-Za-z$])\$/.test(t)) return "ARS";
   const c = String((env && env.PRICE_CURRENCY) || "").trim().toUpperCase();
   return /^[A-Z]{3}$/.test(c) ? c : "BRL";
 }

@@ -95,7 +95,7 @@ assert.deepEqual([...h.matchAll(/<meta property="og:image" content="([^"]*)"/g)]
 console.log("✓ sin foto principal, la vista previa usa la primera foto de la galería");
 
 h = await page("nada");
-assert.match(h, /og:image" content="[^"]*logo/, "sin fotos queda el logo como último recurso");
+assert.match(h, /og:image" content="[^"]*og-buenos-aires\.jpg/, "sin fotos queda el logo como último recurso");
 console.log("✓ sin fotos, queda el logo");
 
 // 4) Foto principal + galería: la principal va primero, sin repetir, y el alt de la principal es el suyo.

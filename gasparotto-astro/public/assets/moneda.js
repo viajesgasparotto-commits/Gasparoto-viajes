@@ -6,7 +6,7 @@
   "use strict";
   var KEY = "gv_fx", PICK = "gv_cur", TTL = 30 * 60e3;
   var G = window.__GV || {}, LOC = G.lang === "es" ? "es-AR" : G.lang === "en" ? "en-US" : "pt-BR";
-  var RE = /R\$\s?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)/g;
+  var RE = /(?<![A-Za-z])R\$\s?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)/g;
   var SKIP = "script,style,textarea,input,select,option,form,[data-pay],[data-psheet],[data-fx-skip],.gv-fx";
   var FX = null, CUR = "BRL", busy = false;
 

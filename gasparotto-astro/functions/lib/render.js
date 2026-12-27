@@ -87,7 +87,8 @@ export function renderPage(_shell, m) {
   if (m.desc && m.desc.length > 160) m = { ...m, desc: clip(m.desc, 158) }; // Google corta las descripciones largas a mitad de frase
   const env = m.env || E, t = tr(env), lang = langOf(env), site = siteUrl(env);
   const canonical = m.canonical || site + "/";
-  const img = m.image || absUrl(env, LOGO);
+  // Sin foto propia (portada, listados, contacto): una foto de Buenos Aires invita más a tocar el enlace que el logo. Otra marca sigue con su logo.
+  const img = m.image || absUrl(env, LOGO === "/assets/logo.png" ? "/assets/og-buenos-aires.jpg" : LOGO);
   // Vista previa al compartir: varias fotos del paquete (m.images); si no hay ninguna, la imagen de siempre (y el logo como último recurso).
   const shareImgs = Array.isArray(m.images) && m.images.length ? m.images : (img ? [img] : []);
   const ld = m.ld || "";
@@ -98,7 +99,7 @@ export function renderPage(_shell, m) {
 <link rel="icon" href="${esc(LOGO)}"><link rel="stylesheet" href="${asset("tw.css")}"><link rel="alternate" type="application/rss+xml" title="${esc(BRAND)} · Blog" href="/blog/feed.xml"><script>${FX_BOOT}</script>${ld}</head>
 <body><a href="#contenido" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[99] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow-soft"><span class="font-bold text-primary">${t.skip}</span></a>
 ${siteHeader(t)}
-<main id="contenido">${m.body}</main>
+<!--email_off--><main id="contenido">${m.body}</main><!--/email_off-->
 ${siteFooter(t, lang)}
 <script defer src="${asset("fx.js")}"></script></body></html>`;
 }

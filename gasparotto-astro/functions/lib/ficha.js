@@ -22,7 +22,8 @@ export function normTimes(raw) {
 
 // Guardado: normaliza lo que manda el panel (nunca confiar en el JSON recibido).
 // Precio escrito a mano: "R 150", "R$150", "r$ 150" → "R$ 150" (la moneda de Brasil lleva "$"; sin él el cliente lee mal el precio).
-export const precio = (s) => String(s ?? "").trim().replace(/^R\s*\$?\s*(?=\d)/i, "R$ ");
+// "$ 70.000" (pesos) se guarda como "AR$ 70.000": para un brasileño "$" solo se confunde con reales o dólares.
+export const precio = (s) => String(s ?? "").trim().replace(/^R\s*\$?\s*(?=\d)/i, "R$ ").replace(/^\$\s*(?=\d)/, "AR$ ");
 
 // Número de un precio escrito a mano ("R$ 1.250,50", "R$ 150", "150.00"): toma el PRIMER número del texto, igual que parsePrice (seo.js),
 // que es con lo que se cobra. Antes la tabla por cantidad y Gaspi juntaban todos los dígitos ("R$ 300 (R$ 150 cada)" daba 300150).

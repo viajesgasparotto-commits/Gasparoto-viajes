@@ -114,11 +114,14 @@ async function staticPage(env, url, name, status = 200, extra = (b) => b) {
   return html(renderPage("", { env, title: meta.title || BRAND, desc: meta.description || "", body: src, canonical: status === 200 ? siteUrl(env) + path : undefined, ld }), status, env);
 }
 
-function listPage(env, title, desc, path, body, kind, ldObj, robots) {
+function listPage(env, title, desc, path, body, kind, ldObj, robots, image) {
   const canonical = siteUrl(env) + path;
   const ld = ldScript(ldObj || { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: tr(env).pk, item: canonical }] });
-  return html(renderPage("", { env, title: pageTitle(title), desc, body, canonical, ld, robots }), 200, env);
+  return html(renderPage("", { env, title: pageTitle(title), desc, body, canonical, ld, robots, image: image ? absUrl(env, image) : undefined }), 200, env);
 }
+
+// Foto al compartir una categoría (las que no están usan la de su primer producto).
+const SHARE = { "show-de-tango": "/assets/og-tango.jpg", paseos: "/assets/og-delta.jpg", "city-tour": "/assets/og-buenos-aires.jpg" };
 
 // RSS del blog: las 30 entradas más recientes (los lectores de feeds y algunos buscadores lo usan para descubrir contenido nuevo).
 // Enrutado por idioma. Portugués = raíz. Español (/es/) e inglés (/en/): páginas fijas y listados (trFixedPage) más las fichas y notas traducidas.
@@ -332,7 +335,7 @@ async function handlePt(ctx) {
       if (P) {
         const bySlug = P.posts.length ? new Map((await postIndex(env)).map((x) => [x.slug, x])) : new Map();
         const posts = P.posts.map((s) => bySlug.get(s)).filter(Boolean);
-        return listPage(env, P.title, P.desc, path, listShell(P.h1, P.lead, (c.slug === "show-de-tango" ? pkgChips(c.slug, path) + vitrine(list, new Map(found.map((x) => [x.id, x])), L) : cardsOf("")) + landingBody(P, list, posts), true), undefined, landingLd(env, P, list, path, L.lang));
+        return listPage(env, P.title, P.desc, path, listShell(P.h1, P.lead, (c.slug === "show-de-tango" ? pkgChips(c.slug, path) + vitrine(list, new Map(found.map((x) => [x.id, x])), L) : cardsOf("")) + landingBody(P, list, posts), true), undefined, landingLd(env, P, list, path, L.lang), undefined, SHARE[c.slug] || (list.find((x) => x.image) || {}).image);
       }
       // Categoría sin descripción propia: título y descripción armados con lo que hay publicado (antes repetían "Paseos | Gasparotto Viajes").
       // Una categoría vacía no se indexa (Google la toma como página vacía) pero sigue funcionando para quien llega por un enlace.
@@ -342,7 +345,7 @@ async function handlePt(ctx) {
         : { title: pick(L.lang, "Passeios em Buenos Aires: tours, tango e pacotes", "Paseos en Buenos Aires: tours, tango y paquetes", "Things to do in Buenos Aires: tours, tango, day trips"), desc: pick(L.lang, `Todos os passeios da ${BRAND} em Buenos Aires: city tour, shows de tango, Tigre, Colonia e traslados. Preços por pessoa e reserva online.`, `Todos los paseos de ${BRAND} en Buenos Aires: city tour, shows de tango, Tigre, Colonia y traslados. Precios por persona y reserva online.`, `All ${BRAND} tours in Buenos Aires: city tour, tango shows, Tigre, Colonia and transfers. Per-person prices and online booking.`), lead: pick(L.lang, "City tour, shows de tango, Delta do Tigre, Colonia e traslados, com preço por pessoa e reserva online.", "City tour, shows de tango, Delta del Tigre, Colonia y traslados, con precio por persona y reserva online.", "City tours, tango shows, the Tigre Delta, Colonia and transfers, with per-person prices and online booking.") };
       const catTitle = c && !tipo && !subOn ? pick(L.lang, `${label}: preços e reserva online`, `${label}: precios y reserva online`, `${label}: prices and online booking`) : allText.title;
       const catDesc = c?.description || (c && list.length ? clip(pick(L.lang, `${label} com a ${BRAND}: ${list.length} opções com preço por pessoa e reserva online. ${names}.`, `${label} con ${BRAND}: ${list.length} opciones con precio por persona y reserva online. ${names}.`, `${label} with ${BRAND}: ${list.length} options with per-person prices and online booking. ${names}.`), 158) : allText.desc);
-      return listPage(env, catTitle, catDesc, path, listShell(label, c?.description || (c ? "" : allText.lead), cardsOf(filterBar(list.length, L.lang)) + (c && !tipo ? compareTable(list, L) : "")), undefined, undefined, c && !every.length ? "noindex,follow" : undefined);
+      return listPage(env, catTitle, catDesc, path, listShell(label, c?.description || (c ? "" : allText.lead), cardsOf(filterBar(list.length, L.lang)) + (c && !tipo ? compareTable(list, L) : "")), undefined, undefined, c && !every.length ? "noindex,follow" : undefined, c ? (list.find((x) => x.image) || {}).image : "");
     }
     // Buscador del blog: /blog/buscar/?q=… (no se indexa y no entra al caché de páginas, que no distingue el ?q=).
     if (path === "/blog/buscar/") {

@@ -58,8 +58,8 @@ function issues(k,r){const o=[],add=(l,m)=>o.push({l,m});
   if(t.length>62)add('warn',`Título de Google largo (${t.length}/60): se corta`);
   if(!d)add('bad','Sin descripción para Google');else if(d.length<70)add('warn',`Descripción corta (${d.length}/70–160)`);else if(d.length>160)add('warn',`Descripción larga (${d.length}/160)`);
   if(!r.image)add('warn','Sin imagen');else if(!r.image_alt)add('warn','Imagen sin texto alternativo');
-  if(k==='posts'&&body.length<300)add('warn','Contenido muy corto (menos de 300 caracteres)');
-  if(k==='packages'&&!body&&!strip(r.excerpt))add('warn','Sin descripción del paquete');
+  if(k==='posts'&&r.content!==undefined&&body.length<300)add('warn','Contenido muy corto (menos de 300 caracteres)');
+  if(k==='packages'&&r.content!==undefined&&!body&&!strip(r.excerpt))add('warn','Sin descripción del paquete');
   if(k==='packages'&&!r.price)add('warn','Sin precio (no se publica oferta en Google)');
   if((r.slug||'').length>60)add('warn','Dirección web larga');
   return o}

@@ -16,6 +16,7 @@ import { purge } from "./edge.js";
 import { stripTags } from "./seo.js";
 import { avisosDe, buscarFotos, listarEntradas, reemplazarTexto, revisarEntradas, state } from "./mcp-blog.js";
 import { logActivity, parseLinks } from "./activity.js";
+import { avisarBuscadores } from "./indexnow.js";
 import { PKG_TOOLS, PKG_GUIDE, callPkgTool } from "./mcp-paquetes.js";
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -252,6 +253,7 @@ async function callTool(name, a, { env, key, user, origin }) {
     const id = r.j.id || prev?.id, p = await db.prepare("SELECT id, slug, title, published, publish_date FROM posts WHERE id=?").bind(id).first();
     await logActivity(db, { id: user.id, name: user.name }, create ? "creó" : "editó", "entrada", id, p.title, `vía Claude (${key.name})${p.published ? (ver ? " · nota publicada, copia previa #" + ver : "") : " · borrador"}`).catch(() => {});
     await purge(origin, ["/blog/", `/blog/${p.slug}/`, ...(prev && prev.slug !== p.slug ? [`/blog/${prev.slug}/`] : [])]).catch(() => {});
+    if (p.published) await avisarBuscadores(env, origin, [`/blog/${p.slug}/`]);
     const st = state(p), av = await avisosDe(db, id, site).catch(() => ({ importantes: [], mejoras: [] })), nAv = av.importantes.length + av.mejoras.length;
     return ok({ id, titulo: p.title, estado: st, direccion: `${site}/blog/${p.slug}/`, editar_en_el_panel: editLink(id), ...(ver ? { version_anterior: ver } : {}), ...(nAv ? { avisos: av } : {}) },
       `${create ? "Nota creada" : "Nota actualizada"} (#${id}, ${st}): “${p.title}”.\n${st === "borrador" ? "Es un borrador: no se ve en el sitio hasta que se publique desde el panel → Blog." : `Dirección: ${site}/blog/${p.slug}/`}${ver ? `\nSe guardó una copia de la versión anterior (versión ${ver}): para deshacer, blog_restaurar_version con id ${id} y version ${ver}.` : ""}\nPanel: ${editLink(id)}${av.importantes.length ? `\nPara corregir:\n· ${av.importantes.join("\n· ")}` : ""}${av.mejoras.length ? `\nPara mejorar:\n· ${av.mejoras.join("\n· ")}` : ""}`);

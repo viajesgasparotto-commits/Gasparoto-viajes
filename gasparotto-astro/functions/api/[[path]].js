@@ -3,6 +3,7 @@
 import { handle } from "../lib/api/router.js";
 import { logActivity } from "../lib/activity.js";
 import { purge } from "../lib/edge.js";
+import { avisarBuscadores } from "../lib/indexnow.js";
 import { anotarError } from "../lib/errores.js";
 
 // ---------- Historial: cada cambio hecho desde el panel queda registrado con quién lo hizo ----------
@@ -21,6 +22,7 @@ export async function onRequest(ctx) {
   if (PURGE.has(res0) && m !== "GET" && m !== "HEAD" && r.status < 300) {
     const j = await r.clone().json().catch(() => ({}));
     await purge(new URL(ctx.request.url).origin, ["/blog/", "/paquetes/", "/servicios/", ...(res0 === "clientes" ? ["/"] : []), ...(typeof j?.url === "string" ? [j.url] : [])]);
+    if (typeof j?.url === "string" && (body?.published ?? 1) && m !== "DELETE") { const job = avisarBuscadores(ctx.env, new URL(ctx.request.url).origin, [j.url]); if (ctx.waitUntil) ctx.waitUntil(job); }
   }
   if (loggable && ctx.actor && ctx.env.DB && r.status < 300) {
     const a = ctx.act || {};

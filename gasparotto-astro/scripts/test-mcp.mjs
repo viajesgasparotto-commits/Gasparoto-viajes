@@ -66,7 +66,7 @@ assert.ok(/SOLO borradores/.test(r.j.result.instructions), "explica el permiso d
 r = await mcp(url, "initialize", { protocolVersion: "1999-01-01" }); assert.equal(r.j.result.protocolVersion, "2025-06-18", "versión desconocida → la soportada");
 r = await mcp(url, "notifications/initialized", null, { note: true }); assert.equal(r.status, 202);
 r = await mcp(url, "tools/list"); const names = r.j.result.tools.map((t) => t.name);
-assert.deepEqual(names, ["blog_listar_categorias", "blog_listar_entradas", "blog_ver_entrada", "blog_crear_entrada", "blog_editar_entrada", "blog_versiones_entrada", "blog_restaurar_version", "blog_subir_imagen", "sitio_listar_paquetes", "paquetes_listar_categorias", "paquetes_listar", "paquete_ver", "paquete_crear", "paquete_editar"]);
+assert.deepEqual(names, ["blog_listar_categorias", "blog_listar_entradas", "blog_ver_entrada", "blog_crear_entrada", "blog_editar_entrada", "blog_reemplazar_texto", "blog_revisar_entradas", "blog_versiones_entrada", "blog_restaurar_version", "blog_buscar_fotos", "blog_subir_imagen", "sitio_listar_paquetes", "paquetes_listar_categorias", "paquetes_listar", "paquete_ver", "paquete_crear", "paquete_editar"]);
 assert.ok(!names.some((n) => /borrar|eliminar|delete/.test(n)), "no hay herramientas para borrar");
 r = await mcp(url, null, null, { http: "GET" }); assert.equal(r.status, 405);
 r = await mcp("https://x.test/mcp/gvk_" + "x".repeat(40), "tools/list", null, { ip: "10.9.9.9" }); assert.equal(r.status, 401);
@@ -165,6 +165,53 @@ t = await tool(url, "blog_subir_imagen", { url: "http://img.example/ok.png" }); 
 t = await tool(url, "blog_listar_entradas", { estado: "publicadas" });
 assert.equal(t.structuredContent.entradas.length, 2);
 console.log("✓ imágenes: solo https y solo imágenes reales; listado por estado");
+
+// 7a) Buscar, corregir y revisar notas
+{
+  const ins = (slug, title, content, extra = {}) => env.DB.prepare("INSERT INTO posts (slug,title,content,category,published,image,image_alt,seo_description) VALUES (?,?,?,?,?,?,?,?)").bind(slug, title, content, "dicas-de-viagem", extra.pub ?? 0, extra.img || "", extra.alt || "", extra.desc || "").run().then((x) => x.meta.last_row_id);
+  for (let i = 0; i < 450; i++) await ins(`serie-${i}`, `Série ${i}`, "<p>x</p>");
+  const vistos = new Set(); let desde = 0, vueltas = 0, total;
+  do { t = (await tool(url, "blog_listar_entradas", { limite: 100, desde })).structuredContent; total = t.total; t.entradas.forEach((e) => vistos.add(e.id)); desde = t.siguiente; vueltas++; } while (desde && vueltas < 20);
+  assert.equal(vistos.size, total); assert.equal(total, (await one("SELECT COUNT(*) n FROM posts")).n, "por tandas se llega a todas las notas (antes: tope de 400)");
+  t = (await tool(url, "blog_listar_entradas", { buscar: "serie 449" })).structuredContent; assert.deepEqual([t.total, t.entradas[0].titulo], [1, "Série 449"], "busca sin tildes");
+  t = await tool(url, "blog_listar_entradas", { categoria: "nada" }); assert.ok(t.isError);
+
+  await env.DB.prepare("INSERT INTO redirects (from_path,to_path) VALUES ('/blog/velha/','/blog/delta-do-tigre-guia-completo/')").run();
+  const html = '<h2>A</h2><p>O <a href="/paquetes/city-tour/">City Tour</a> (a partir de R$ 150) é ótimo, custa $& mais.</p><p><a href="/paquetes/city-tour/">Tour</a> por R$ 180,00.</p><p><a href="https://gasparottoviajes.com/blog/nao-existe/">x</a> <a href="/blog/velha/">y</a> <a href="/blog/serie-1/#a">z</a> <a href="/blog/categoria/dicas-de-viagem/">c</a> <a href="https://outro.com/blog/nada/">o</a></p>';
+  const nid = await ins("revisar-esta", "Nota para revisar", html, { pub: 1 });
+  t = (await tool(url, "blog_listar_entradas", { texto: "r$ 150" })).structuredContent; assert.deepEqual(t.entradas.map((e) => e.id), [nid]); assert.ok(/a partir de R\$ 150/.test(t.entradas[0].fragmento), t.entradas[0].fragmento);
+  const rev = async () => (await tool(url, "blog_revisar_entradas", { ids: [nid] })).structuredContent.notas[0];
+  let v = await rev(), im = v.importantes.join("|");
+  assert.ok(/dice R\$ 150 junto a “City Tour Clássico”, que hoy figura desde R\$ 180/.test(im) && !/180,00/.test(im), im);
+  assert.ok(/nao-existe\/ no existe/.test(im) && /serie-1\/ lleva a una nota sin publicar/.test(im) && /imagen principal/.test(im) && !/outro|categoria/.test(im), im);
+  assert.ok(v.mejoras.some((x) => /velha\/ cambió de dirección/.test(x)));
+  t = (await tool(url, "blog_revisar_entradas", { estado: "borradores" })).structuredContent; assert.equal(t.revisadas, 15); assert.equal(t.siguiente, 15);
+
+  const cambio = [{ buscar: "R$ 150", reemplazar: "R$ 180" }];
+  t = await tool(url, "blog_reemplazar_texto", { id: nid, cambios: cambio }); assert.ok(t.isError && /solo puede editar borradores/.test(t.content[0].text), "respeta el permiso en notas publicadas");
+  await env.DB.prepare("UPDATE posts SET published=0 WHERE id=?").bind(nid).run();
+  t = await tool(url, "blog_reemplazar_texto", { id: nid, cambios: [...cambio, { buscar: "no está", reemplazar: "" }] }); assert.ok(t.isError);
+  t = await tool(url, "blog_reemplazar_texto", { id: nid, cambios: [{ buscar: "/paquetes/city-tour/", reemplazar: "/x/" }] }); assert.ok(t.isError && /2 veces/.test(t.content[0].text));
+  assert.equal((await one("SELECT content FROM posts WHERE id=?", nid)).content, html, "si algo falla no cambia nada");
+  t = await tool(url, "blog_reemplazar_texto", { id: nid, cambios: [...cambio, { buscar: "ótimo", reemplazar: "$& $1 ótimo" }] }); assert.ok(!t.isError, JSON.stringify(t));
+  const c2 = (await one("SELECT content FROM posts WHERE id=?", nid)).content; assert.equal(c2, html.replace("R$ 150", () => "R$ 180").replace("ótimo", () => "$& $1 ótimo"));
+  assert.ok(!/Precio para revisar/.test(t.content[0].text) && /Enlace roto/.test(t.content[0].text), "al guardar avisa lo que falta");
+
+  t = await tool(url, "blog_editar_entrada", { id: nid, fuentes: [{ nombre: "Turismo BA", url: "https://turismo.buenosaires.gob.ar" }], relacionadas: [id, nid] }); assert.ok(!t.isError);
+  t = (await tool(url, "blog_ver_entrada", { id: nid })).structuredContent; assert.equal(t.fuentes[0].nombre, "Turismo BA"); assert.deepEqual(t.relacionadas, [id], "no se relaciona consigo misma");
+  await tool(url, "blog_editar_entrada", { id: nid, resumen: "Outro" }); assert.equal((await tool(url, "blog_ver_entrada", { id: nid })).structuredContent.fuentes.length, 1, "editar otra cosa no borra las fuentes");
+
+  // Con "corrige publicadas": la copia previa también guarda las fuentes y se puede deshacer
+  await env.DB.prepare("UPDATE posts SET published=1 WHERE id=?").bind(nid).run(); await call("PATCH", "claude-keys/" + kid, { perm: "corregir" }, admin);
+  t = await tool(url, "blog_reemplazar_texto", { id: nid, cambios: [{ buscar: "Tour</a> por", reemplazar: "Passeio</a> por" }] }); const vv = t.structuredContent.version_anterior; assert.ok(vv);
+  await tool(url, "blog_editar_entrada", { id: nid, fuentes: [] }); assert.equal((await tool(url, "blog_ver_entrada", { id: nid })).structuredContent.fuentes.length, 0);
+  await tool(url, "blog_restaurar_version", { id: nid, version: vv }); t = (await tool(url, "blog_ver_entrada", { id: nid })).structuredContent; assert.equal(t.fuentes.length, 1); assert.equal(t.contenido, c2);
+  await call("PATCH", "claude-keys/" + kid, { perm: "borradores" }, admin);
+
+  await ins("foto-1", "Bairro", "<p>x</p>", { img: "/media/caminito.jpg", alt: "Casas coloridas do Caminito, em La Boca" }); await ins("foto-2", "Tarde em La Boca", "<p>x</p>", { img: "/media/caminito.jpg" });
+  t = (await tool(url, "blog_buscar_fotos", { buscar: "CAMINITO" })).structuredContent; assert.deepEqual([t.total, t.fotos[0].imagen, t.fotos[0].veces_usada], [1, "/media/caminito.jpg", 2]);
+}
+console.log("✓ notas: listado completo por tandas, búsqueda en el texto, revisión de enlaces y precios, cambios puntuales, fuentes y fotos del sitio");
 
 // 7b) Paquetes y servicios: crear en borrador (precios con R$, opciones, incluye, datos), ver, editar, permisos
 t = await tool(url, "paquetes_listar_categorias");

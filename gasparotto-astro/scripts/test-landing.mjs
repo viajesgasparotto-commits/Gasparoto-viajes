@@ -56,3 +56,23 @@ r = await page(`/paquetes/${s4(0)}/`); assert.ok(!r.h.includes("total, até"), "
 r = await page("/blog/categoria/vieja/pagina/3/"); assert.equal(r.status, 404); db.prepare("INSERT INTO redirects (from_path, to_path) VALUES ('/blog/categoria/vieja/', '/blog/categoria/tips/')").run();
 r = await page("/blog/categoria/vieja/pagina/3/"); assert.equal(r.status, 301); assert.ok(r.to.endsWith("/blog/categoria/tips/"));
 console.log("✓ precio total bien rotulado, tablas sin 'Consultar' y páginas de categorías renombradas");
+
+// 5) Vitrina de tango: qué trae cada opción sale del panel; Réveillon aparte y, cuando pasa la fecha, desaparece solo
+const { variantsOf, eventDay, notPast } = await import("../functions/lib/vitrine.js");
+const V = (options, details = "", title = "x") => variantsOf({ title, price: "R$ 450", details, meta: JSON.stringify({ options }) }).map((v) => `${v.dinner ? "jantar" : "show"}/${v.drinks || "-"}/${v.transfer || "-"}`);
+assert.deepEqual(V([["Somente Show", "R$ 180", "", "Show de tango. Sem jantar, bebidas ou traslado."], ["VIP", "R$ 515", "", "Jantar de 3 pratos, champagne e bebidas à vontade, show e traslado de ida e volta."]]), ["show/-/-", "jantar/free/round"]);
+assert.deepEqual(V([["Cena Show", "R$ 290", "", "Jantar, vinho e cerveja à vontade no jantar e traslado de ida e volta."], ["Solo Show", "R$ 120", "", "Ingresso. Não inclui jantar."]]), ["jantar/meal/round", "show/-/-"]);
+assert.deepEqual(V([], "Traslado de ida e volta (região central; Palermo com custo adicional)\nJantar gourmet de 3 etapas\n2 taças de vinho ou 1 refrigerante"), ["jantar/some/center"], "bebida limitada no se anuncia como libre");
+assert.deepEqual(V([], "Jantar com menu fixo\nBebidas liberadas\nIngresso para o espetáculo"), ["jantar/free/-"], "sin traslado cargado no se promete");
+const ev = (d) => ({ meta: JSON.stringify({ facts: [["Data exclusiva", d]] }) });
+assert.equal(eventDay(ev("31/12/2026")), "2026-12-31"); assert.equal(notPast(ev("31/12/2020")), false); assert.equal(notPast(ev("31/12/2099")), true); assert.equal(notPast({ meta: "{}" }), true);
+const addEv = (title, d) => call("POST", "packages", { title, category: "show-de-tango", price: "R$ 1200", published: 1, content: "<p>x</p>", price_old: "", details: "Ceia de gala\nTraslados de retorno às 00:30", meta: JSON.stringify({ kind: "servicio", facts: [["Data exclusiva", d]] }) });
+await addEv("Ceia futura", "31/12/2099"); await addEv("Ceia passada", "31/12/2020");
+for (const [u, one, din, ret] of [["", "Somente show", "Com jantar", "Traslado de volta"], ["/es", "Solo show", "Con cena", "Traslado de regreso"], ["/en", "Show only", "With dinner", "Return transfer"]]) {
+  r = await page(u + "/paquetes/categoria/show-de-tango/");
+  assert.ok(r.h.includes(">" + one + "<") && r.h.includes(">" + din + "<") && r.h.includes(ret), "textos de la vitrina " + (u || "pt"));
+  assert.ok(r.h.includes('id="reveillon"') && r.h.includes("Ceia futura") && !r.h.includes("Ceia passada"), "evento aparte y vencido fuera " + (u || "pt"));
+}
+assert.ok(!(await page("/paquetes/")).h.includes("Ceia passada") && !(await page("/servicios/")).h.includes("Ceia passada"));
+assert.match((await page("/paquetes/categoria/show-de-tango/")).h, /content="Compare 2 shows/, "un evento no cuenta en '2 opções a partir de'");
+console.log("✓ vitrina de tango: opciones leídas del panel, idiomas y eventos con fecha");

@@ -125,6 +125,9 @@ await call("POST", "packages", { title: "Tango sem jantar", category: tango.slug
 await call("POST", "subcategories", { parent: tango.slug, label: "Vazia" }, admin);
 const lp = tango.listing || `/paquetes/categoria/${tango.slug}/`;
 h = (await page(lp)).html;
+// La página principal de tango usa la vitrina (filtros por lo que incluye cada opción); la fila de subcategorías queda en las páginas ?sub=.
+assert.ok(h.includes("data-vitrine") || h.includes("data-v="), "vitrina de tango"); assert.ok(!h.includes("data-subcats"));
+h = (await page(lp + "?sub=so-show")).html;
 assert.ok(h.includes("data-subcats") && h.includes(">Só show<") && h.includes(">Jantar show<") && !h.includes(">Vazia<"));
 h = (await page(lp + "?sub=so-show")).html;
 assert.ok(h.includes("Tango sem jantar") && !h.includes("Tango Porteño"), "?sub= filtra");

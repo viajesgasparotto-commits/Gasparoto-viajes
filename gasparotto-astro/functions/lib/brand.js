@@ -34,7 +34,7 @@ export function consentTag(env) {
   const g = GTM_RE.test(gtm) ? gtm : "", m = META_RE.test(meta) ? meta : "";
   if (!g && !m) return "";
   const p = /^(\/(?!\/)|https:\/\/)[^\s"'<>]*$/.test(priv) ? priv : "";
-  return `<script defer src="${asset("consent.js")}" data-gtm="${g}" data-meta="${m}" data-privacy="${esc(p)}"></script>`;
+  return `<script defer src="${asset("consent.js")}" data-gtm="${g}" data-meta="${m}" data-privacy="${esc(p)}"></script><script defer src="${asset("interes.js")}"></script>`;
 }
 
 // Final del <body>: configuración para conv.js (sin datos sensibles) + el script.

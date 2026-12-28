@@ -1,5 +1,5 @@
 import { privacyPage } from "./lib/privacy.js";
-import { esc, labels, pkgSection, chipsRow, destinos, listShell, CARD_GRID, waLink, kindSwitch, responsiveImgs } from "./lib/html.js";
+import { esc, labels, pkgSection, chipsRow, destinos, listShell, CARD_GRID, pkgCard, waLink, kindSwitch, responsiveImgs } from "./lib/html.js";
 import { injectTheme } from "./lib/brand.js";
 import { googleBlock, googlePhoto, placesData, googleLine } from "./lib/google.js";
 import { siteUrl, isProdHost, absUrl, clip, pageTitle, sanitizeHtml, ldScript, postLd, blogIndexLd, personLd, buildRobots, breadcrumbLd, orgLd, websiteLd, BRAND, LOGO, initBrand } from "./lib/seo.js";
@@ -22,7 +22,7 @@ import { packagePage } from "./lib/pagina-ficha.js";
 import { landing, landingBody, landingLd } from "./lib/landing.js";
 import { vitrine, notPast } from "./lib/vitrine.js";
 import { sitemap, feed, metaCatalog } from "./lib/feeds.js";
-import { rows, LIVE, relatedFor, postIndex, adjacentFor, searchPosts, PKG_CARD_COLS, relatedPkgRows, pickRelated, liveCounts, allCats, publicCats, toChips, vistaDe, subPath } from "./lib/datos-sitio.js";
+import { rows, LIVE, relatedFor, postIndex, adjacentFor, searchPosts, PKG_CARD_COLS, relatedPkgRows, pickRelated, liveCounts, allCats, publicCats, toChips, vistaDe, subPath, paraVos } from "./lib/datos-sitio.js";
 import { fixedPage as trFixedPage, translationMap, overlayPkgs, catLabel, langLinks, altsFor, langSwitch, LANG_CSS } from "./lib/sitio-es.js";
 
 const NO_CACHE = "no-cache, must-revalidate";
@@ -309,6 +309,13 @@ async function handlePt(ctx) {
     }
     // Paquetes: todos, por categoría (incluye los listados fijos de site.js) y ficha
     if (path === "/paquetes/" || SITE.listings.some((l) => l.listing === path) || /^\/paquetes\/categoria\/[^/]+\/$/.test(path)) {
+      // "Para você": solo el bloque de tarjetas, según lo que miró este visitante (lo pide interes.js). No se guarda en caché ni se indexa.
+      if (path === "/paquetes/" && url.searchParams.has("para")) {
+        const l = await paraVos(env, url.searchParams.get("para"), loc);
+        const h = pick(L.lang, "Continue de onde parou", "Seguí donde quedaste", "Pick up where you left off");
+        const sec = l.length ? `<!--LANG_SWITCH--><section data-para data-home="${esc(pick(L.lang, "Escolhidos para você", "Elegidos para vos", "Picked for you"))}" class="tw"><div class="tw-wrap"><h2 class="m-0 mb-8 font-display text-h3 font-semibold text-ink">${esc(h)}</h2><div class="tw-carril"><div><div class="${CARD_GRID}">${l.map((x, i) => pkgCard(x, wa(x), L, i)).join("").replace(/ data-fx="up" data-fx-delay="[^"]*"/g, "")}</div></div></div></div></section>` : "";
+        return new Response(sec, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "private, max-age=300", "x-robots-tag": "noindex" } });
+      }
       const c = path === "/paquetes/" ? null : cats.find((x) => x.kind === "packages" && (x.listing === path || path === `/paquetes/categoria/${x.slug}/`));
       // Categoría que ya no existe (borrada o renombrada): nunca un 404. Si el panel dejó una redirección (borrar/renombrar la crea),
       // se usa esa (301); si no, se lleva a la lista de todos los paquetes (302). Así los enlaces fijos, como los de la portada, no se rompen.

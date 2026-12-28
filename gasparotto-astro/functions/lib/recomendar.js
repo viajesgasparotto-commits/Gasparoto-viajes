@@ -79,3 +79,29 @@ export function recomendar(p, list, S = null, n = 12) {
   }
   return out;
 }
+
+// "Para você": lista = lo último que miró el visitante, del más nuevo al más viejo: "p:slug" ficha, "c:categoria/sub" página de categoría,
+// "q:texto" buscador, "b:slug" ya comprado. Devuelve hasta n productos: el último visto y otros del mismo tipo o ciudad. [] si no alcanza.
+export function interes(lista, list, S = null, n = 3) {
+  const R = SITE.reco || {}, find = (s) => list.find((x) => x.slug === s), plain = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const comprado = lista.filter((k) => k.startsWith("b:")).map((k) => find(k.slice(2))).filter(Boolean), yaTipos = new Set(comprado.map((x) => ubicar(x).tipo).filter(Boolean));
+  const puntos = new Map(), vistos = [], suma = (zona, tipo, w) => { const k = zona + "|" + tipo; puntos.set(k, (puntos.get(k) || 0) + w); };
+  let w = 1;
+  for (const k of lista) {
+    const v = k.slice(2);
+    if (k.startsWith("p:")) { const x = find(v); if (!x || eventDay(x) || comprado.includes(x)) continue; const u = ubicar(x); if (u.tipo && yaTipos.has(u.tipo)) continue; vistos.push(x); suma(u.zona, u.tipo, w); }
+    else if (k.startsWith("c:")) { const [category, subcategory = ""] = v.split("/"), u = ubicar({ category, subcategory, title: "" }); if (u.tipo && yaTipos.has(u.tipo)) continue; if (!list.some((x) => ubicar(x).zona === u.zona)) continue; suma(u.zona, u.tipo, w); }
+    else if (k.startsWith("q:")) { const t = plain(v); for (const x of list) if (t.length > 2 && plain(x.title).includes(t)) { const u = ubicar(x); if (!yaTipos.has(u.tipo)) { suma(u.zona, u.tipo, w); break; } } }
+    else continue;
+    w *= 0.75; // lo más reciente pesa más
+  }
+  if (!puntos.size) return comprado.length ? recomendar(comprado[0], list.filter((x) => !yaTipos.has(ubicar(x).tipo) && !comprado.includes(x)), S, n) : [];
+  const [zona, tipo] = [...puntos].sort((a, b) => b[1] - a[1])[0][0].split("|");
+  const val = (x) => { const u = ubicar(x), wv = puntos.get(u.zona + "|" + u.tipo) || 0; return (u.zona === zona ? 6 : -10) + (tipo && u.tipo === tipo ? 8 : 0) + 2 * wv + ((R.clasicos || {})[u.tipo] || 0) * 0.5 + 2.5 * ((S?.pop || {})[x.id] || 0) - (u.tipo === "traslados" && tipo !== "traslados" ? 5 : 0) + u.ajuste; };
+  const ultimo = vistos.find((x) => { const u = ubicar(x); return u.zona === zona && u.tipo === tipo; });
+  const otros = list.filter((x) => x !== ultimo && !comprado.includes(x) && !eventDay(x) && !yaTipos.has(ubicar(x).tipo || "-")).map((x) => [val(x), x]).filter(([v]) => v > 0).sort((a, b) => b[0] - a[0] || a[1].id - b[1].id).map((r) => r[1]);
+  // El último lugar es para algo que lo completa: quien mira tango también necesita un city tour.
+  const out = [ultimo, ...otros].filter(Boolean).slice(0, n - 1);
+  if (out.length) out.push(...recomendar(out[0], list.filter((x) => !out.includes(x) && !comprado.includes(x) && !yaTipos.has(ubicar(x).tipo || "-")), S, 1).filter((x) => x.id !== out[0].id));
+  return out.length === n ? out : [];
+}

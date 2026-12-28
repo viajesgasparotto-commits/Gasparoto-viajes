@@ -9,16 +9,17 @@
   var KEY = "gv_consent";
   var lg = document.documentElement.lang || "";
   var T = /^en/i.test(lg)
-    ? { text: "We use cookies to measure visits and improve our ads. We only turn them on if you accept.", accept: "Accept", reject: "Decline", policy: "Privacy policy", label: "Cookies" }
+    ? { text: "We use cookies to measure visits, show you tours that match what you viewed and improve our ads. We only turn them on if you accept.", accept: "Accept", reject: "Decline", policy: "Privacy policy", label: "Cookies" }
     : /^es/i.test(lg)
-    ? { text: "Usamos cookies para medir las visitas y mejorar nuestros anuncios. Solo las activamos si aceptás.", accept: "Aceptar", reject: "Rechazar", policy: "Política de privacidad", label: "Cookies" }
-    : { text: "Usamos cookies para medir as visitas e melhorar nossos anúncios. Só as ativamos se você aceitar.", accept: "Aceitar", reject: "Recusar", policy: "Política de privacidade", label: "Cookies" };
+    ? { text: "Usamos cookies para medir las visitas, mostrarte paseos parecidos a los que miraste y mejorar nuestros anuncios. Solo las activamos si aceptás.", accept: "Aceptar", reject: "Rechazar", policy: "Política de privacidad", label: "Cookies" }
+    : { text: "Usamos cookies para medir as visitas, mostrar passeios parecidos com os que você viu e melhorar nossos anúncios. Só as ativamos se você aceitar.", accept: "Aceitar", reject: "Recusar", policy: "Política de privacidade", label: "Cookies" };
 
+  // p: 1 = aceptó con el texto que menciona los paseos parecidos (interes.js no hace nada con una aceptación anterior).
   function read() {
     try { var s = JSON.parse(localStorage.getItem(KEY) || "null"); return s && s.v === 1 ? s : null; } catch (e) { return null; }
   }
   function save(ok) {
-    try { localStorage.setItem(KEY, JSON.stringify({ v: 1, a: ok ? 1 : 0, ts: Date.now() })); } catch (e) { /* sin almacenamiento: el banner vuelve a aparecer */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ v: 1, a: ok ? 1 : 0, p: ok ? 1 : 0, ts: Date.now() })); } catch (e) { /* sin almacenamiento: el banner vuelve a aparecer */ }
   }
 
   // Google Consent Mode: denegado por defecto y concedido al aceptar. GTM se carga recién después de aceptar.
@@ -82,6 +83,7 @@
       save(ok);
       if (el.remove) el.remove();
       if (ok) loadTrackers();
+      try { document.dispatchEvent(new CustomEvent("gv-consent", { detail: { ok: ok } })); } catch (x) { /* sin sugerencias personales */ }
     });
     document.body.appendChild(el);
     var first = el.querySelector ? el.querySelector(".gvc-yes") : null;

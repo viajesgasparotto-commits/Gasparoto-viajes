@@ -38,3 +38,15 @@ const S = calcular([...bk("+55 11 91111-1111", "Tango A", "Estância"), ...bk("5
 assert.ok(rec("Tango A", S).includes("Estância"), "si se compran juntos, se recomiendan juntos"); assert.ok(!JSON.stringify(S).includes("1111"), "no guarda teléfonos");
 assert.equal(rec("City Tour", calcular(bk("5511944444444", "Tango B"), []))[0], "Tango B", "del mismo tipo, sale el que más se vende");
 console.log("✓ recomendaciones: completan el viaje, no compiten y aprenden de las reservas");
+
+// "Para você": lo que miró manda; lo comprado no se repite; y el bloque sale por la web sin aceptar cualquier cosa
+const { interes } = await import("../functions/lib/recomendar.js"); const intr = (k, S2) => interes(k, L, S2).map((x) => x.title), sl = (t) => L.find((x) => x.title === t).slug;
+assert.deepEqual(intr(["p:" + sl("Tango A")]).slice(0, 2), ["Tango A", "Tango B"]); assert.deepEqual(intr(["c:show-de-tango"]).slice(0, 2).sort(), ["Tango A", "Tango B"]); assert.ok(intr(["q:tango"]).includes("Tango B"));
+assert.equal(intr(["p:" + sl("City Tour"), "p:" + sl("Tango A")])[0], "City Tour", "lo último pesa más");
+const comp = intr(["b:" + sl("Tango A"), "p:" + sl("Tango A"), "p:" + sl("Tango B")]); assert.equal(comp.length, 3); assert.ok(!comp.some((t) => /Tango/.test(t)), "ya compró tango: se ofrece otra cosa");
+assert.deepEqual(intr(["p:no-existe", "q:zzzz"]), []); assert.deepEqual(intr([]), []);
+let f1 = await page("/paquetes/?para=" + encodeURIComponent("p:tango-a,q:tango")); assert.ok(f1.includes("data-para") && f1.includes("Continue de onde parou") && f1.indexOf("Tango A") < f1.indexOf("Tango B") && !f1.includes("<head"));
+assert.ok((await page("/es/paquetes/?para=c:city-tour")).includes('href="/es/'), "en español, enlaces en español");
+assert.equal(await page("/paquetes/?para=" + encodeURIComponent("p:<script>,x:1")), "");
+console.log("✓ 'Continue de onde parou': según lo que miró, sin repetir lo comprado");
+

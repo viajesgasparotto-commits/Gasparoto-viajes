@@ -884,6 +884,7 @@
         if (b && b.j.token && b.j.id) addVoucher(b);
         if (b) fillDetail(b.j, b.d, b.pkg, L.nextPaid);
         if (afterBox) afterBox.hidden = false;
+        emit(f, "paid");
         setTrack(4, true);
         if (icsBtn && b) { icsBtn.href = icsUrl(b); icsBtn.setAttribute("download", "reserva-" + b.j.id + ".ics"); icsBtn.querySelector("span").textContent = L.icsBtn; icsBtn.hidden = false; }
         if (!restored) try { window.dataLayer = window.dataLayer || []; window.dataLayer.push({ event: "gv_booking_paid", item: b && b.pkg, value: b && b.j.total, currency: b && b.j.currency }); if (typeof window.gtag === "function" && b) window.gtag("event", "purchase", { transaction_id: String(b.j.id), value: b.j.total, currency: b.j.currency, items: [{ item_name: b.pkg }] }); if (typeof window.fbq === "function" && b) window.fbq("track", "Purchase", { content_ids: window.__GVP && window.__GVP.id ? [window.__GVP.id] : [], content_type: "product", content_name: b.pkg, value: b.j.total, currency: b.j.currency }, { eventID: "gv-" + b.j.id }); } catch (e) {}

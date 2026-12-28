@@ -4,7 +4,7 @@ import { listCategories, catPath } from "./categories.js";
 import { SITE } from "./site.js";
 import { memoize } from "./edge.js";
 import { notPast } from "./vitrine.js";
-import { recomendar, senales } from "./recomendar.js";
+import { interes, recomendar, senales } from "./recomendar.js";
 
 // Lista de filas (vacía si no hay base o falla la consulta: una página nunca se cae por esto).
 export const rows = async (env, sql, ...b) => (env.DB ? await env.DB.prepare(sql).bind(...b).all().then((r) => r.results).catch(() => []) : []);
@@ -92,6 +92,13 @@ export const PKG_CARD_COLS = "id, slug, title, excerpt, image, image_alt, meta, 
 // Todas las tarjetas publicadas se guardan 5 min (compartidas entre instancias) y el orden se arma acá: antes cada ficha recorría la tabla.
 const allPkgCards = (env) => memoize("cards", 300e3, () => env.DB.prepare(`SELECT ${PKG_CARD_COLS}, subcategory FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC`).all().then((r) => r.results || []), (v) => v.length > 0, true);
 export const relatedPkgRows = (env, p) => allPkgCards(env).then(async (list) => recomendar(p, list.filter(notPast), await senales(env, list))).catch(() => []);
+// "Para você" (public/assets/interes.js): la lista viene del navegador; se aceptan solo claves con forma conocida.
+export const paraVos = (env, txt, loc) => allPkgCards(env).then(async (all) => {
+  const list = all.filter(notPast), tr = loc(list), pt = new Map(tr.map((x, i) => [x.slug, list[i].slug]));
+  const keys = String(txt).slice(0, 600).split(",").slice(0, 10).filter((k) => /^(?:[pb]:[\w-]{1,120}|c:[\w-]{1,80}(?:\/[\w-]{1,80})?|q:[\p{L}\p{N} ]{3,30})$/u.test(k)).map((k) => (/^[pb]:/.test(k) ? k.slice(0, 2) + (pt.get(k.slice(2)) || k.slice(2)) : k));
+  const byId = new Map(tr.map((x) => [x.id, x]));
+  return keys.length ? interes(keys, list, await senales(env, list)).map((x) => byId.get(x.id)) : [];
+}).catch(() => []);
 export const pickRelated = (list, skip = []) => list.filter((x) => !skip.includes(x.slug)).slice(0, 3);
 // Cantidad de elementos publicados por categoría: en el sitio solo se muestran las categorías con contenido.
 export async function liveCounts(db) {

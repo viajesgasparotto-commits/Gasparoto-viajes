@@ -1,5 +1,5 @@
 import { privacyPage } from "./lib/privacy.js";
-import { esc, labels, pkgSection, chipsRow, listShell, CARD_GRID, waLink, kindSwitch, responsiveImgs } from "./lib/html.js";
+import { esc, labels, pkgSection, chipsRow, destinos, listShell, CARD_GRID, waLink, kindSwitch, responsiveImgs } from "./lib/html.js";
 import { injectTheme } from "./lib/brand.js";
 import { googleBlock, googlePhoto, placesData, googleLine } from "./lib/google.js";
 import { siteUrl, isProdHost, absUrl, clip, pageTitle, sanitizeHtml, ldScript, postLd, blogIndexLd, personLd, buildRobots, breadcrumbLd, orgLd, websiteLd, BRAND, LOGO, initBrand } from "./lib/seo.js";
@@ -14,6 +14,7 @@ import { restoreExpired } from "./lib/ofertas.js";
 import { CLIENTES_PATH, PHOTOS_SQL, clientesBody, clientesStrip, clientesText } from "./lib/clientes.js";
 import { ensureSchema } from "./lib/schema.js";
 import { PT, ES, EN, TRANSLATED, pick, splitLang, langPathOf, itemPath, alternateLinks, addToHead, localizeUrls } from "./lib/i18n.js";
+import { catPath } from "./lib/categories.js";
 import { itemForLang, liveTranslations } from "./lib/translations.js";
 import { mparEnabled, mparRate } from "./lib/mpar.js";
 import { fxArsRate } from "./lib/fx.js";
@@ -21,7 +22,7 @@ import { packagePage } from "./lib/pagina-ficha.js";
 import { landing, landingBody, landingLd } from "./lib/landing.js";
 import { vitrine, notPast } from "./lib/vitrine.js";
 import { sitemap, feed, metaCatalog } from "./lib/feeds.js";
-import { rows, LIVE, relatedFor, postIndex, adjacentFor, searchPosts, PKG_CARD_COLS, relatedPkgRows, pickRelated, liveCounts, allCats, publicCats, toChips } from "./lib/datos-sitio.js";
+import { rows, LIVE, relatedFor, postIndex, adjacentFor, searchPosts, PKG_CARD_COLS, relatedPkgRows, pickRelated, liveCounts, allCats, publicCats, toChips, vistaDe, subPath } from "./lib/datos-sitio.js";
 import { fixedPage as trFixedPage, translationMap, overlayPkgs, catLabel, langLinks, altsFor, langSwitch, LANG_CSS } from "./lib/sitio-es.js";
 
 const NO_CACHE = "no-cache, must-revalidate";
@@ -240,7 +241,7 @@ async function handlePt(ctx) {
   // Conteo por categoría: se guarda 60 s (recorre toda la tabla de notas; sin esto se repetía en cada visita).
   const counts = env.DB ? await liveCounts(env.DB) : new Map();
   const catMap = new Map(cats.filter((x) => x.kind === "posts").map((x) => [x.slug, x]));
-  const pkgChips = (cur, active) => chipsRow(toChips("packages", publicCats(cats, counts, "packages", cur)), active);
+  const pkgChips = (cur, active) => destinos([{ label: L.all, path: "/paquetes/" }, ...toChips("packages", publicCats(cats, counts, "packages", cur))], active, L);
 
   // Portada
   if (path === "/") {
@@ -294,10 +295,10 @@ async function handlePt(ctx) {
       const every = loc((await rows(env, "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC")).filter(notPast));
       const all = every.filter((x) => kindOf(x) !== "paquete"), hasBundles = every.some((x) => kindOf(x) === "paquete");
       const T = tr(env);
-      const svcCats = [...new Set(all.map((x) => x.category))].map((sl) => cats.find((c) => c.kind === "packages" && c.slug === sl)).filter(Boolean);
+      const has = new Set(all.map((x) => x.category)), svcCats = cats.filter((c) => c.kind === "packages" && has.has(c.slug)); // en el orden del panel
       const want = url.searchParams.get("categoria") || "", active = svcCats.some((c) => c.slug === want) ? want : "";
       const list = active ? all.filter((x) => x.category === active) : all;
-      const chips = chipsRow([{ label: L.all, path: "/servicios/" }, ...svcCats.map((c) => ({ label: c.label, path: `/servicios/?categoria=${c.slug}` }))], active ? `/servicios/?categoria=${active}` : "/servicios/");
+      const chips = destinos([{ label: L.all, path: "/servicios/" }, ...svcCats.map((c) => ({ label: c.label, path: `/servicios/?categoria=${c.slug}` }))], active ? `/servicios/?categoria=${active}` : "/servicios/", L);
       const lead = pick(L.lang, "Cada serviço é reservado separadamente, com preço próprio. Prefere tudo resolvido? Veja os pacotes.", "Cada servicio se reserva por separado, con su propio precio. ¿Preferís todo resuelto? Mirá los paquetes.", "Each service is booked separately, with its own price. Prefer everything sorted? See the packages.");
       const banner = hasBundles
         ? `<aside class="mt-16 flex flex-wrap items-center justify-between gap-5 rounded-xl bg-mist p-6 sm:p-8"><div><p class="m-0 font-display text-xl font-semibold text-ink">${pick(L.lang, "Prefere tudo resolvido?", "¿Preferís todo resuelto?", "Prefer everything sorted?")}</p><p class="m-0 mt-1 text-mute">${pick(L.lang, "Os pacotes combinam vários serviços em uma só reserva.", "Los paquetes combinan varios servicios en una sola reserva.", "Packages combine several services in a single booking.")}</p></div><a href="/paquetes/?tipo=paquete" class="tw-btn tw-btn--primary"><span>${esc(pick(L.lang, "Ver pacotes", "Ver paquetes", "See packages"))}</span></a></aside>`
@@ -316,14 +317,22 @@ async function handlePt(ctx) {
         return Response.redirect(url.origin + (rd ? rd.to_path : "/paquetes/"), rd ? 301 : 302);
       }
       if (c && c.listing && path !== c.listing) return Response.redirect(url.origin + c.listing, 301);
-      const found = (await rows(env, c ? "SELECT * FROM packages WHERE published=1 AND category=? ORDER BY featured DESC, created_at DESC, id DESC" : "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC", ...(c ? [c.slug] : []))).filter(notPast);
+      // Página de venta que ahora toma los productos de otra categoría (SITE.vistas): tango, city tour y passeios salen de Buenos Aires.
+      const V = c ? vistaDe(c.slug, counts) : null, top = V ? cats.find((x) => x.kind === "packages" && x.slug === V.category) || c : c;
+      const pre = reqLang === PT ? "" : "/" + reqLang;
+      if (V && !V.subs) return Response.redirect(url.origin + pre + `/paquetes/categoria/${V.category}/` + (V.ir ? `?sub=${V.ir}` : ""), 301);
+      const inCat = (await rows(env, c ? "SELECT * FROM packages WHERE published=1 AND category=? ORDER BY featured DESC, created_at DESC, id DESC" : "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC", ...(c ? [top.slug] : []))).filter(notPast);
+      const found = V ? inCat.filter((x) => V.subs.includes(x.subcategory)) : inCat;
       const every = loc(found);
       // ?tipo=paquete | servicio filtra el listado (los paquetes combinan varios servicios; los servicios se venden solos).
       const tipo = ["paquete", "servicio"].includes(url.searchParams.get("tipo")) ? url.searchParams.get("tipo") : "";
       // Subcategorías de la categoría (solo las que tienen algo publicado): segunda fila de botones y filtro ?sub=.
-      const subs = c ? (await rows(env, "SELECT * FROM subcategories WHERE parent=? ORDER BY sort_order, id", c.slug)).filter((sc) => every.some((x) => x.subcategory === sc.slug)).map(catL) : [];
-      const subWant = url.searchParams.get("sub") || "", subOn = subs.some((sc) => sc.slug === subWant) ? subWant : "";
-      const subChips = subs.length ? chipsRow([{ label: L.all, path }, ...subs.map((sc) => ({ label: sc.label, path: `${path}?sub=${encodeURIComponent(sc.slug)}` }))], subOn ? `${path}?sub=${encodeURIComponent(subOn)}` : path).replace('aria-label="Categorías"', `aria-label="${esc(c.label)}" data-subcats`) : "";
+      const subs = c ? (await rows(env, "SELECT * FROM subcategories WHERE parent=? ORDER BY sort_order, id", top.slug)).filter((sc) => inCat.some((x) => x.subcategory === sc.slug)).map(catL) : [];
+      const subWant = url.searchParams.get("sub") || "", subOn = !V && subs.some((sc) => sc.slug === subWant) ? subWant : "";
+      // Una subcategoría con página propia se muestra siempre en esa dirección, no en dos.
+      if (subOn && !tipo) { const to = subPath(c.slug, subOn, counts); if (!to.includes("?")) return Response.redirect(url.origin + pre + to, 302); }
+      const topPath = top ? catPath("packages", top) : path;
+      const subChips = subs.length ? chipsRow([{ label: L.all, path: topPath }, ...subs.map((sc) => ({ label: sc.label, path: subPath(top.slug, sc.slug, counts) }))], subOn ? subPath(top.slug, subOn, counts) : path).replace('aria-label="Categorías"', `aria-label="${esc(top.label)}" data-subcats`) : "";
       const byKind = tipo ? every.filter((x) => (tipo === "paquete" ? kindOf(x) === "paquete" : kindOf(x) !== "paquete")) : every;
       const list = subOn ? byKind.filter((x) => x.subcategory === subOn) : byKind;
       const kinds = new Set(every.map((x) => (kindOf(x) === "paquete" ? "paquete" : "servicio")));
@@ -331,11 +340,11 @@ async function handlePt(ctx) {
       const label = c ? c.label : tipo === "paquete" ? tr(env).pk : tr(env).all || tr(env).pk;
       // Categorías con página propia (shows de tango, city tour…): textos, tabla de precios y preguntas (functions/lib/landing.js).
       const P = c && !tipo && !subOn ? landing(c.slug, L.lang, list, new Map(found.map((x) => [x.id, x.slug]))) : null;
-      const cardsOf = (n) => `${kindSwitch(path, kinds, tipo, L)}${pkgSection(list, pkgChips(c?.slug || "", path) + subChips + n, wa, L, "")}`;
+      const cardsOf = (n) => `${kindSwitch(path, kinds, tipo, L)}${pkgSection(list, pkgChips(top?.slug || "", topPath) + subChips + n, wa, L, "")}`;
       if (P) {
         const bySlug = P.posts.length ? new Map((await postIndex(env)).map((x) => [x.slug, x])) : new Map();
         const posts = P.posts.map((s) => bySlug.get(s)).filter(Boolean);
-        return listPage(env, P.title, P.desc, path, listShell(P.h1, P.lead, (c.slug === "show-de-tango" ? pkgChips(c.slug, path) + vitrine(list, new Map(found.map((x) => [x.id, x])), L) : cardsOf("")) + landingBody(P, list, posts), true), undefined, landingLd(env, P, list, path, L.lang), undefined, SHARE[c.slug] || (list.find((x) => x.image) || {}).image);
+        return listPage(env, P.title, P.desc, path, listShell(P.h1, P.lead, (c.slug === "show-de-tango" ? pkgChips(top.slug, topPath) + (V ? subChips : "") + vitrine(list, new Map(found.map((x) => [x.id, x])), L) : cardsOf("")) + landingBody(P, list, posts), true), undefined, landingLd(env, P, list, path, L.lang), undefined, SHARE[c.slug] || (list.find((x) => x.image) || {}).image);
       }
       // Categoría sin descripción propia: título y descripción armados con lo que hay publicado (antes repetían "Paseos | Gasparotto Viajes").
       // Una categoría vacía no se indexa (Google la toma como página vacía) pero sigue funcionando para quien llega por un enlace.
@@ -404,6 +413,7 @@ async function handlePt(ctx) {
         } else if (adj) extra = { adj };
         const relPk = isPost ? null : loc(pickRelated(extra.relRows, [...extra.parts, ...extra.inBundles].map((x) => x.slug)));
         if (!isPost && trm) { extra.parts = loc(extra.parts); extra.inBundles = loc(extra.inBundles); if (extra.sub) extra.sub = catL(extra.sub); }
+        if (extra?.sub) extra.sub = { ...extra.sub, path: subPath(p.category, extra.sub.slug, counts) }; // su página de venta, si la tiene
         return itemResponse(env, reqLang, hit, table, html(render(env, stubShell(env), p, isPost ? relPosts : relPk, cat, blogPkgs, catMap, extra), 200, env));
       }
       const rd = (await rows(env, "SELECT to_path FROM redirects WHERE from_path=?", path))[0];

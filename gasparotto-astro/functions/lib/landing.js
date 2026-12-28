@@ -16,12 +16,6 @@ const T = {
   en: { price: (n) => `Prices: ${n}`, p: "Option", inc: "What's included", val: "Per person", from: "from ", ask: "Ask us", choose: "How to choose", faq: "Frequently asked questions", read: "", note: "Prices per person. Each page has a calendar with the available dates.", home: "Home", all: "Tours" },
 };
 
-// Aviso bajo la tabla de los productos cargados en pesos.
-const AR = {
-  pt: "Valores em pesos argentinos (AR$). Fale com a gente pelo WhatsApp para saber o valor em reais e confirmar a data.",
-  es: "Valores en pesos argentinos. Escribinos por WhatsApp para confirmar la fecha.",
-  en: "Prices in Argentine pesos (AR$). Message us on WhatsApp to confirm your date.",
-};
 // Opcionales: val = título de la columna de precio, note = aviso bajo la tabla.
 // h1, title, desc, lead · kind = nombre corto para la tabla · pick = [slug en portugués, texto] · faq = [pregunta, respuesta] · posts = notas del blog (solo portugués)
 const PAGES = {
@@ -212,10 +206,10 @@ const PAGES = {
         ["colonia-del-sacramento-passeio-de-meio-dia", "Meio dia: saída às 12h30 e retorno às 20h15, para quem prefere uma manhã livre em Buenos Aires e escolher onde comer."],
       ],
       faq: [
-        ["Quanto custa ir a Colonia saindo de Buenos Aires?", `Aqui, os passeios com ferry de ida e volta vão de ${d.min} a ${d.max} por pessoa, conforme inclua ou não almoço e traslado até o porto.`],
-        ["Dá para conhecer Colonia em um dia?", "Sim. O centro histórico, Patrimônio Mundial da UNESCO, é compacto e se percorre a pé. As duas opções deixam tempo livre para a Calle de los Suspiros, o farol e as praças."],
+        ["Quanto custa ir a Colonia saindo de Buenos Aires?", `Aqui, os passeios com ferry de ida e volta vão de ${d.min} a ${d.max} por pessoa, conforme inclua ou não almoço, traslado, guia ou outras visitas.`],
+        ["Dá para conhecer Colonia em um dia?", "Sim. O centro histórico, Patrimônio Mundial da UNESCO, é compacto e se percorre a pé. Dá tempo de ver a Calle de los Suspiros, o farol e as praças."],
         ["Preciso de documento?", "Sim. É uma viagem internacional: leve um documento válido para entrar no Uruguai e voltar à Argentina."],
-        ["Tem guia no passeio?", "Não. São passeios com tempo livre: você recebe as passagens e percorre a cidade no seu ritmo."],
+        ["Tem guia no passeio?", "Depende da opção. O passeio com almoço e o de meio dia são com tempo livre: você recebe as passagens e percorre a cidade no seu ritmo. Para ir com guia, veja na página de cada passeio se a visita guiada está incluída."],
       ],
       posts: ["bate-volta-colonia-del-sacramento-vale-a-pena", "como-ir-de-buenos-aires-a-colonia-del-sacramento", "tigre-ou-colonia-del-sacramento", "colonia-del-sacramento-historia-cultura-uruguaia", "documentos-para-viajar-para-argentina", "bate-volta-montevideu-saindo-de-buenos-aires"],
     }),
@@ -231,7 +225,7 @@ const PAGES = {
       faq: [
         ["¿Se puede conocer Colonia en un día?", "Sí. El casco histórico, Patrimonio Mundial de la UNESCO, es compacto y se recorre a pie."],
         ["¿Qué documento necesito?", "Es un viaje internacional: llevá un documento válido para entrar a Uruguay y volver a la Argentina."],
-        ["¿Incluye guía?", "No. Son excursiones con tiempo libre: recibís los pasajes y recorrés la ciudad a tu ritmo."],
+        ["¿Incluye guía?", "Depende de la opción. La de almuerzo y la de medio día son con tiempo libre: recibís los pasajes y recorrés la ciudad a tu ritmo. Si querés ir con guía, fijate en la página de cada excursión si la visita guiada está incluida."],
       ],
     }),
     en: () => ({
@@ -246,156 +240,19 @@ const PAGES = {
       faq: [
         ["Can I see Colonia in one day?", "Yes. The historic quarter, a UNESCO World Heritage site, is compact and easy to walk."],
         ["What documents do I need?", "This is an international trip: bring a travel document valid for entering Uruguay and returning to Argentina."],
-        ["Is there a guide?", "No. These trips include free time: you get the tickets and explore at your own pace."],
-      ],
-    }),
-  },
-  // Destinos fuera de Buenos Aires: precios en pesos argentinos. Lo que se afirma sale de la ficha de cada producto.
-  "puerto-iguazu": {
-    pt: (d) => ({
-      h1: "Cataratas do Iguaçu saindo de Puerto Iguazú", kind: "passeio às Cataratas desde Puerto Iguazú", val: "Preço", note: AR.pt,
-      title: "Cataratas do Iguaçu saindo de Puerto Iguazú",
-      desc: `Passeio ao lado argentino das Cataratas saindo de Puerto Iguazú, a partir de ${d.min}: regular ou em carro privativo, com ou sem Gran Aventura.`,
-      lead: `Conheça o lado argentino das Cataratas em passeio regular ou em carro só para o seu grupo, com ou sem a navegação Gran Aventura. A partir de ${d.min}.`,
-      pick: [["cataratas-iguacu-lado-argentino-gran-aventura", "Regular ou privativo: no regular você divide o transporte e paga por pessoa. O carro privativo tem preço total, para até 4 passageiros, e costuma compensar para famílias e grupos. A Gran Aventura é a navegação que chega perto das quedas e pode ser somada às duas modalidades."]],
-      faq: [
-        ["O ingresso do parque está incluído?", "Não. A entrada no Parque Nacional Iguazú é paga à parte, em todas as opções."],
-        ["De onde sai o passeio?", "De Puerto Iguazú, na Argentina. Se você está hospedado em Foz do Iguaçu, escolha o passeio com saída de Foz."],
-        ["O carro privativo é cobrado por pessoa?", "Não. O valor é do carro completo, de 1 a 4 passageiros. Só a Gran Aventura, quando escolhida, é somada por passageiro."],
-        ["Posso contratar só a Gran Aventura?", "Não. Aqui ela é vendida junto com o passeio ao lado argentino. A atividade depende do clima e das regras de idade, saúde e segurança do operador."],
-        ["Os preços valem para qualquer data?", "As tarifas regulares valem para passeios até 28/02/2027. Para datas posteriores, fale com a gente antes de reservar."],
-        ["O que levar?", "Calçado confortável, roupa leve, protetor solar e capa de chuva. Com a Gran Aventura você se molha: leve uma muda de roupa."],
-      ],
-      posts: ["buenos-aires-e-cataratas-do-iguacu", "documentos-para-viajar-para-argentina"],
-    }),
-    es: (d) => ({
-      h1: "Cataratas del Iguazú desde Puerto Iguazú", kind: "excursión a las Cataratas desde Puerto Iguazú", val: "Precio", note: AR.es,
-      title: "Cataratas del Iguazú desde Puerto Iguazú: precios",
-      desc: `Excursión al lado argentino de las Cataratas desde Puerto Iguazú, desde ${d.min}: regular o en auto privado, con o sin Gran Aventura.`,
-      lead: `Conocé el lado argentino de las Cataratas en excursión regular o en un auto solo para tu grupo, con o sin la navegación Gran Aventura. Desde ${d.min}.`,
-      pick: [["cataratas-iguacu-lado-argentino-gran-aventura", "Regular o privado: en la regular compartís el transporte y pagás por persona. El auto privado tiene precio total, para hasta 4 pasajeros. La Gran Aventura es la navegación que se acerca a los saltos y se puede sumar a las dos modalidades."]],
-      faq: [
-        ["¿La entrada al parque está incluida?", "No. El ingreso al Parque Nacional Iguazú se paga aparte en todas las opciones."],
-        ["¿De dónde sale?", "De Puerto Iguazú, Argentina. Si te alojás en Foz do Iguaçu, elegí la excursión con salida desde Foz."],
-        ["¿El auto privado se cobra por persona?", "No. El valor es por el auto completo, de 1 a 4 pasajeros. Solo la Gran Aventura, si la elegís, se suma por pasajero."],
-        ["¿Los precios valen para cualquier fecha?", "Las tarifas regulares valen para excursiones hasta el 28/02/2027. Para fechas posteriores, consultanos antes de reservar."],
-        ["¿Qué conviene llevar?", "Calzado cómodo, ropa liviana, protector solar y piloto. Con la Gran Aventura te mojás: llevá una muda de ropa."],
-      ],
-    }),
-    en: (d) => ({
-      h1: "Iguazu Falls tours from Puerto Iguazú", kind: "Iguazu Falls from Puerto Iguazú", val: "Price", note: AR.en,
-      title: "Iguazu Falls tours from Puerto Iguazú: prices",
-      desc: `Tour of the Argentine side of Iguazu Falls from Puerto Iguazú, from ${d.min}: shared or private car, with or without the Gran Aventura boat ride.`,
-      lead: `See the Argentine side of the falls on a shared tour or in a car just for your group, with or without the Gran Aventura boat ride. From ${d.min}.`,
-      pick: [["cataratas-iguacu-lado-argentino-gran-aventura", "Shared or private: on the shared tour you pay per person. The private car has one total price for up to 4 passengers. Gran Aventura is the boat ride that gets close to the falls, and you can add it to either."]],
-      faq: [
-        ["Is the park ticket included?", "No. Entry to Iguazú National Park is paid separately with every option."],
-        ["Where does it leave from?", "Puerto Iguazú, Argentina. If you are staying in Foz do Iguaçu, choose the tour that leaves from Foz."],
-        ["Is the private car priced per person?", "No. The price covers the whole car, for 1 to 4 passengers. Only the Gran Aventura boat ride is added per passenger."],
-        ["Are these prices valid for any date?", "Shared tour prices are valid until February 28, 2027. For later dates, ask us before booking."],
-        ["What should I bring?", "Comfortable shoes, light clothes, sunscreen and a rain jacket. You will get wet on the Gran Aventura, so pack a change of clothes."],
-      ],
-    }),
-  },
-  "foz-do-iguacu": {
-    pt: (d) => ({
-      h1: "Cataratas Argentinas saindo de Foz do Iguaçu", kind: "Cataratas Argentinas desde Foz", note: AR.pt,
-      title: "Cataratas Argentinas saindo de Foz do Iguaçu",
-      desc: `Passeio às Cataratas do lado argentino saindo de Foz do Iguaçu, a partir de ${d.min} por pessoa, com ou sem a navegação Gran Aventura.`,
-      lead: `Está em Foz? Atravesse a fronteira e conheça o lado argentino das Cataratas em passeio regular, a partir de ${d.min} por pessoa.`,
-      pick: [["cataratas-argentinas-gran-aventura-saida-foz", "Com ou sem Gran Aventura: o passeio regular visita as passarelas do lado argentino. A opção com Gran Aventura soma a navegação perto das quedas, para quem quer mais emoção e não se importa de se molhar. As duas pedem no mínimo 2 viajantes."]],
-      faq: [
-        ["O ingresso do parque está incluído?", "Não. A entrada no Parque Nacional Iguazú, na Argentina, é paga à parte."],
-        ["Preciso de documento para cruzar a fronteira?", "Sim, é uma viagem internacional. Leve um documento válido para entrar na Argentina e confira antes as exigências para a sua nacionalidade."],
-        ["Qual é o mínimo de pessoas?", "Dois viajantes por reserva."],
-        ["De onde sai o passeio?", "De Foz do Iguaçu, no Brasil. O local de embarque é confirmado com a nossa equipe."],
-        ["Até quando valem os preços?", "As tarifas publicadas valem para passeios até 28/02/2027. Para datas posteriores, consulte antes de reservar."],
-      ],
-      posts: ["buenos-aires-e-cataratas-do-iguacu", "documentos-para-viajar-para-argentina"],
-    }),
-    es: (d) => ({
-      h1: "Cataratas Argentinas desde Foz do Iguaçu", kind: "Cataratas Argentinas desde Foz", note: AR.es,
-      title: "Cataratas Argentinas desde Foz do Iguaçu: precios",
-      desc: `Excursión al lado argentino de las Cataratas con salida desde Foz do Iguaçu, desde ${d.min} por persona, con o sin la navegación Gran Aventura.`,
-      lead: `¿Estás en Foz? Cruzá la frontera y conocé el lado argentino de las Cataratas en excursión regular, desde ${d.min} por persona.`,
-      pick: [["cataratas-argentinas-gran-aventura-saida-foz", "Con o sin Gran Aventura: la excursión regular recorre las pasarelas del lado argentino. La opción con Gran Aventura suma la navegación cerca de los saltos. Las dos piden un mínimo de 2 viajeros."]],
-      faq: [
-        ["¿La entrada al parque está incluida?", "No. El ingreso al Parque Nacional Iguazú, en Argentina, se paga aparte."],
-        ["¿Necesito documento para cruzar la frontera?", "Sí, es un viaje internacional. Llevá un documento válido para entrar a la Argentina y revisá antes los requisitos de tu nacionalidad."],
-        ["¿Cuál es el mínimo de personas?", "Dos viajeros por reserva."],
-        ["¿De dónde sale?", "De Foz do Iguaçu, Brasil. El lugar de embarque lo confirma nuestro equipo. Si te alojás en Puerto Iguazú, elegí la excursión que sale de ahí."],
-        ["¿Qué conviene llevar?", "Calzado cómodo, ropa liviana y protector solar. Con la Gran Aventura te mojás: llevá una muda de ropa."],
-        ["¿Hasta cuándo valen los precios?", "Las tarifas publicadas valen para excursiones hasta el 28/02/2027. Para fechas posteriores, consultanos."],
-      ],
-    }),
-    en: (d) => ({
-      h1: "Argentine side of Iguazu Falls from Foz do Iguaçu", kind: "Argentine Falls from Foz", note: AR.en,
-      title: "Iguazu Falls, Argentine side, from Foz do Iguaçu",
-      desc: `Tour of the Argentine side of Iguazu Falls leaving from Foz do Iguaçu, from ${d.min} per person, with or without the Gran Aventura boat ride.`,
-      lead: `Staying in Foz? Cross the border and see the Argentine side of the falls on a shared tour, from ${d.min} per person.`,
-      pick: [["cataratas-argentinas-gran-aventura-saida-foz", "With or without Gran Aventura: the shared tour visits the walkways on the Argentine side. The Gran Aventura option adds a boat ride close to the falls. Both require at least 2 travelers."]],
-      faq: [
-        ["Is the park ticket included?", "No. Entry to Iguazú National Park, in Argentina, is paid separately."],
-        ["Do I need a document to cross the border?", "Yes, this is an international trip. Bring a document valid for entering Argentina and check the requirements for your nationality first."],
-        ["Is there a minimum number of people?", "Yes, two travelers per booking."],
-        ["Where does it leave from?", "Foz do Iguaçu, Brazil. Our team confirms the meeting point. If you are staying in Puerto Iguazú, choose the tour that leaves from there."],
-        ["What should I bring?", "Comfortable shoes, light clothes and sunscreen. You will get wet on the Gran Aventura, so pack a change of clothes."],
-        ["How long are these prices valid?", "Published prices are valid for tours until February 28, 2027. For later dates, ask us before booking."],
-      ],
-    }),
-  },
-  "el-calafate": {
-    pt: (d) => ({
-      h1: "Glaciar Perito Moreno saindo de El Calafate", kind: "passeio ao Perito Moreno", val: "Por adulto", note: AR.pt,
-      title: "Glaciar Perito Moreno: passeio desde El Calafate",
-      desc: `Passeio regular à geleira Perito Moreno saindo de El Calafate, a partir de ${d.min} por adulto, com visita às passarelas do Parque Los Glaciares.`,
-      lead: `Veja de perto uma das paisagens mais marcantes da Patagônia: passeio regular saindo de El Calafate, a partir de ${d.min} por adulto.`,
-      pick: [["glaciar-perito-moreno-el-calafate", "Passeio regular ao Perito Moreno: excursão em grupo até o Parque Nacional Los Glaciares, com tempo nas passarelas para ver a geleira de diferentes ângulos. É a opção mais simples para uma primeira visita."]],
-      faq: [
-        ["O ingresso do parque está incluído?", "Não. A entrada no Parque Nacional Los Glaciares e o Safari Náutico são pagos à parte."],
-        ["Quanto custa para crianças?", "Crianças de 3 a 12 anos têm tarifa reduzida. Para menores de 3 anos, consulte a nossa equipe."],
-        ["Dá para ver o gelo se desprender?", "Pode acontecer, mas não há como garantir: depende da natureza. Reserve um tempo nas passarelas para observar com calma."],
-        ["Que roupa levar?", "Roupa em camadas, corta-vento, calçado confortável e protetor solar. O tempo na Patagônia muda ao longo do dia."],
-        ["Até quando valem os preços?", "A tarifa publicada vale de 01/01/2027 a 31/05/2027. Para outras datas, fale com a gente."],
-      ],
-      posts: ["buenos-aires-e-ushuaia-el-calafate", "documentos-para-viajar-para-argentina"],
-    }),
-    es: (d) => ({
-      h1: "Glaciar Perito Moreno desde El Calafate", kind: "excursión al Perito Moreno", val: "Por adulto", note: AR.es,
-      title: "Glaciar Perito Moreno desde El Calafate: precios",
-      desc: `Excursión regular al Glaciar Perito Moreno desde El Calafate, desde ${d.min} por adulto, con visita a las pasarelas del Parque Los Glaciares.`,
-      lead: `Conocé uno de los paisajes más impactantes de la Patagonia: excursión regular desde El Calafate, desde ${d.min} por adulto.`,
-      pick: [["glaciar-perito-moreno-el-calafate", "Excursión regular al Perito Moreno: salida en grupo al Parque Nacional Los Glaciares, con tiempo en las pasarelas para ver el glaciar desde distintos ángulos."]],
-      faq: [
-        ["¿La entrada al parque está incluida?", "No. El ingreso al Parque Nacional Los Glaciares y el Safari Náutico se pagan aparte."],
-        ["¿Cuánto pagan los chicos?", "De 3 a 12 años tienen tarifa reducida. Para menores de 3 años, consultanos."],
-        ["¿Se ven desprendimientos de hielo?", "Puede pasar, pero no se puede garantizar: depende de la naturaleza."],
-        ["¿Qué ropa llevar?", "Ropa en capas, rompeviento, calzado cómodo y protector solar: el tiempo en la Patagonia cambia durante el día."],
-        ["¿Hasta cuándo valen los precios?", "La tarifa publicada vale del 01/01/2027 al 31/05/2027. Para otras fechas, consultanos."],
-      ],
-    }),
-    en: (d) => ({
-      h1: "Perito Moreno Glacier tour from El Calafate", kind: "Perito Moreno Glacier", val: "Per adult", note: AR.en,
-      title: "Perito Moreno Glacier tour from El Calafate",
-      desc: `Shared tour to the Perito Moreno Glacier from El Calafate, from ${d.min} per adult, with time on the walkways of Los Glaciares National Park.`,
-      lead: `One of the most striking landscapes in Patagonia: a shared tour from El Calafate, from ${d.min} per adult.`,
-      pick: [["glaciar-perito-moreno-el-calafate", "Shared tour to Perito Moreno: a group trip to Los Glaciares National Park, with time on the walkways to see the glacier from different angles."]],
-      faq: [
-        ["Is the park ticket included?", "No. Entry to Los Glaciares National Park and the Safari Náutico boat ride are paid separately."],
-        ["Is there a children's price?", "Yes, a reduced price for ages 3 to 12. For children under 3, ask our team."],
-        ["Will I see ice breaking off?", "It may happen, but nobody can guarantee it. Allow some time on the walkways to watch the glacier."],
-        ["What should I wear?", "Layers, a windbreaker, comfortable shoes and sunscreen: Patagonian weather changes during the day."],
-        ["How long are these prices valid?", "The published price is valid from January 1 to May 31, 2027."],
+        ["Is there a guide?", "It depends on the option. The lunch and half-day trips are free time: you get the tickets and explore at your own pace. For a guided visit, check what each tour page includes."],
       ],
     }),
   },
 };
 
+PAGES["colonia-del-sacramento"] = PAGES.uruguay; // la misma página, con la dirección nueva
+
 // Nombres para el menú del pie: enlaces de texto a las páginas que venden, desde todas las páginas del sitio.
 const FOOT = {
-  pt: { "show-de-tango": "Shows de tango", "city-tour": "City tour", paseos: "Passeios e excursões", uruguay: "Colonia del Sacramento" },
-  es: { "show-de-tango": "Shows de tango", "city-tour": "City tour", paseos: "Excursiones", uruguay: "Colonia del Sacramento" },
-  en: { "show-de-tango": "Tango shows", "city-tour": "City tours", paseos: "Day trips", uruguay: "Colonia del Sacramento" },
+  pt: { "show-de-tango": "Shows de tango", "city-tour": "City tour", paseos: "Passeios e excursões", "colonia-del-sacramento": "Colonia del Sacramento" },
+  es: { "show-de-tango": "Shows de tango", "city-tour": "City tour", paseos: "Excursiones", "colonia-del-sacramento": "Colonia del Sacramento" },
+  en: { "show-de-tango": "Tango shows", "city-tour": "City tours", paseos: "Day trips", "colonia-del-sacramento": "Colonia del Sacramento" },
 };
 export const footLinks = (lang) => Object.entries(FOOT[langKey(lang)]).map(([slug, label]) => [`/paquetes/categoria/${slug}/`, label]);
 

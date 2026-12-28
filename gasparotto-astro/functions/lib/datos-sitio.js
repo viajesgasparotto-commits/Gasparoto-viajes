@@ -1,6 +1,7 @@
 // Consultas a la base que usan las páginas públicas: tarjetas, relacionados, buscador del blog, categorías y conteos.
 // Todo lo que se repite en cada visita pasa por memoize (edge.js); el panel lo limpia al guardar.
 import { listCategories, catPath } from "./categories.js";
+import { SITE } from "./site.js";
 import { memoize } from "./edge.js";
 import { notPast } from "./vitrine.js";
 
@@ -107,4 +108,11 @@ export async function liveCounts(db) {
 // Todas las categorías (las dos clases): se leen en cada página, así que se guardan 60 s como el conteo.
 export const allCats = (db) => memoize("cats", 600e3, () => listCategories(db), (v) => Array.isArray(v) && v.length > 0, true);
 export const publicCats = (cats, counts, kind, keep = "") => cats.filter((c) => c.kind === kind && (counts.get(kind + ":" + c.slug) || c.slug === keep));
+// Página de venta que toma los productos de otra categoría (SITE.vistas), o null si la categoría tiene los suyos.
+export const vistaDe = (slug, counts) => { const v = (SITE.vistas || {})[slug]; return v && !counts.get("packages:" + slug) && counts.get("packages:" + v.category) ? v : null; };
+// Dirección de una subcategoría: su página de venta si la tiene (la que está en Google); si no, el filtro ?sub=.
+export const subPath = (cat, sub, counts) => {
+  const own = Object.keys(SITE.vistas || {}).find((s) => { const v = vistaDe(s, counts); return v && v.category === cat && v.subs?.[0] === sub; });
+  return own ? `/paquetes/categoria/${own}/` : `/paquetes/categoria/${cat}/?sub=${encodeURIComponent(sub)}`;
+};
 export const toChips = (kind, list) => list.map((c) => ({ label: c.label, path: catPath(kind, c) }));

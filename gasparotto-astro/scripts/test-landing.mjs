@@ -86,18 +86,27 @@ assert.equal(precio("$ 70.000"), "AR$ 70.000"); assert.equal(precio("R$150"), "R
 assert.equal(canPayPix({ MP_ACCESS_TOKEN: "x" }, { currency: priceCurrency({}, "$ 217.000"), total: 21700000 }), false, "un precio en pesos no se cobra con Pix");
 const RE = new RegExp((await import("node:fs")).readFileSync(new URL("../public/assets/moneda.js", import.meta.url), "utf8").match(/var RE = \/(.+)\/g;/)[1], "g");
 assert.equal("AR$ 151.000 e R$ 150".replace(RE, "X"), "AR$ 151.000 e X", "el conversor no toma los pesos por reales");
-for (const [slug, label, title, price] of [["puerto-iguazu", "Puerto Iguazu", "Cataratas do Iguaçu – Lado Argentino e Gran Aventura", "$ 70.000"], ["foz-do-iguacu", "Foz do Iguacu", "Cataratas Argentinas – Saída de Foz", "$ 81.000"], ["el-calafate", "El Calafate", "Glaciar Perito Moreno", "$ 217.000"]]) {
-  const c = await call("POST", "categories", { kind: "packages", label }); assert.equal(c.slug ?? c.d?.slug ?? c.j?.slug ?? slug, slug);
-  await call("POST", "packages", { title, category: slug, price, published: 1, content: "<p>x</p>", price_old: "", meta: '{"kind":"servicio"}', image: "https://fotos.test/a.jpg" });
-  for (const u of ["", "/es", "/en"]) {
-    const g = await page(`${u}/paquetes/categoria/${slug}/`), txt = g.h.replace(/<script[\s\S]*?<\/script>|<[^>]+>/g, " ");
-    assert.ok(g.h.includes("AR$ " + price.slice(2)), slug + u + " en pesos"); assert.ok(!/(?<![A-Z])R\$ (70|81|217)/.test(txt), slug + u + " no dice reales");
-    assert.ok(g.h.includes('"FAQPage"') && /content="https:\/\/fotos\.test\/a\.jpg"/.test(g.h)); assert.ok(txt.split(/\s+/).length > 230, slug + u + " con contenido");
-    const T0 = g.h.match(/<title>([^<]+)/)[1], D0 = g.h.match(/name="description" content="([^"]+)/)[1]; assert.ok(T0.length <= 62, T0); assert.ok(D0.length >= 70 && D0.length <= 160, D0.length + " " + D0);
-  }
-}
 const h0 = (await page("/paquetes/categoria/show-de-tango/")).h; assert.match(h0, /og:image" content="[^"]*og-tango\.jpg/); assert.match(h0, /<!--email_off--><main/);
-console.log("✓ moneda en pesos, páginas de Iguazú, Foz y El Calafate, y foto al compartir");
+console.log("✓ moneda en pesos, y foto al compartir");
+
+// 6b) Catálogo por destino: tango, city tour y passeios pasan a ser subcategorías de Buenos Aires y sus páginas de Google siguen vivas
+await call("POST", "categories", { kind: "packages", slug: "buenos-aires", label: "Buenos Aires" }); await call("POST", "categories", { kind: "packages", slug: "colonia-del-sacramento", label: "Colonia del Sacramento" }); await call("POST", "categories", { kind: "packages", slug: "paseos-tigre", label: "Paseos/Tigre" });
+for (const [i, [s, l]] of [["shows-de-tango", "Shows de tango"], ["tigre-e-delta", "Tigre e Delta"], ["passeios", "Passeios"], ["traslados", "Traslados"]].entries()) db.prepare("INSERT INTO subcategories (parent, slug, label, sort_order) VALUES ('buenos-aires', ?, ?, ?)").run(s, l, i);
+db.prepare("UPDATE packages SET category='buenos-aires', subcategory='shows-de-tango' WHERE category='show-de-tango'").run();
+db.prepare("UPDATE packages SET subcategory=CASE WHEN title LIKE 'Transfer%' THEN 'traslados' WHEN title='Tigre' THEN 'tigre-e-delta' ELSE 'passeios' END, category='buenos-aires' WHERE category='paseos'").run();
+db.prepare("UPDATE packages SET category='colonia-del-sacramento', published=1 WHERE category='uruguay'").run();
+for (const n of ["Bariloche", "Mendoza", "Ushuaia", "El Calafate", "Rio de Janeiro", "Chile"]) { await call("POST", "categories", { kind: "packages", label: n }); await add("Tour " + n, n.toLowerCase().replace(/ /g, "-"), "R$ 100"); }
+(await import("../functions/lib/edge.js")).purge();
+r = await page("/paquetes/categoria/show-de-tango/"); assert.match(r.h, /<title>Show de tango em Buenos Aires: preços e reserva</); assert.match(r.h, /content="Compare 2 shows/); assert.ok(!/noindex/.test(r.h) && r.h.includes("data-subcats"));
+assert.match(r.h, /<a href="\/paquetes\/categoria\/buenos-aires\/" aria-current="page">Buenos Aires</); assert.match(r.h, /<a href="\/paquetes\/categoria\/show-de-tango\/" aria-current="page">Shows de tango</);
+r = await page("/paquetes/categoria/paseos/"); assert.ok(r.h.includes(">Tigre<") && !r.h.includes("Transfer AEP") && !r.h.includes(">Catulo<"), "passeios: sin traslados ni shows");
+r = await page("/es/paquetes/categoria/buenos-aires/?sub=shows-de-tango"); assert.equal(r.status, 302); assert.ok(r.to.endsWith("/es/paquetes/categoria/show-de-tango/"), r.to);
+r = await page("/paquetes/categoria/uruguay/"); assert.equal(r.status, 301); assert.ok(r.to.endsWith("/paquetes/categoria/colonia-del-sacramento/"));
+r = await page("/paquetes/categoria/colonia-del-sacramento/"); assert.match(r.h, /<h1[^>]*>Colonia del Sacramento saindo de Buenos Aires</);
+r = await page("/paquetes/categoria/paseos-tigre/"); assert.ok(r.to.endsWith("/buenos-aires/?sub=tigre-e-delta")); assert.equal((await page("/paquetes/categoria/buenos-aires/?sub=tigre-e-delta")).status, 200);
+r = await page("/sitemap.xml"); assert.ok(r.h.includes("/categoria/show-de-tango/") && r.h.includes("/categoria/paseos/") && !r.h.includes("/categoria/uruguay/") && !r.h.includes("/categoria/city-tour/"));
+for (const [u, t] of [["", "Mais destinos"], ["/es", "Más destinos"], ["/en", "More destinations"]]) { const h = (await page(u + "/paquetes/")).h; assert.ok(h.includes(t + " (") && /aria-current="page">(Tudo|Todo|Todos|Todas|All)</.test(h), "muchos destinos " + u); }
+console.log("✓ catálogo por destino: páginas de venta vivas, redirecciones, sitemap y botón 'Mais destinos'");
 
 // 7) Aviso a Bing: solo desde el sitio real, solo páginas de contenido, y la clave coincide con su archivo
 const { avisarBuscadores, INDEXNOW_KEY } = await import("../functions/lib/indexnow.js"), f0 = globalThis.fetch; let sent = [];

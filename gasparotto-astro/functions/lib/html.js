@@ -167,6 +167,17 @@ export function chipsRow(items, activePath = "") {
   return `<nav class="tw-tabs" aria-label="Categorías">${items.map(tab).join("")}</nav>`;
 }
 
+// Botones de destino de Passeios y Serviços: pensados para muchas categorías. En la computadora se ven todas, en las filas que hagan falta;
+// en el celular, las primeras y un botón que abre el resto (sin JavaScript: una casilla oculta). La activa se ve siempre.
+const DEST_MOV = 6;
+export function destinos(items, activePath, L) {
+  if (items.length < 2) return "";
+  const more = items.length - DEST_MOV, many = more > 1; // por un solo destino de más no vale la pena esconder nada
+  const a = (c, i) => `<a href="${esc(c.path)}"${c.path === activePath ? ' aria-current="page"' : ""}${many && i >= DEST_MOV ? " data-x" : ""}>${esc(c.label)}</a>`;
+  const T = pick(L.lang, ["Destinos", "Mais destinos", "Ver menos"], ["Destinos", "Más destinos", "Ver menos"], ["Destinations", "More destinations", "Show less"]);
+  return `<nav class="tw-dest" aria-label="${T[0]}">${many ? `<input type="checkbox" id="dest-mas" aria-label="${T[1]}">` : ""}${items.map(a).join("")}${many ? `<label for="dest-mas"><span>${T[1]} (${more - (items.findIndex((c) => c.path === activePath) >= DEST_MOV ? 1 : 0)})</span><span>${T[2]}</span></label>` : ""}</nav>`;
+}
+
 // Contenedor de las páginas de listado (paquetes, blog, categorías): banda azul noche con título y bajada, y el contenido debajo.
 // tight = en el celular la banda azul ocupa menos, para que la primera tarjeta con precio se vea antes (categorías que venden).
 export const listShell = (h1, lead, inner, tight = false) =>
@@ -278,8 +289,8 @@ export function bundleSection(p, parts, L, waFor, plan = {}) {
 export function kindSwitch(base, kinds, active, L) {
   if (!(kinds.has("paquete") && kinds.has("servicio"))) return "";
   const K = kindText(L.lang);
-  const a = (k, label) => `<a href="${esc(k === "servicio" ? "/servicios/" : base + (k ? `?tipo=${k}` : ""))}"${k === active ? ' aria-current="true"' : ""} class="inline-flex min-h-11 items-center rounded-full border px-5 text-[0.9375rem] font-semibold no-underline transition ${k === active ? "border-primary bg-primary text-white" : "border-ink/20 text-ink hover:border-primary hover:text-primary"}">${esc(label)}</a>`;
-  return `<nav aria-label="${esc(K.kinds)}" class="mb-8 flex flex-wrap gap-2">${a("", K.all)}${a("paquete", K.kindsP)}${a("servicio", K.kindsS)}</nav>`;
+  const a = (k, label) => `<a href="${esc(k === "servicio" ? "/servicios/" : base + (k ? `?tipo=${k}` : ""))}"${k === active ? ' aria-current="true"' : ""}>${esc(label)}</a>`;
+  return `<nav aria-label="${esc(K.kinds)}" class="tw-seg">${a("", K.all)}${a("paquete", K.kindsP)}${a("servicio", K.kindsS)}</nav>`;
 }
 
 // Bloque de una lista de paquetes: título opcional + chips/filtros + grilla de tarjetas.

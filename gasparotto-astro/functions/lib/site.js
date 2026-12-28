@@ -17,6 +17,18 @@ export const SITE = {
     { slug: "paseos", label: "Passeios" },
   ],
 
+  // Páginas de venta que muestran una parte de otra categoría. Al ordenar el catálogo por destino, "Shows de tango" pasó a ser una subcategoría
+  // de Buenos Aires, pero su dirección ya está en Google, en la portada y en los anuncios: sigue viva y toma los productos de ahí.
+  // Solo se usa si la categoría vieja no tiene productos propios. subs: subcategorías que reúne (la primera es la pestaña que la representa).
+  // Sin subs: esa dirección lleva a la categoría nueva. ir: subcategoría a la que lleva.
+  vistas: {
+    "show-de-tango": { category: "buenos-aires", subs: ["shows-de-tango"] },
+    "city-tour": { category: "buenos-aires", subs: ["city-tour"] },
+    paseos: { category: "buenos-aires", subs: ["passeios", "tigre-e-delta", "boca-juniors-river-plate"] },
+    "paseos-tigre": { category: "buenos-aires", ir: "tigre-e-delta" },
+    uruguay: { category: "colonia-del-sacramento" },
+  },
+
   // Páginas fijas: ruta -> nombre del fragmento: src/pages/fragmentos/<nombre>.astro (1ª línea JSON con título y descripción, ver src/lib/meta.ts).
   pages: {
     "/nosotros/": "nosotros",

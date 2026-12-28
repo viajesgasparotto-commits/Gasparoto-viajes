@@ -212,7 +212,7 @@ ${bk.enabled ? `<div data-psheet hidden class="gv-ps" role="dialog" aria-modal="
 
   const crumbLink = (href, text) => `<a href="${esc(href)}" class="no-underline"><span class="transition duration-200 hover:text-ink">${text}</span></a><span aria-hidden="true">›</span>`;
   const catHref = cat ? cat.listing || `/paquetes/categoria/${cat.slug}/` : "";
-  const crumb = `<nav aria-label="${esc(L.crumb)}" class="flex flex-wrap items-center gap-x-2 gap-y-1 py-5 text-sm text-mute">${crumbLink("/", L.home)}${cat ? crumbLink(catHref, esc(cat.label)) : ""}${cat && extra.sub ? crumbLink(`${catHref}?sub=${encodeURIComponent(extra.sub.slug)}`, esc(extra.sub.label)) : ""}<span aria-current="page" class="text-ink">${esc(p.title)}</span></nav>`;
+  const crumb = `<nav aria-label="${esc(L.crumb)}" class="flex flex-wrap items-center gap-x-2 gap-y-1 py-5 text-sm text-mute">${crumbLink("/", L.home)}${cat ? crumbLink(catHref, esc(cat.label)) : ""}${cat && extra.sub ? crumbLink(extra.sub.path || `${catHref}?sub=${encodeURIComponent(extra.sub.slug)}`, esc(extra.sub.label)) : ""}<span aria-current="page" class="text-ink">${esc(p.title)}</span></nav>`;
 
   // Barra fija en móvil: precio + botón que lleva al formulario de reserva (data-gv-sticky).
   const barPrice = p.price

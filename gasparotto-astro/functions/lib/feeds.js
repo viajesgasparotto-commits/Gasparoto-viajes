@@ -8,6 +8,7 @@ import { rssXml } from "./blog.js";
 import { CLIENTES_PATH } from "./clientes.js";
 import { PT, TRANSLATED, itemPath, langPathOf } from "./i18n.js";
 import { fixedPage as trFixedPage } from "./sitio-es.js";
+import { SITE } from "./site.js";
 import { rows, LIVE, allCats } from "./datos-sitio.js";
 
 // Catálogo para Meta (anuncios dinámicos / Advantage+ catálogo): todos los paquetes y servicios publicados, en CSV.
@@ -46,17 +47,18 @@ export async function sitemap(env) {
     };
     try {
       const cats = new Map((await allCats(env.DB)).map((c) => [c.kind + ":" + c.slug, c]));
-      const catDate = new Map();
+      const catDate = new Map(), subDate = new Map();
       const note = (kind, slug, d) => { const k = kind + ":" + slug; d = ymd(d); if (d && d > (catDate.get(k) || "")) catDate.set(k, d); };
       for (const r of await read("posts", "slug, category, created_at, updated_at, image", " AND " + LIVE)) {
         const d = r.updated_at || r.created_at;
         dynamic.push({ path: `/blog/${r.slug}/`, lastmod: ymd(d), image: r.image || "" });
         bump("/blog/", d); note("posts", r.category, d);
       }
-      for (const r of await read("packages", "slug, category, created_at, updated_at, image")) {
+      for (const r of await read("packages", "slug, category, subcategory, created_at, updated_at, image")) {
         const d = r.updated_at || r.created_at;
         dynamic.push({ path: `/paquetes/${r.slug}/`, lastmod: ymd(d), image: r.image || "" });
         note("packages", r.category, d);
+        const sk = r.category + "/" + r.subcategory; if (r.subcategory && ymd(d) > (subDate.get(sk) || "")) subDate.set(sk, ymd(d));
       }
       // Páginas de categoría: las fijas actualizan su fecha; las nuevas se agregan (solo si tienen contenido)
       for (const [k, d] of catDate) {
@@ -64,6 +66,11 @@ export async function sitemap(env) {
         if (!c) continue;
         const path = catPath(c.kind, c);
         if (c.listing) bump(path, d); else dynamic.push({ path, lastmod: d });
+      }
+      // Páginas de venta que toman los productos de otra categoría (tango, city tour…): también van en el sitemap.
+      for (const [slug, v] of Object.entries(SITE.vistas || {})) {
+        const d = v.subs && !catDate.has("packages:" + slug) && cats.has("packages:" + slug) ? v.subs.map((s) => subDate.get(v.category + "/" + s) || "").sort().pop() : "";
+        if (d) dynamic.push({ path: `/paquetes/categoria/${slug}/`, lastmod: d });
       }
       // Nossos clientes: entra al sitemap cuando hay al menos una foto publicada
       try {

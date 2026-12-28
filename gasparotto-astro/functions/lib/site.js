@@ -29,6 +29,14 @@ export const SITE = {
     uruguay: { category: "colonia-del-sacramento" },
   },
 
+  // Recomendaciones (functions/lib/recomendar.js). excursiones: destinos a los que se va en el día desde otra ciudad (cuentan como de esa ciudad).
+  // cerca: ciudades que se combinan en el mismo viaje. clasicos: puntos extra por tipo (0 a 3), para lo que casi todos quieren hacer.
+  reco: {
+    excursiones: { "colonia-del-sacramento": { zona: "buenos-aires", puntos: 1 }, montevideu: { zona: "buenos-aires", puntos: -3 } },
+    cerca: { "puerto-iguazu": ["foz-do-iguacu"], "foz-do-iguacu": ["puerto-iguazu"], "el-calafate": ["el-chalten"], ushuaia: ["el-calafate"], "el-chalten": ["el-calafate"] },
+    clasicos: { "city-tour": 3, "shows-de-tango": 2.5, "tigre-e-delta": 2 },
+  },
+
   // Páginas fijas: ruta -> nombre del fragmento: src/pages/fragmentos/<nombre>.astro (1ª línea JSON con título y descripción, ver src/lib/meta.ts).
   pages: {
     "/nosotros/": "nosotros",

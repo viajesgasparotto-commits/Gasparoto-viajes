@@ -820,11 +820,32 @@
         }
         showSent(L.bkTitle, mp ? L.bkBodyMp : online ? L.bkBodyPay : L.bkBody, wa);
         fillDetail(j, d, pkg, mp ? L.nextMp : online ? L.nextPix : L.nextWa);
+        if (!online && afterBox) afterBox.hidden = false; // sin pago pendiente ya se puede ofrecer otro paseo
         setTrack(2, online && mp && (fxPay() || j.pay !== "pix") ? "mp" : online);
         if (!restored) try { window.dataLayer = window.dataLayer || []; window.dataLayer.push({ event: "gv_lead_form", item: pkg }, { event: "gv_booking_pending", item: pkg, value: j.total, currency: j.currency }); if (typeof window.gtag === "function") window.gtag("event", "generate_lead", { method: "booking", item_name: pkg }); if (typeof window.fbq === "function") window.fbq("track", "InitiateCheckout", { content_ids: window.__GVP && window.__GVP.id ? [window.__GVP.id] : [], content_type: "product", content_name: pkg, value: j.total, currency: j.currency }); } catch (e) {}
         calApi.refresh();
         // Pix: se guarda la reserva en este celular (si la página se recarga al volver de la app del banco, se retoma) y se abre la ventana de pago.
         if (j.pay === "pix" && !mp) { pendSave({ j: j, d: d, name: name, pkg: pkg }); if (ps) startPix(); }
+      }
+      // Segunda reserva en la misma visita: nombre, WhatsApp y personas ya cargados. Solo en esta pestaña (se borra al cerrarla).
+      // Si viajan niños no se completan las personas: hay que indicar la edad de cada uno.
+      function recordar(name, phone, pax) {
+        try { sessionStorage.setItem("gv-viajero", JSON.stringify({ n: name, t: phone, p: kidsOn && Number(chEl.value) > 0 ? 0 : pax })); } catch (e) {}
+      }
+      function precargar() {
+        var v = null; try { v = JSON.parse(sessionStorage.getItem("gv-viajero") || "null"); } catch (e) { v = null; }
+        if (!v) return;
+        if (nameEl && !nameEl.value) nameEl.value = v.n || "";
+        if (phoneEl && !phoneEl.value) phoneEl.value = v.t || "";
+        if (!(v.p > 0)) return;
+        if (kidsOn) adEl.value = v.p; else paxEl.value = v.p;
+        clampPax(); syncPax();
+        // La tarjeta de la ficha tiene su propio contador y manda al abrir la reserva: se lleva al mismo número con sus botones.
+        var out = doc.querySelector("[data-q] [data-q-n]"), n = Number(kidsOn ? adEl.value : paxEl.value);
+        for (var i = 0; out && i < 30 && Number(out.textContent) !== n; i++) {
+          var b = doc.querySelector('[data-q] [data-q-pax="' + (Number(out.textContent) < n ? 1 : -1) + '"]');
+          if (!b || b.disabled) break; b.click();
+        }
       }
       function book(d, name, phone, pax, pkg) {
         var pv = via();
@@ -835,7 +856,7 @@
           .then(function (x) {
             if (submitBtn) submitBtn.disabled = false; msg.textContent = "";
             if (pv === "pix" && x.j && x.j.pay === "pix") x.j.mp = 0; // eligió Pix: se abre el Pix directo, sin ofrecer Mercado Pago
-            if (x.r.ok && x.j && x.j.ok && x.j.id) booked(x.j, d, name, pkg);
+            if (x.r.ok && x.j && x.j.ok && x.j.id) { recordar(name, phone, pax); booked(x.j, d, name, pkg); }
             else if (x.r.status >= 500) consultFallback(d, name, phone, pax, pkg);
             else bookFail(x.j, x.r.status, d);
           })
@@ -1101,6 +1122,7 @@
       });
       // Volvió de la app del banco y el celular recargó la página: se retoma la reserva Pix de este navegador (pendiente o ya pagada).
       if (calApi && ps) pendResume();
+      setTimeout(precargar, 0); // después de ficha.js, que arma el contador de la tarjeta
     });
   }
 

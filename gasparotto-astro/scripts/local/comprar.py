@@ -16,6 +16,9 @@ with sync_playwright() as p:
     m.click("input[value=pix]"); m.wait_for_timeout(200); print("pix ->",m.inner_text("[data-submit-l]"),m.inner_text("[data-step='2'] [data-ft-total]")); m.screenshot(path=D+"m4.png")
     m.click("button[type=submit]"); m.wait_for_timeout(1200); print("hoja pix:",m.is_visible("[data-ps-main]")); m.screenshot(path=D+"m5.png")
     g("/__pay"); m.wait_for_timeout(5600); print("pagado:",m.is_visible("[data-ps-done]")); m.click("[data-ps-done] [data-ps-close]"); m.wait_for_timeout(500); print("after",m.is_visible("[data-after]")); m.eval_on_selector("[data-after]","e=>e.scrollIntoView({block:'end'})"); m.screenshot(path=D+"m6.png")
+    # Segunda compra: el paseo sugerido abre con los datos ya cargados
+    print("sugeridos:",m.eval_on_selector_all("[data-after] a","l=>l.map(a=>a.getAttribute('href'))")); m.click("[data-after] a >> nth=0"); m.wait_for_load_state(); m.wait_for_timeout(1500)
+    print("precargado:",m.url.split("/")[-2],[m.input_value("#gv-name"),m.input_value("#gv-phone")],"tarjeta",m.inner_text(".gvs [data-q-n]") if m.locator(".gvs [data-q-n]").count() else "","form",m.evaluate("(document.querySelector('#gv-adults')||document.querySelector('#gv-pax')).value")); m.screenshot(path=D+"m7.png")
     d=page(1366,768); d.goto(O+"/paquetes/city-tour-classico/"); d.wait_for_timeout(1500); d.screenshot(path=D+"d1.png")
     d.click(".gvs [data-qday] >> nth=2"); d.wait_for_timeout(400); print("cta",d.inner_text("[data-q-cta]")); d.click("[data-q-cta]"); d.wait_for_timeout(700); print("paso2 directo",d.is_visible("[data-step='2']")); d.screenshot(path=D+"d2.png")
     d.fill("#gv-name","Ana"); d.fill("#gv-phone","+55 11 99999-0000"); d.click("input[value=mp]"); d.click("button[type=submit]"); d.wait_for_timeout(1000); print("mp btn",d.is_visible("[data-mp-btn]"),"pix btn",d.is_visible("[data-pay-btn]"))

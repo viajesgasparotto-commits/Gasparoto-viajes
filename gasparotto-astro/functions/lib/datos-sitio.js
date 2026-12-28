@@ -4,6 +4,7 @@ import { listCategories, catPath } from "./categories.js";
 import { SITE } from "./site.js";
 import { memoize } from "./edge.js";
 import { notPast } from "./vitrine.js";
+import { recomendar, senales } from "./recomendar.js";
 
 // Lista de filas (vacía si no hay base o falla la consulta: una página nunca se cae por esto).
 export const rows = async (env, sql, ...b) => (env.DB ? await env.DB.prepare(sql).bind(...b).all().then((r) => r.results).catch(() => []) : []);
@@ -89,15 +90,8 @@ export const PKG_CARD_COLS = "id, slug, title, excerpt, image, image_alt, meta, 
 // Paquetes relacionados (ficha de paquete): misma categoría primero, después los destacados / más recientes.
 // Se piden 12 y después se sacan los que la ficha ya muestra arriba (servicios incluidos / paquetes que lo contienen).
 // Todas las tarjetas publicadas se guardan 5 min (compartidas entre instancias) y el orden se arma acá: antes cada ficha recorría la tabla.
-const allPkgCards = (env) => memoize("cards", 300e3, () => env.DB.prepare(`SELECT ${PKG_CARD_COLS} FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC`).all().then((r) => r.results || []), (v) => v.length > 0, true);
-export const relatedPkgRows = (env, p) => allPkgCards(env).then((list) => {
-  list = list.filter(notPast); // un Réveillon que ya pasó no se recomienda
-  // Lo que completa el viaje, no lo que compite: primero uno de cada OTRA categoría (el más antiguo del catálogo: los clásicos de la agencia),
-  // después el segundo de cada una, y al final los de la misma categoría.
-  const cat = p.category || "", turn = new Map(), pos = new Map();
-  for (const x of list.filter((y) => y.id !== p.id).sort((a, b) => a.id - b.id)) { const c = x.category || "", n = turn.get(c) || 0; turn.set(c, n + 1); pos.set(x.id, n + (c === cat ? 1000 : 0)); }
-  return list.filter((x) => pos.has(x.id)).sort((a, b) => pos.get(a.id) - pos.get(b.id) || a.id - b.id).slice(0, 12);
-}).catch(() => []);
+const allPkgCards = (env) => memoize("cards", 300e3, () => env.DB.prepare(`SELECT ${PKG_CARD_COLS}, subcategory FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC`).all().then((r) => r.results || []), (v) => v.length > 0, true);
+export const relatedPkgRows = (env, p) => allPkgCards(env).then(async (list) => recomendar(p, list.filter(notPast), await senales(env, list))).catch(() => []);
 export const pickRelated = (list, skip = []) => list.filter((x) => !skip.includes(x.slug)).slice(0, 3);
 // Cantidad de elementos publicados por categoría: en el sitio solo se muestran las categorías con contenido.
 export async function liveCounts(db) {

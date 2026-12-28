@@ -226,4 +226,9 @@ form:has(.gv-ft-t) [data-recap] [data-rc-row="total"] { display: none; }
   .gvbk.is-m .gv-lead-msg { margin-bottom: 1.25rem; }
 }
 .gvbk.is-m [data-step="1"] > .grid { margin-bottom: 1.25rem; }
-
+/* Paquete que incluye este servicio, en la tarjeta de reserva. */
+.gvs-pk { display: grid; gap: .15rem; margin-top: 1rem; padding: .8rem 1rem; border-radius: .5rem; background: var(--color-mist); color: var(--color-ink); text-decoration: none; line-height: 1.35; }
+.gvs-pk span { font-size: .8125rem; font-weight: 700; color: var(--color-ok); }
+.gvs-pk b { font-size: 1rem; }
+.gvs-pk small { font-size: .875rem; color: var(--color-mute); }
+.gvs-pk:hover b { text-decoration: underline; }

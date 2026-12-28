@@ -52,7 +52,7 @@ await call("POST", "packages", { title: "Transfer Ezeiza", category: "paseos", p
 await call("POST", "packages", { title: "Dois por um", category: "paseos", price: "R$ 200", published: 1, content: "<p>x</p>", price_old: "", meta: JSON.stringify({ kind: "servicio", qty: [["1", "R$ 400"], ["2", "R$ 400"]] }) });
 const s4 = (id) => db.prepare("SELECT slug FROM packages ORDER BY id DESC LIMIT 1 OFFSET ?").get(id).slug;
 r = await page(`/paquetes/${s4(1)}/`); assert.ok(r.h.includes("total, até 4 pessoas"), "dice que es el total"); assert.ok(!r.h.includes(">Consultar</td>"), "sin tabla 'Consultar' cuando ya hay precio");
-r = await page(`/paquetes/${s4(0)}/`); assert.ok(!r.h.includes("total, até"), "un 2x1 sigue siendo por persona");
+r = await page(`/paquetes/${s4(0)}/`); { const own = r.h.slice(r.h.indexOf('class="gvs"'), r.h.indexOf("gvs-cta")); assert.ok(own.length > 200 && !own.includes("total, até"), "un 2x1 sigue siendo por persona"); }
 r = await page("/blog/categoria/vieja/pagina/3/"); assert.equal(r.status, 404); db.prepare("INSERT INTO redirects (from_path, to_path) VALUES ('/blog/categoria/vieja/', '/blog/categoria/tips/')").run();
 r = await page("/blog/categoria/vieja/pagina/3/"); assert.equal(r.status, 301); assert.ok(r.to.endsWith("/blog/categoria/tips/"));
 console.log("✓ precio total bien rotulado, tablas sin 'Consultar' y páginas de categorías renombradas");

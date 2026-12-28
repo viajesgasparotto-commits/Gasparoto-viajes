@@ -839,7 +839,7 @@
         if (phoneEl && !phoneEl.value) phoneEl.value = v.t || "";
         if (!(v.p > 0)) return;
         if (kidsOn) adEl.value = v.p; else paxEl.value = v.p;
-        clampPax(); syncPax();
+        clampPax(); syncPax(); updSummary();
         // La tarjeta de la ficha tiene su propio contador y manda al abrir la reserva: se lleva al mismo número con sus botones.
         var out = doc.querySelector("[data-q] [data-q-n]"), n = Number(kidsOn ? adEl.value : paxEl.value);
         for (var i = 0; out && i < 30 && Number(out.textContent) !== n; i++) {

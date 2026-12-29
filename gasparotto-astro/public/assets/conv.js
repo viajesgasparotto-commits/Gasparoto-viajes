@@ -1064,9 +1064,11 @@
         if (!held) return;
         var h = held; relBtn.disabled = true;
         fetch("/api/book/cancel", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: h.id, token: h.token }) })
-          .catch(function () {})
-          .then(function () {
-            relBtn.disabled = false; stopTimer(); resetPay(); held = null; bkBox.hidden = true; relBtn.hidden = true; pendClear();
+          .then(function (r) { return r.json(); }).catch(function () { return {}; })
+          .then(function (j) {
+            relBtn.disabled = false;
+            if (j && j.paid) { paid(); return; } // el pago entró justo antes de liberar
+            stopTimer(); resetPay(); held = null; bkBox.hidden = true; relBtn.hidden = true; pendClear();
             showSent(L.bkRelTitle, L.bkRelBody, "");
             if (calApi) calApi.refresh();
           });

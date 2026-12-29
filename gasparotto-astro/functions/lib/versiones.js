@@ -1,3 +1,4 @@
+import { renombrarEnPaquetes } from "./bundle.js";
 // Copias de notas y productos antes de cada cambio o borrado hecho desde el panel. Permiten volver atrás y recuperar lo borrado.
 // Las del conector de Claude siguen en post_versions (mcp.js). Se guardan las últimas 10 por ficha.
 const KEEP = 10;
@@ -51,6 +52,7 @@ export async function restaurar(db, vid, quien, uid = 0) {
     if (cur.slug !== data.slug) {
       const from = TIPOS[v.kind] + cur.slug + "/", to = TIPOS[v.kind] + data.slug + "/";
       await db.batch([db.prepare("DELETE FROM redirects WHERE from_path=?").bind(to), db.prepare("INSERT OR REPLACE INTO redirects (from_path, to_path) VALUES (?, ?)").bind(from, to)]);
+      if (v.kind === "packages") await renombrarEnPaquetes(db, cur.slug, data.slug);
     }
   }
   return { ok: true, id: v.ref_id, kind: v.kind, title: data.title, slug: data.slug, url: TIPOS[v.kind] + data.slug + "/", borrador: !cur };

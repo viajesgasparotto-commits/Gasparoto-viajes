@@ -56,6 +56,8 @@
   }
 
   var CSS = "#gv-consent{position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;max-width:560px;margin:0 auto;background:#fff;color:#1c2333;border-radius:14px;box-shadow:0 10px 40px rgba(28,35,51,.25);padding:16px 18px;font:14px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}" +
+    // Mientras se reserva o se paga no se muestra: en el celular tapaba el total y el botón de continuar. Vuelve al cerrar la ventana.
+    "html.gvbk-lock #gv-consent,html.gv-ps-lock #gv-consent{display:none}" +
     "#gv-consent p{margin:0 0 12px}#gv-consent a{color:var(--gv-primary,#003195);text-decoration:underline}" +
     ".gvc-b{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}" +
     "#gv-consent button{font:inherit;font-weight:600;padding:9px 16px;border-radius:999px;cursor:pointer;border:1px solid #c9d1e3;background:#fff;color:#1c2333}" +

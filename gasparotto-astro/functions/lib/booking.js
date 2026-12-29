@@ -104,29 +104,46 @@ export function bookingConfig(p = {}) {
 // | beyond (más allá del horizonte) | past.
 // Con reserva por horario (cfg.byTime) cada día trae además slots: [{ t, booked, left, st }] (st: open | full | past); el cupo (cap) vale POR horario,
 // y left del día = el mayor cupo libre entre sus horarios abiertos. Las reservas viejas sin hora (time = '') cuentan contra todos los horarios del día.
+// Varias lecturas en un solo viaje: para Cloudflare un batch cuenta como una consulta. Si el lote falla, se piden por separado.
+export async function leerJuntas(db, stmts) {
+  try { const r = await db.batch(stmts); if (Array.isArray(r) && r.length === stmts.length && r.every((x) => x && Array.isArray(x.results))) return r.map((x) => x.results); } catch (e) { console.error("lote:", e?.message); }
+  return Promise.all(stmts.map((s) => s.all().then((x) => x.results || [], () => [])));
+}
+const HOLD = "(status='pagada' OR (status='pendiente' AND hold_until > datetime('now')))";
 export async function monthState(db, p, month) {
+  const from = `${month}-01`, to = `${month}-31`, all = (sql) => db.prepare(sql).bind(p.id, from, to).all().then((r) => r.results);
+  // Las consultas no dependen entre sí: se piden en paralelo (antes eran 3 o 4 viajes a D1 en serie por cada mes que abre el cliente).
+  const [ex, used, closed] = await Promise.all([
+    all("SELECT day, closed, capacity FROM availability WHERE package_id=? AND day BETWEEN ? AND ?"),
+    all(`SELECT day, time, SUM(pax) n FROM bookings WHERE package_id=? AND day BETWEEN ? AND ? AND ${HOLD} GROUP BY day, time`),
+    // Horarios cerrados a mano (availability_slots): el día suma solo los horarios abiertos.
+    bookingConfig(p).byTime ? all("SELECT day, time FROM availability_slots WHERE package_id=? AND day BETWEEN ? AND ? AND closed=1") : [],
+  ]);
+  return calcularMes(p, month, ex, used, closed);
+}
+// Lo mismo para muchos productos con solo 3 consultas en total. Uno por uno eran 2 o 3 por producto y por mes: con 30 productos se pasaban
+// las 50 consultas que Cloudflare permite por pedido en el plan gratis, y lo que venía después (guardar la respuesta de Gaspi) fallaba.
+// Devuelve (p, month) => estado del mes. months: meses seguidos, del primero al último.
+export async function monthStates(db, months) {
+  const from = `${months[0]}-01`, to = `${months[months.length - 1]}-31`, all = (sql) => db.prepare(sql).bind(from, to);
+  const [ex, used, closed] = (await leerJuntas(db, [
+    all("SELECT package_id, day, closed, capacity FROM availability WHERE day BETWEEN ? AND ?"),
+    all(`SELECT package_id, day, time, SUM(pax) n FROM bookings WHERE day BETWEEN ? AND ? AND ${HOLD} GROUP BY package_id, day, time`),
+    all("SELECT package_id, day, time FROM availability_slots WHERE day BETWEEN ? AND ? AND closed=1"),
+  ])).map((l) => { const m = new Map(); for (const r of l) { if (!m.has(r.package_id)) m.set(r.package_id, []); m.get(r.package_id).push(r); } return m; });
+  return (p, month) => { const de = (m) => (m.get(p.id) || []).filter((r) => r.day.startsWith(month)); return calcularMes(p, month, de(ex), de(used), de(closed)); };
+}
+function calcularMes(p, month, exRows, usedRows, closedRows) {
   const cfg = bookingConfig(p), today = todayBA();
   const [y, m] = month.split("-").map(Number);
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const from = `${month}-01`, to = `${month}-${pad(last)}`;
-  // Las consultas no dependen entre sí: se piden en paralelo (antes eran 3 o 4 viajes a D1 en serie por cada mes que abre el cliente).
-  // Con reserva por horario una sola consulta (día + horario) alcanza: el total de cada día sale de sumar sus horarios.
-  const HOLD = "(status='pagada' OR (status='pendiente' AND hold_until > datetime('now')))";
-  const [exR, usedR, closedR] = await Promise.all([
-    db.prepare("SELECT day, closed, capacity FROM availability WHERE package_id=? AND day BETWEEN ? AND ?").bind(p.id, from, to).all(),
-    cfg.byTime
-      ? db.prepare(`SELECT day, time, SUM(pax) n FROM bookings WHERE package_id=? AND day BETWEEN ? AND ? AND ${HOLD} GROUP BY day, time`).bind(p.id, from, to).all()
-      : db.prepare(`SELECT day, SUM(pax) n FROM bookings WHERE package_id=? AND day BETWEEN ? AND ? AND ${HOLD} GROUP BY day`).bind(p.id, from, to).all(),
-    // Horarios cerrados a mano (availability_slots): el día suma solo los horarios abiertos.
-    cfg.byTime ? db.prepare("SELECT day, time FROM availability_slots WHERE package_id=? AND day BETWEEN ? AND ? AND closed=1").bind(p.id, from, to).all() : Promise.resolve({ results: [] }),
-  ]);
-  const ex = new Map(exR.results.map((r) => [r.day, r]));
+  const ex = new Map(exRows.map((r) => [r.day, r]));
   const used = new Map(), usedT = new Map(), closedT = new Set();
-  for (const r of usedR.results) {
+  for (const r of usedRows) {
     used.set(r.day, (used.get(r.day) || 0) + r.n);
     if (cfg.byTime) usedT.set(`${r.day}|${r.time || ""}`, r.n);
   }
-  for (const r of closedR.results) closedT.add(`${r.day}|${r.time}`);
+  for (const r of closedRows) closedT.add(`${r.day}|${r.time}`);
   const nowT = nowTimeBA(), cut = cfg.advanceHours > 0 ? cutoffBA(cfg.advanceHours) : "";
   const firstOk = addDays(today, cfg.advance), lastOk = addDays(today, cfg.horizon);
   const dep0 = cfg.times.length ? [...cfg.times].sort()[0] : "00:00"; // salida de referencia cuando se reserva por día

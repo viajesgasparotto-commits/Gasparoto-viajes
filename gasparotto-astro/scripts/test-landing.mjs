@@ -85,7 +85,7 @@ for (const [t, c] of [["$ 217.000", "ARS"], ["AR$ 70.000", "ARS"], ["R$ 150", "B
 assert.equal(precio("$ 70.000"), "AR$ 70.000"); assert.equal(precio("R$150"), "R$ 150"); assert.equal(precio("US$ 90"), "US$ 90"); assert.equal(precio("AR$ 5"), "AR$ 5");
 assert.equal(canPayPix({ MP_ACCESS_TOKEN: "x" }, { currency: priceCurrency({}, "$ 217.000"), total: 21700000 }), false, "un precio en pesos no se cobra con Pix");
 const RE = new RegExp((await import("node:fs")).readFileSync(new URL("../public/assets/moneda.js", import.meta.url), "utf8").match(/var RE = \/(.+)\/g;/)[1], "g");
-assert.equal("AR$ 151.000 e R$ 150".replace(RE, "X"), "AR$ 151.000 e X", "el conversor no toma los pesos por reales");
+assert.equal("AR$ 151.000 e R$ 150".replace(RE, "$1X"), "AR$ 151.000 e X", "el conversor no toma los pesos por reales");
 const h0 = (await page("/paquetes/categoria/show-de-tango/")).h; assert.match(h0, /og:image" content="[^"]*og-tango\.jpg/); assert.match(h0, /<!--email_off--><main/);
 console.log("✓ moneda en pesos, y foto al compartir");
 

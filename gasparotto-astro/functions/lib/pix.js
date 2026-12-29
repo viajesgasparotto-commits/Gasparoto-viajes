@@ -91,9 +91,10 @@ const sinRespuesta = (status) => ({ paid: false, ...(!status || status >= 500 ||
 
 // Red de seguridad: los Pix que figuran sin pagar se vuelven a preguntar por si el aviso se perdió (cliente que pagó y cerró la página).
 // Lo corre el cron. Cada reserva se consulta como mucho cada 30 min, durante 48 h, y solo si ya pasaron 3 min desde que se creó.
-export async function conciliarPix(db, env, max = 6) {
+// También las canceladas sin pago anotado: si el cliente pagó y después tocó "liberar", esa plata no puede quedar sin que nadie la vea.
+export async function conciliarPix(db, env, max = 4) {
   if (!pixEnabled(env)) return { conciliados: 0, revisados: 0 };
-  const rows = (await db.prepare(`SELECT id, payment_ref FROM bookings WHERE status IN ('pendiente','vencida') AND COALESCE(payment_ref,'') <> '' AND COALESCE(parent_id,0)=0
+  const rows = (await db.prepare(`SELECT id, payment_ref FROM bookings WHERE status IN ('pendiente','vencida','cancelada') AND COALESCE(paid_at,'') = '' AND COALESCE(payment_ref,'') <> '' AND COALESCE(parent_id,0)=0
     AND created_at >= datetime('now','-48 hours') AND created_at <= datetime('now','-3 minutes') AND COALESCE(pay_checked_at,'') <= datetime('now','-30 minutes')
     ORDER BY COALESCE(pay_checked_at,''), id DESC LIMIT ?`).bind(max).all()).results || [];
   const pagadas = [];
@@ -121,7 +122,7 @@ export async function syncPayment(db, env, paymentId) {
   } catch { return sinRespuesta(0); }
   const bid = Number(pay.external_reference);
   if (!Number.isInteger(bid) || bid < 1) return { paid: false };
-  const b = await db.prepare("SELECT id, status, total, payment_ref FROM bookings WHERE id=?").bind(bid).first();
+  const b = await db.prepare("SELECT id, status, total, payment_ref, paid_at FROM bookings WHERE id=?").bind(bid).first();
   if (!b || String(b.payment_ref) !== String(pay.id)) return { paid: false }; // el pago no es el que creó este servidor para esa reserva
   if (pay.status !== "approved") return { paid: false, status: pay.status, id: bid };
   if (Math.round(Number(pay.transaction_amount) * 100) !== Number(b.total) || String(pay.currency_id || "BRL") !== "BRL") return { paid: false, status: "amount_mismatch", id: bid };
@@ -132,6 +133,8 @@ export async function syncPayment(db, env, paymentId) {
 export async function markPaid(db, env, b, via = "pix") {
   const bid = b.id;
   if (b.status === "pagada") return { paid: true, id: bid };
+  // Ya se había cobrado y el equipo la canceló (por ejemplo, con reembolso): un aviso repetido no la revive.
+  if (b.status === "cancelada" && b.paid_at) return { paid: false, status: "cancelada", id: bid };
   await db.prepare("UPDATE bookings SET paid_with=? WHERE id=?").bind(via, bid).run().catch(() => {});
   const r = await setBookingStatus(db, env, bid, "pagada");
   if (!r.ok) await db.prepare("UPDATE bookings SET status='pagada', hold_until='', message=TRIM(COALESCE(message,'') || ' [Pago online recibido sin cupo: revisar o reembolsar]'), updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(bid).run();
@@ -174,8 +177,14 @@ async function createWoovi(db, env, b, p) {
     r = await fetch(`${WOOVI(env)}/api/v1/charge`, { method: "POST", headers: wauth(env), body: JSON.stringify(body) });
     j = await r.json().catch(() => ({}));
   } catch { return { error: "No pudimos conectar con el medio de pago.", status: 502 }; }
-  const c = (j && j.charge) || {};
-  const code = String(j.brCode || c.brCode || (c.paymentMethods && c.paymentMethods.pix && c.paymentMethods.pix.brCode) || "");
+  let c = (j && j.charge) || {};
+  const codeOf = (x, y = {}) => String((x && x.brCode) || y.brCode || (y.paymentMethods && y.paymentMethods.pix && y.paymentMethods.pix.brCode) || "");
+  let code = codeOf(j, c);
+  // Un intento anterior creó el cobro pero la respuesta no llegó: Woovi rechaza repetir la referencia. Se recupera ese mismo cobro.
+  if (!r.ok || !code) {
+    const y = await fetch(`${WOOVI(env)}/api/v1/charge/${encodeURIComponent(ref)}`, { headers: wauth(env) }).then((q) => (q.ok ? q.json() : null)).catch(() => null), k = (y && y.charge) || {};
+    if (k.correlationID === ref && k.status === "ACTIVE" && Math.round(Number(k.value)) === body.value && codeOf(y, k)) { c = k; code = codeOf(y, k); r = { ok: true }; }
+  }
   if (!r.ok || !code) return { error: "No pudimos generar el código Pix.", status: 502, detail: j && (j.error || j.message) };
   // La ficha muestra el QR como imagen en base64: se baja una vez la que arma Woovi (si falla, queda el copia e cola).
   let qr = "";
@@ -191,7 +200,7 @@ async function createWoovi(db, env, b, p) {
 async function syncWoovi(db, env, ref) {
   const m = ref.match(WOOVI_REF);
   if (!m || !wooviId(env)) return { paid: false };
-  const b = await db.prepare("SELECT id, status, total, currency, payment_ref FROM bookings WHERE id=?").bind(Number(m[1])).first();
+  const b = await db.prepare("SELECT id, status, total, currency, payment_ref, paid_at FROM bookings WHERE id=?").bind(Number(m[1])).first();
   if (!b || String(b.payment_ref) !== ref) return { paid: false }; // no es un cobro que este servidor creó para esa reserva
   let c;
   try {

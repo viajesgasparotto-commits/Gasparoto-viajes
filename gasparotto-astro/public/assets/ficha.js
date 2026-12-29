@@ -91,7 +91,7 @@
     var qt = null; try { qt = JSON.parse(t.getAttribute("data-qty-table") || "null"); } catch (e) { qt = null; }
     if (qt) qt = qt[o ? o.value : ""] || null; // tabla de la opción marcada
     var cents = qt && qt[n + k] != null ? qt[n + k] : u * n + kids;
-    t.querySelector("b").textContent = (t.getAttribute("data-cur") + " " + Math.round(cents / 100).toLocaleString("es-AR")).trim();
+    t.querySelector("b").textContent = (t.getAttribute("data-cur") + " " + (cents / 100).toLocaleString("es-AR", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })).trim(); // con centavos si los hay: el mismo total que el formulario
     var bs = Q.querySelectorAll("[data-q-pax]"); bs[0].disabled = n <= mn || n + k <= mn; bs[1].disabled = n + k >= mx;
     var ks = Q.querySelectorAll("[data-q-kid]"); if (ks.length) { ks[0].disabled = k <= 0; ks[1].disabled = n + k >= mx; }
   }

@@ -6,7 +6,8 @@
   "use strict";
   var KEY = "gv_fx", PICK = "gv_cur", TTL = 30 * 60e3;
   var G = window.__GV || {}, LOC = G.lang === "es" ? "es-AR" : G.lang === "en" ? "en-US" : "pt-BR";
-  var RE = /(?<![A-Za-z])R\$\s?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)/g;
+  // Sin "(?<!…)": los iPhone con iOS anterior a 16.4 no lo entienden y se caía todo el archivo.
+  var RE = /(^|[^A-Za-z])R\$\s?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)/g;
   var SKIP = "script,style,textarea,input,select,option,form,[data-pay],[data-psheet],[data-fx-skip],.gv-fx";
   var FX = null, CUR = "BRL", busy = false;
 
@@ -22,7 +23,7 @@
   function conv(text) {
     if (CUR === "BRL") return text;
     var r = FX.rates[CUR];
-    return text.replace(RE, function (m, n) { return fmt(brl(n) * r, CUR); });
+    return text.replace(RE, function (m, a, n) { return a + fmt(brl(n) * r, CUR); });
   }
   function apply(root) {
     if (!FX || busy) return;

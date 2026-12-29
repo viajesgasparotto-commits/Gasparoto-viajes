@@ -83,8 +83,11 @@ async function manejarSeguimiento(request, env) {
   await db.prepare("INSERT INTO settings (key, value) VALUES ('ia_cron_lock', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(String(ahora)).run().catch(() => {});
   try {
     const enviar = (to, text, lang) => responder(env, to, text, lang);
+    // Una tarea por pasada: Cloudflare corta a las 50 consultas por pedido. Primero quien espera respuesta; lo demás sigue en 5 minutos.
     const r = await reintentos(env, { enviar });
+    if (r.reintentados) return json({ ...pagos, ...r });
     const rp = await recuperarPix(env).catch((e) => ({ recupero_error: String(e?.message || e).slice(0, 200) }));
+    if (rp.recupero_detalle) return json({ ...pagos, ...r, ...rp });
     return json({ ...pagos, ...(await seguimientos(env, { enviar })), ...r, ...rp });
   } finally {
     await db.prepare("DELETE FROM settings WHERE key='ia_cron_lock' AND value=?").bind(String(ahora)).run().catch(() => {});

@@ -87,7 +87,9 @@ async function publicBookCancel(request, env) {
   const id = Number(b.id), token = String(b.token || "");
   if (!Number.isInteger(id) || id < 1 || token.length < 16) return json({ error: "Datos inválidos" }, 400);
   try { await ensureSchema(env.DB); } catch { return json({ error: "base no disponible" }, 503); }
-  const cur = await env.DB.prepare("SELECT payment_ref, mpar_pref FROM bookings WHERE id=? AND token=? AND status='pendiente'").bind(id, token).first();
+  const cur = await env.DB.prepare("SELECT status, payment_ref, mpar_pref FROM bookings WHERE id=? AND token=? AND status IN ('pendiente','pagada')").bind(id, token).first();
+  // Pagó y enseguida tocó "liberar": la reserva queda pagada, no se cancela.
+  if (cur && (cur.status === "pagada" || (cur.payment_ref && (await syncPayment(env.DB, env, cur.payment_ref)).paid))) return json({ ok: true, released: false, paid: true });
   const r = await env.DB.prepare("UPDATE bookings SET status='cancelada', hold_until='', updated_at=CURRENT_TIMESTAMP WHERE id=? AND token=? AND status='pendiente'").bind(id, token).run();
   if (r.meta && r.meta.changes) await env.DB.prepare("UPDATE bookings SET status='cancelada', hold_until='', updated_at=CURRENT_TIMESTAMP WHERE parent_id=? AND status='pendiente'").bind(id).run();
   if (r.meta && r.meta.changes && cur && cur.payment_ref) await cancelPix(env, cur.payment_ref); // que no pueda pagar un código de una reserva ya liberada
@@ -388,7 +390,18 @@ export async function manejarReservas({ request, env, url, res, id, method, user
         return r.ok ? json({ ok: true, day: r.day, time: r.time }) : json({ error: r.error, code: r.code }, r.status || 400);
       }
       if (!BOOKING_STATUS.includes(b.status) || b.status === "vencida") return json({ error: "Estado inválido" }, 400);
+      // Cancelar una que tiene un Pix generado y sin pagar: primero se pregunta si justo pagó, y después se anula el código (seguía sirviendo hasta 35 min).
+      let cobro = "";
+      if (b.status === "cancelada") {
+        const cur = await env.DB.prepare("SELECT status, payment_ref, paid_at FROM bookings WHERE id=?").bind(rid).first();
+        if (cur && cur.payment_ref && !cur.paid_at && cur.status !== "pagada") {
+          const s = await syncPayment(env.DB, env, cur.payment_ref);
+          if (s.paid) return json({ error: "Esta reserva acaba de figurar como pagada: el Pix entró recién. Si igual querés cancelarla, tocá Cancelar de nuevo y devolvé el pago." }, 409);
+          cobro = cur.payment_ref;
+        }
+      }
       const r = await setBookingStatus(env.DB, env, rid, b.status);
+      if (r.ok && cobro) await cancelPix(env, cobro);
       return r.ok ? json({ ok: true }) : json({ error: r.error }, r.status || 400);
     }
     if (method === "DELETE" && rid) {

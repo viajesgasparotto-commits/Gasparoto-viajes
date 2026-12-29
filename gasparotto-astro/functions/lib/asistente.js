@@ -7,13 +7,14 @@ import { parseMeta, timesOf, optionsOf, precio, qtyTable } from "./ficha.js";
 import { siteUrl, stripTags, BRAND, initBrand } from "./seo.js";
 import { SITE } from "./site.js";
 import { bundleItems, bundlePolicies, curOf, isBundle, kidsText, servicePolicies } from "./bundle.js";
-import { kidsPolicy, kidsScope, kidsTiersFor, bookingConfig, monthState, expireHolds } from "./booking.js";
+import { kidsPolicy, kidsScope, kidsTiersFor, bookingConfig, leerJuntas, monthStates, expireHolds } from "./booking.js";
 import { pixManual } from "./pix-manual.js";
 import { pixEnabled, syncPayment } from "./pix.js";
 import { ensureSchema } from "./schema.js";
 import { enviarPlantilla } from "./whatsapp.js";
 import { fxQuote } from "./fx.js";
 import { mparEnabled, mparRate, syncMparRef } from "./mpar.js";
+import { notPast } from "./vitrine.js";
 import { DISP_RE, RES_RE, disponibilidad, reservar } from "./herramientas.js";
 
 // Marcas que la IA agrega al final (nunca le llegan al cliente).
@@ -55,13 +56,25 @@ async function respuestasActivas(env) {
 
 // ---------- Contexto: lo que hay en la web ----------
 let cache = { at: 0, text: "", titles: [] };
-export const resetCatalogo = () => { cache = { at: 0, text: "", titles: [] }; }; // para las pruebas
+export const resetCatalogo = () => { cache = { at: 0, text: "", titles: [] }; cercanos = { at: 0, text: "" }; }; // para las pruebas
+// Lo que se vende en la zona de la agencia (Buenos Aires, Colonia, Montevideo) y lo destacado va con todo el detalle; el resto, resumido.
+// Todos los publicados entran siempre: con un tope de 80 y los más nuevos primero, al cargar 73 destinos Gaspi se quedó sin las casas de tango.
+const ZONA = new Set(Object.entries((SITE.reco && SITE.reco.excursiones) || {}).flatMap(([k, v]) => [k, v.zona]));
+const enDetalle = (p) => !ZONA.size || ZONA.has(p.category) || Number(p.featured) === 1;
+const zonaPrimero = (rows) => { const l = rows.filter(notPast); return [...l.filter(enDetalle), ...l.filter((p) => !enDetalle(p))]; }; // un evento que ya pasó no se ofrece
 async function web(env) {
   if (Date.now() - cache.at < 60000 && cache.text) return cache;
   const db = env.DB, base = siteUrl(env) || "";
-  const cats = new Map(((await db.prepare("SELECT slug, label FROM categories WHERE kind='packages'").all()).results || []).map((c) => [c.slug, c.label]));
-  // Para niños y políticas de los paquetes combinados hacen falta sus servicios (aunque no estén publicados).
-  const all = ((await db.prepare("SELECT id, slug, title, price, meta, accepts_children, kids_policy, booking_enabled, time_booking FROM packages").all().catch(() => ({ results: [] }))).results) || [];
+  const [rCats, all, rPub, rTop, rPosts] = await leerJuntas(db, [
+    "SELECT slug, label FROM categories WHERE kind='packages'",
+    // Para niños y políticas de los paquetes combinados hacen falta sus servicios (aunque no estén publicados).
+    "SELECT id, slug, title, price, meta, accepts_children, kids_policy, booking_enabled, time_booking FROM packages",
+    "SELECT id, slug, title, category, featured, price, price_old, excerpt, details, content, meta, booking_enabled, pay_mode, time_booking, min_pax, max_pax, accepts_children, kids_policy FROM packages WHERE published=1 ORDER BY featured DESC, home_order, id DESC LIMIT 400",
+    // Prueba social real: los más reservados y pagados de los últimos 4 meses (al menos 3 reservas) se marcan como "más elegidos".
+    "SELECT package_id, COUNT(*) n FROM bookings WHERE status='pagada' AND created_at > datetime('now','-120 days') GROUP BY package_id HAVING n >= 3 ORDER BY n DESC LIMIT 3",
+    "SELECT slug, title, excerpt FROM posts WHERE published=1 ORDER BY featured DESC, id DESC LIMIT 40",
+  ].map((q) => db.prepare(q)));
+  const cats = new Map(rCats.map((c) => [c.slug, c.label]));
   const PT = { policyTypes: { menores: "Menores", cancelacion: "Cancelación", documentacion: "Documentación", pagos: "Pagos" }, lang: "es" };
   const ninos = (p, items) => {
     if (items) {
@@ -74,11 +87,9 @@ async function web(env) {
     // Política de menores solo para algunas opciones: en las demás, los niños pagan como adulto.
     return sc.length ? `${kidsText(t, "es", curOf(p.price))}, SOLO en la opción ${sc.map((x) => (optionsOf(p).find((o) => o.name.toLowerCase() === x) || { name: x }).name).join(" / ")}; en las otras opciones los niños pagan como adulto` : kidsText(t, "es", curOf(p.price));
   };
-  const rows = (await db.prepare("SELECT id, slug, title, category, price, price_old, excerpt, details, content, meta, booking_enabled, pay_mode, time_booking, min_pax, max_pax, accepts_children, kids_policy FROM packages WHERE published=1 ORDER BY featured DESC, home_order, id DESC LIMIT 80").all()).results || [];
-  // Prueba social real: los más reservados y pagados de los últimos 4 meses (al menos 3 reservas) se marcan como "más elegidos".
-  const top = new Set(((await db.prepare("SELECT package_id, COUNT(*) n FROM bookings WHERE status='pagada' AND created_at > datetime('now','-120 days') GROUP BY package_id HAVING n >= 3 ORDER BY n DESC LIMIT 3").all().catch(() => ({ results: [] }))).results || []).map((r) => r.package_id));
+  const rows = zonaPrimero(rPub), top = new Set(rTop.map((r) => r.package_id));
   const pkgs = rows.map((p) => {
-    const m = parseMeta(p.meta);
+    const m = parseMeta(p.meta), det = enDetalle(p), tam = (largo, corto) => (det ? largo : corto);
     const facts = (Array.isArray(m.facts) ? m.facts : []).filter((f) => Array.isArray(f) && f[0] && f[1]).map((f) => `${f[0]}: ${f[1]}`).join("; ");
     const times = timesOf(p).map((t) => t[0]).join(", ");
     const opts = optionsOf(p).map((o) => `${o.name}: ${precio(o.price)}${o.old ? ` (antes ${precio(o.old)})` : ""}${o.times.length ? `, horario ${o.times.join(" o ")}` : ""}`).join("; ");
@@ -95,17 +106,17 @@ async function web(env) {
       opts && `  Opciones (cada una con su precio): ${opts}`,
       ...(optionsOf(p).length ? optionsOf(p).map((o) => [o.name, qtyTable(p, o.name)]) : [["", qtyTable(p)]]).filter((x) => x[1]).map(([o, t]) => `  PRECIO TOTAL SEGÚN LA CANTIDAD DE PERSONAS${o ? ` (opción ${o})` : ""} (usá este, no multipliques): ${[...t].map(([n, r]) => `${n} ${n === 1 ? "persona" : "personas"}: ${r.txt}`).join("; ")}`),
       times && `  Horarios: ${times}`,
-      facts && `  Datos: ${clip(facts, 400)}`,
-      p.excerpt && `  Resumen: ${clip(p.excerpt, 300)}`,
-      p.details && `  Incluye/detalles: ${clip(p.details, 500)}`,
-      p.content && `  Descripción: ${clip(p.content, 700)}`,
+      facts && `  Datos: ${clip(facts, tam(400, 160))}`,
+      p.excerpt && `  Resumen: ${clip(p.excerpt, tam(300, 140))}`,
+      p.details && `  Incluye/detalles: ${clip(p.details, tam(500, 200))}`,
+      det && p.content && `  Descripción: ${clip(p.content, 700)}`,
       `  Personas: ${p.min_pax || 1} a ${p.max_pax || 10} · ${reserva}`,
-      kids && `  Niños: ${clip(kids, 400)}`,
-      pols && `  Políticas: ${clip(pols, 500)}`,
+      kids && `  Niños: ${clip(kids, tam(400, 180))}`,
+      pols && `  Políticas: ${clip(pols, tam(500, 160))}`,
       `  Enlace: ${base}/paquetes/${p.slug}/`,
     ].filter(Boolean).join("\n");
   }).join("\n");
-  const posts = ((await db.prepare("SELECT slug, title, excerpt FROM posts WHERE published=1 ORDER BY featured DESC, id DESC LIMIT 40").all().catch(() => ({ results: [] }))).results || [])
+  const posts = rPosts
     .map((p) => `• ${p.title}${p.excerpt ? ` — ${clip(p.excerpt, 160)}` : ""} → ${base}/blog/${p.slug}/`).join("\n");
   cache = { at: Date.now(), text: pkgs, posts, titles: rows.map((r) => r.title) };
   return cache;
@@ -118,15 +129,17 @@ const DIAS_C = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 async function proximosConLugar(env, now = Date.now()) {
   if (now - cercanos.at < 60000 && cercanos.at) return cercanos.text;
   const db = env.DB;
-  const rows = ((await db.prepare("SELECT * FROM packages WHERE published=1 AND booking_enabled=1 ORDER BY featured DESC, home_order, id DESC LIMIT 30").all().catch(() => ({ results: [] }))).results) || [];
+  // Solo los de la zona y los destacados: para los demás destinos la IA consulta la fecha puntual con la marca.
+  const rows = zonaPrimero(((await db.prepare("SELECT * FROM packages WHERE published=1 AND booking_enabled=1 ORDER BY featured DESC, home_order, id DESC LIMIT 400").all().catch(() => ({ results: [] }))).results) || []).filter(enDetalle).slice(0, 60);
   const hoy = new Date(now - 3 * 3600e3).toISOString().slice(0, 10);
   const fin = new Date(Date.parse(hoy + "T00:00:00Z") + 7 * 864e5).toISOString().slice(0, 10);
   const meses = [...new Set([hoy.slice(0, 7), fin.slice(0, 7)])];
-  // Un producto por vez en paralelo (cada uno son 2 o 3 consultas por mes): son pocos y se guarda 60 s.
-  const out = (await Promise.all(rows.filter((p) => !isBundle(p) && bookingConfig(p).enabled).map(async (p) => {
+  const estado = await monthStates(db, meses).catch((e) => { console.error("días con lugar:", e?.message); return null; });
+  if (!estado) return "";
+  const out = rows.filter((p) => !isBundle(p) && bookingConfig(p).enabled).map((p) => {
     const cfg = bookingConfig(p);
     try {
-      const dias = (await Promise.all(meses.map((m) => monthState(db, p, m)))).flatMap((x) => x.days).filter((d) => d.day >= hoy && d.day <= fin && d.st === "open");
+      const dias = meses.map((m) => estado(p, m)).flatMap((x) => x.days).filter((d) => d.day >= hoy && d.day <= fin && d.st === "open");
       const t = dias.slice(0, 3).map((d) => {
         const wd = DIAS_C[new Date(d.day + "T00:00:00Z").getUTCDay()];
         const slots = cfg.byTime ? d.slots.filter((x) => x.st === "open") : [];
@@ -135,7 +148,7 @@ async function proximosConLugar(env, now = Date.now()) {
       });
       return `- ${p.title} [${p.slug}]: ${t.length ? t.join(" · ") : "sin lugar en los próximos 7 días"}`;
     } catch { return ""; } // si falla un producto, siguen los demás
-  }))).filter(Boolean);
+  }).filter(Boolean);
   cercanos = { at: now, text: out.join("\n") };
   return cercanos.text;
 }
@@ -154,11 +167,12 @@ async function google(env) {
 
 // Reservas del cliente (por teléfono) para que la IA pueda decir si un pago ya está acreditado.
 // Se comparan los últimos 8 dígitos: WhatsApp y el formulario pueden escribir el mismo número distinto (+55, 9 inicial, guiones).
-async function reservasDe(db, contact) {
+const reservasRecientes = async (db) => (await db.prepare(`SELECT b.id, b.day, b.time, b.pax, b.status, b.total, b.currency, b.phone, b.option_name, p.title FROM bookings b
+    LEFT JOIN packages p ON p.id = b.package_id WHERE b.parent_id = 0 AND b.created_at > datetime('now','-120 days') AND b.phone <> '' ORDER BY b.id DESC LIMIT 300`).all().catch(() => ({ results: [] }))).results || [];
+async function reservasDe(db, contact, recientes = null) {
   const tail = String(contact || "").replace(/\D/g, "").slice(-8);
   if (tail.length < 8) return [];
-  const rows = (await db.prepare(`SELECT b.id, b.day, b.time, b.pax, b.status, b.total, b.currency, b.phone, b.option_name, p.title FROM bookings b
-    LEFT JOIN packages p ON p.id = b.package_id WHERE b.parent_id = 0 AND b.created_at > datetime('now','-120 days') AND b.phone <> '' ORDER BY b.id DESC LIMIT 300`).all().catch(() => ({ results: [] }))).results || [];
+  const rows = recientes || await reservasRecientes(db);
   return rows.filter((r) => String(r.phone).replace(/\D/g, "").endsWith(tail)).slice(0, 5);
 }
 const reservasTxt = (rows) => rows.map((r) => `- Reserva #${r.id}: ${r.title || "paquete"}${r.option_name ? ` (${r.option_name})` : ""}, ${r.day}${r.time ? " " + r.time : ""}, ${r.pax} pers., total ${(r.total / 100).toFixed(2)} ${r.currency || ""} · estado: *${r.status}*`).join("\n");
@@ -204,7 +218,7 @@ export async function systemPrompt(env, ctx = {}) {
   const hoy = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // fecha en Buenos Aires (UTC-3)
   // Pix manual del panel (mientras no haya pasarela): se cobra con la clave de la agencia y el comprobante.
   // Clave Pix manual del panel: es el cobro de los productos que no cobran Pix online (con Woovi activo queda para esos).
-  const pixA = pixEnabled(env), pixM = await pixManual(env.DB);
+  const pixA = pixEnabled(env), pixM = ctx.pixM !== undefined ? ctx.pixM : await pixManual(env.DB);
   // Monedas por país y Mercado Pago Argentina: solo entran al prompt si están encendidos (si no, todo sigue en reales y Pix).
   const fxQ = await fxQuote(env).catch(() => ({ on: false })), mpOk = mparEnabled(env) && (await mparRate(env.DB, env).catch(() => 0)) > 0;
   const fxTxt = monedasTxt(fxQ, mpOk);
@@ -401,7 +415,7 @@ El *Tango Porteño* sale *R$ 210* por persona, con traslado ida y vuelta.
 DATOS DEL CLIENTE (lo que ya sabés)
 - Nombre en WhatsApp: ${nombre || "(no lo sabemos)"}
 - ORIGEN del contacto: ${origen || "Contacto directo"}${fxTxt && ctx.contact ? `\n- PAÍS del número de WhatsApp: ${paisDe(ctx.contact)}` : ""}
-${Object.keys(F).length ? Object.entries(F).map(([k, v]) => `- ${ETIQUETAS[k] || k}: ${v}`).join("\n") + "\n" : ""}- Lo demás está en la charla: revisala antes de preguntar. Estos datos valen aunque ya no aparezcan en la charla: NO los vuelvas a preguntar.
+${Object.keys(F).some((k) => ETIQUETAS[k]) ? Object.entries(F).filter(([k]) => ETIQUETAS[k]).map(([k, v]) => `- ${ETIQUETAS[k] || k}: ${v}`).join("\n") + "\n" : ""}- Lo demás está en la charla: revisala antes de preguntar. Estos datos valen aunque ya no aparezcan en la charla: NO los vuelvas a preguntar.
 
 RESERVAS DE ESTE CLIENTE (según el sistema, hace un instante)
 ${reservas === null ? "(No disponible en esta prueba.)" : reservas.length ? reservasTxt(reservas) : "(No hay reservas con su número de teléfono.)"}
@@ -484,7 +498,8 @@ async function guardarFicha(db, chatId, datos) {
 
 export async function pensar(env, history, ctx = {}) {
   if (!ctx.idioma) ctx = { ...ctx, idioma: idiomaTextos(history.filter((h) => h.role === "user" && !String(h.text).startsWith("[")).map((h) => h.text).reverse().slice(0, 6)) || (ctx.seguimiento ? lang2(env) : "") };
-  const system = await systemPrompt(env, ctx), messages = history.slice(-HISTORY);
+  const pmK = await pixManual(env.DB).catch(() => null);
+  const system = await systemPrompt(env, { ...ctx, pixM: pmK }), messages = history.slice(-HISTORY);
   // Para la confirmación de reservas: último mensaje del cliente y el último de Gaspi antes de él.
   const ult = [...messages].reverse().find((m) => m.role === "user"), iu = messages.lastIndexOf(ult);
   ctx = { ...ctx, inicio: Date.now(), ultimo: ult ? String(ult.text) : "", previo: String([...messages.slice(0, Math.max(0, iu))].reverse().find((m) => m.role === "assistant")?.text || "") };
@@ -551,7 +566,6 @@ export async function pensar(env, history, ctx = {}) {
   if (ctx.chatId) await guardarFicha(env.DB, ctx.chatId, datos).catch(() => {});
   // Pix manual: el titular de la cuenta siempre va en el mensaje (el cliente lo ve al pagar y tiene que coincidir).
   // Y la clave va siempre exacta: si la IA la escribió con una letra cambiada ("viagens" en vez de "viajes"), se corrige.
-  const pmK = await pixManual(env.DB).catch(() => null);
   let reply2 = pmK && pmK.chave ? clavePixExacta(reply, pmK.chave) : reply;
   // Portugués: palabras en español que se cuelan de los ejemplos.
   if (ctx.idioma === "pt") reply2 = reply2.replace(/\bpor persona\b/g, "por pessoa").replace(/\bpor personas\b/g, "por pessoa");
@@ -646,9 +660,9 @@ export async function recibir(env, { channel, contact, name = "", text, extId = 
     const ult = await one(db, "SELECT MAX(id) id FROM ia_messages WHERE chat_id=? AND role='user'", chat.id);
     if (ult && Number(ult.id) > msgId) return { skip: "agrupado con el mensaje siguiente" };
   }
-  const hora = (await one(db, "SELECT COUNT(*) n FROM ia_messages WHERE chat_id=? AND role='assistant' AND at > datetime('now','-1 hour')", chat.id))?.n || 0;
+  const { hora, dia } = (await one(db, `SELECT (SELECT COUNT(*) FROM ia_messages WHERE chat_id=? AND role='assistant' AND at > datetime('now','-1 hour')) hora,
+    (SELECT COUNT(*) FROM ia_messages WHERE role='assistant' AND at > datetime('now','-1 day')) dia`, chat.id)) || { hora: 0, dia: 0 };
   if (hora >= MAX_PER_HOUR) { await flag(db, chat, "Muchos mensajes en una hora: la IA espera"); return { skip: "tope por hora" }; }
-  const dia = (await one(db, "SELECT COUNT(*) n FROM ia_messages WHERE role='assistant' AND at > datetime('now','-1 day')"))?.n || 0;
   if (dia >= (parseInt(env.IA_MAX_DIARIO, 10) || DEFAULT_DAILY)) return aviso(env, chat, "Se alcanzó el tope diario de la IA");
 
   // Presentación: solo la primera vez que la agencia le escribe. Si ya hablaron pero hace más de 12 horas, "hola de nuevo" sin presentarse.
@@ -670,11 +684,16 @@ export async function recibir(env, { channel, contact, name = "", text, extId = 
   if (r.handoff) await flag(db, chat, "La IA pidió que una persona mire la charla");
   if (r.pago) await run(db, "UPDATE ia_chats SET pay_check=1, pay_since=CURRENT_TIMESTAMP WHERE id=?", chat.id);
   // Reserva creada por la IA con Pix: el código copia e cola va en un mensaje aparte (así el cliente lo copia entero de un toque).
-  const extra = r.mp ? [r.mp] : r.pix ? [r.pix] : [];
-  if (r.mp) await guardarMensaje(db, chat.id, "assistant", `[Enlace de pago de Mercado Pago enviado: ${r.mp}]`);
-  // Código copia e cola (empieza con 000201) o clave Pix manual del panel.
-  if (r.pix) await guardarMensaje(db, chat.id, "assistant", /^000201/.test(r.pix) ? "[Código Pix enviado]" : `[Clave Pix enviada: ${r.pix}]`);
+  const extra = await guardarPago(db, chat.id, r);
   return { reply: r.reply, extra, handoff: r.handoff, pago: r.pago, chatId: chat.id, lang: r.idioma || await idiomaDe(db, chat.id, env) };
+}
+
+// Reserva creada por la IA: anota en la charla el pago enviado y devuelve los mensajes aparte que hay que mandarle al cliente.
+async function guardarPago(db, chatId, r) {
+  if (r.mp) await guardarMensaje(db, chatId, "assistant", `[Enlace de pago de Mercado Pago enviado: ${r.mp}]`);
+  // Código copia e cola (empieza con 000201) o clave Pix manual del panel.
+  if (r.pix) await guardarMensaje(db, chatId, "assistant", /^000201/.test(r.pix) ? "[Código Pix enviado]" : `[Clave Pix enviada: ${r.pix}]`);
+  return r.mp ? [r.mp] : r.pix ? [r.pix] : [];
 }
 
 // La IA no pudo responder: la charla queda marcada y el cliente recibe un aviso amable (una sola vez seguida, no en cada mensaje).
@@ -690,7 +709,8 @@ async function aviso(env, chat, reason) {
 
 // Mensajes que quedaron sin respuesta porque la IA falló (saturada, sin cupo): el aviso programado los reintenta.
 // Si sigue fallando a los 20 minutos, recién ahí el cliente recibe el aviso amable y la charla queda para el equipo.
-export async function reintentos(env, { enviar, max = 10 }) {
+// Pocas charlas por pasada (el aviso corre cada 5 minutos): cada una son unas 15 consultas y Cloudflare corta a las 50.
+export async function reintentos(env, { enviar, max = 2 }) {
   const db = env.DB;
   await ensureSchema(db);
   if (!(await respuestasActivas(env)) || !aiConfig(env).ready) return { reintentados: 0 };
@@ -703,24 +723,30 @@ export async function reintentos(env, { enviar, max = 10 }) {
       -- Sin respuesta y sin marca: el proceso se cortó (la IA tardó demasiado). Se toma a los 2 minutos.
       OR ((SELECT role FROM ia_messages m WHERE m.chat_id=c.id ORDER BY m.id DESC LIMIT 1)='user'
           AND c.updated_at < datetime('now','-2 minutes') AND c.updated_at > datetime('now','-6 hours'))
-    ) ORDER BY c.updated_at LIMIT ?`).bind(`${REINTENTO}%`, max).all()).results || [];
+    ) ORDER BY c.updated_at LIMIT ?`).bind(`${REINTENTO}%`, 40).all()).results || [];
   const dia = (await one(db, "SELECT COUNT(*) n FROM ia_messages WHERE role='assistant' AND at > datetime('now','-1 day')"))?.n || 0;
   if (dia >= (parseInt(env.IA_MAX_DIARIO, 10) || DEFAULT_DAILY)) return { reintentados: 0, off: "tope diario" };
   const out = [];
+  let intentos = 0;
   for (const c of chats) {
+    if (intentos >= max) break; // cuenta las que se intentan, no las que se saltean: si no, dos charlas salteadas trababan la fila
     if (c.ultimo !== "user" || !c.last_user) continue;
     if (c.en_hora >= MAX_PER_HOUR) continue; // el tope por hora vale también acá
     if (/^\[El cliente envió (un audio|un video)\]$/.test(String(c.last_text || ""))) continue; // ya se le pidió que escriba
     const mins = (Date.now() - Date.parse(String(c.last_user).replace(" ", "T") + "Z")) / 60000;
     if (mins > 6 * 60) { await run(db, "UPDATE ia_chats SET handoff_reason='La IA no pudo responder: revisar' WHERE id=?", c.id); continue; }
+    intentos++;
     const { primera, retoma } = await presentacion(db, c.id);
     let r = null;
-    try { r = await pensar(env, await historial(db, c.id), { reservas: await reservasDe(db, c.contact), nombre: c.name, origen: c.origin, primera, retoma, chatId: c.id, ficha: c.datos }); }
+    try { r = await pensar(env, await historial(db, c.id), { reservas: await reservasDe(db, c.contact), nombre: c.name, origen: c.origin, primera, retoma, chatId: c.id, ficha: c.datos, contact: c.channel === "whatsapp" ? c.contact : "" }); }
     catch (e) { console.error("reintento:", e?.message); }
     const lang = await idiomaDe(db, c.id, env);
+    // Mientras pensaba entró otro mensaje: contesta el que atiende ese (salvo que ya haya una reserva: tiene que recibir el pago).
+    if (r?.reply && !r.pix && !r.mp && (await one(db, "SELECT COUNT(*) n FROM ia_messages WHERE chat_id=? AND role='user' AND at > ?", c.id, c.last_user))?.n) continue;
     if (r?.reply) {
       try { await enviar(c.contact, r.reply, lang); } catch (e) { console.error("reintento envío:", e?.message); continue; }
       await guardarMensaje(db, c.id, "assistant", r.reply);
+      for (const x of await guardarPago(db, c.id, r)) { try { await enviar(c.contact, x, lang); } catch (e) { console.error("reintento pago:", e?.message); r.handoff = true; } }
       await run(db, "UPDATE ia_chats SET handoff=?, handoff_reason=? WHERE id=?", r.handoff ? 1 : 0, r.handoff ? "La IA pidió que una persona mire la charla" : "", c.id);
       if (r.pago) await run(db, "UPDATE ia_chats SET pay_check=1, pay_since=CURRENT_TIMESTAMP WHERE id=?", c.id);
       out.push({ chat: c.id, ok: true });
@@ -858,7 +884,7 @@ export async function seguimientoHoras(db) {
   return Math.min(20, Math.max(1, parseInt(v, 10) || 3));
 }
 const horaBA = (env) => (env.IA_HORA_PRUEBA !== undefined ? Number(env.IA_HORA_PRUEBA) : new Date(Date.now() - 3 * 3600e3).getUTCHours());
-export async function seguimientos(env, { enviar, max = 10 } = {}) {
+export async function seguimientos(env, { enviar, max = 2 } = {}) { // max: como en reintentos, por el tope de 50 consultas
   const db = env.DB;
   await ensureSchema(db);
   const horas = await seguimientoHoras(db);
@@ -868,13 +894,17 @@ export async function seguimientos(env, { enviar, max = 10 } = {}) {
   if (h < 9 || h >= 21) return { off: "fuera de horario (9 a 21 h)" };
   const rows = (await db.prepare(`SELECT c.*,
       (SELECT MAX(at) FROM ia_messages m WHERE m.chat_id=c.id AND m.role='user') AS last_user,
-      (SELECT role FROM ia_messages m WHERE m.chat_id=c.id ORDER BY m.id DESC LIMIT 1) AS last_role
+      (SELECT role FROM ia_messages m WHERE m.chat_id=c.id ORDER BY m.id DESC LIMIT 1) AS last_role,
+      (SELECT CASE WHEN w.status='fallido' THEN w.error ELSE '' END FROM wa_estados w WHERE w.contact=c.contact ORDER BY w.updated_at DESC, w.created_at DESC, w.rowid DESC LIMIT 1) AS bloqueo
     FROM ia_chats c
-    WHERE c.channel='whatsapp' AND c.paused=0 AND c.handoff=0 AND c.pay_check=0
+    WHERE c.channel='whatsapp' AND c.paused=0 AND c.handoff=0 AND c.pay_check=0 AND c.updated_at > datetime('now','-2 day')
+      -- Si alguien del equipo escribió en las últimas 24 h, la charla la lleva una persona: no se mete el seguimiento.
+      AND NOT EXISTS (SELECT 1 FROM ia_messages a WHERE a.chat_id=c.id AND a.role='agent' AND a.at > datetime('now','-24 hours'))
     ORDER BY c.updated_at DESC LIMIT 200`).all()).results || [];
   const out = [];
+  let recientes = null, intentos = 0;
   for (const c of rows) {
-    if (out.length >= max) break;
+    if (intentos >= max) break;
     if (!c.last_user || c.last_role !== "assistant") continue; // la última palabra tiene que ser de Gaspi (no del cliente ni del equipo)
     // Primero las cuentas que no leen la base (tiempo de silencio y seguimientos ya hechos): así las consultas de abajo corren
     // solo para las pocas charlas a las que les toca un seguimiento ahora (antes corrían para todas, cada 5 minutos).
@@ -886,17 +916,15 @@ export async function seguimientos(env, { enviar, max = 10 } = {}) {
     if (enEste >= 2) continue;
     if (enEste === 0 && (silencio < horas || silencio > 22)) continue;
     if (enEste === 1 && (silencio < 16 || silencio > 23 || desdeAnterior < 3)) continue;
-    // Si alguien del equipo escribió en las últimas 24 h, la charla la lleva una persona: no se mete el seguimiento.
-    if ((await one(db, "SELECT COUNT(*) n FROM ia_messages WHERE chat_id=? AND role='agent' AND at > datetime('now','-24 hours')", c.id))?.n) continue;
     // Si lo último que se le mandó por la API no le llegó por un bloqueo que no se va solo (país sin verificar en Meta 130497,
     // número sin WhatsApp 131026 o fuera de la lista de prueba 131030), el seguimiento tampoco le va a llegar: no se intenta.
     // (Pasaba con clientes de Brasil: el equipo contestaba desde el celular, la charla volvía a "sin atender" y el seguimiento fallaba.)
-    const ultEnvio = await one(db, "SELECT status, error FROM wa_estados WHERE contact=? ORDER BY updated_at DESC, created_at DESC LIMIT 1", c.contact).catch(() => null);
-    if (ultEnvio && ultEnvio.status === "fallido" && /código (130497|131026|131030)\b/.test(String(ultEnvio.error || ""))) continue;
-    const reservas = await reservasDe(db, c.contact);
+    if (/código (130497|131026|131030)\b/.test(String(c.bloqueo || ""))) continue;
+    recientes = recientes || await reservasRecientes(db);
+    const reservas = await reservasDe(db, c.contact, recientes);
     const hace2 = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
     if (reservas.some((r) => r.status === "pagada" && String(r.day) >= hace2)) continue; // ya compró: no se lo molesta
-    let r;
+    let r; intentos++;
     try {
       const hist = await historial(db, c.id);
       r = await pensar(env, [...hist, { role: "user", text: "[El cliente no respondió. Escribí ahora el mensaje de seguimiento.]" }], { reservas, nombre: c.name, origen: c.origin, primera: false, seguimiento: Math.round(silencio), segundo: enEste === 1, chatId: c.id, ficha: c.datos });
@@ -934,7 +962,7 @@ const TPL_TXT = {
   en: (n, pk, dia) => `Hi ${n}! Your booking for ${pk} on ${dia} wasn't confirmed because the Pix payment wasn't completed. Would you like me to send you a new Pix to secure your spot?`,
 };
 const tail8 = (t) => String(t || "").replace(/\D/g, "").slice(-8);
-export async function recuperarPix(env, { max = 10 } = {}) {
+export async function recuperarPix(env, { max = 3 } = {}) {
   const db = env.DB;
   await ensureSchema(db);
   if ((await setting(db, KEY_RECUPERO)) === "0") return { recupero: "apagado" };
@@ -953,7 +981,7 @@ export async function recuperarPix(env, { max = 10 } = {}) {
   const tpl = String((await setting(db, KEY_TPL_PIX)) || TPL_PIX).trim();
   const vistos = new Set(), out = [];
   for (const b of rows) {
-    if (out.filter((x) => x.ok).length >= max) break;
+    if (out.length >= max) break; // el resto, en la próxima pasada
     await run(db, "UPDATE bookings SET recover_at = CURRENT_TIMESTAMP WHERE id = ?", b.id); // primero se marca: nunca dos veces
     const tel = String(b.phone).replace(/\D/g, ""), t8 = tail8(tel);
     const salta = (why) => out.push({ id: b.id, ok: false, why });

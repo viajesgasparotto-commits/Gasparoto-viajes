@@ -146,7 +146,7 @@ function leftOf(d, item, time) {
   if (!item.reservable) return { left: null, slots: [] };
   if (!d || d.st !== "open") return { left: 0, slots: [] };
   if (!item.byTime) return { left: d.left, slots: [] };
-  const slots = d.slots.filter((x) => x.st !== "past" && x.st !== "closed").map((x) => ({ t: x.t, left: x.st === "full" ? 0 : x.left }));
+  const slots = d.slots.filter((x) => x.st !== "past" && x.st !== "closed" && x.st !== "late").map((x) => ({ t: x.t, left: x.st === "full" ? 0 : x.left }));
   if (time) { const s = slots.find((x) => x.t === time); return { left: s ? s.left : 0, slots }; }
   return { left: Math.max(0, ...slots.map((x) => x.left)), slots };
 }
@@ -256,6 +256,23 @@ export async function bookingItin(db, row) {
   const out = kids.map((k) => ({ title: k.title, option: k.option_name || "", day: k.day, time: k.time || "" }));
   for (const it of items) if (!it.reservable) out.push({ title: it.title, option: it.option, day: addDays(row.day, it.day - 1), time: it.planTime || "" });
   return out.sort((a, b) => (a.day + a.time < b.day + b.time ? -1 : a.day + a.time > b.day + b.time ? 1 : 0));
+}
+
+// Un servicio cambió de dirección: los paquetes que lo incluyen lo nombran por ella (parts y plan). Sin esto lo perdían en silencio:
+// desaparecía de la página, del precio automático y del cupo.
+export async function renombrarEnPaquetes(db, viejo, nuevo) {
+  if (!viejo || !nuevo || viejo === nuevo) return 0;
+  const rows = (await db.prepare("SELECT id, meta FROM packages WHERE meta LIKE ?").bind(`%"${viejo}"%`).all()).results || [];
+  const st = [];
+  for (const r of rows) {
+    const m = parseMeta(r.meta);
+    if (!(m.parts || []).includes(viejo)) continue;
+    m.parts = m.parts.map((x) => (x === viejo ? nuevo : x));
+    if (Array.isArray(m.plan)) m.plan = m.plan.map((x) => (Array.isArray(x) && x[0] === viejo ? [nuevo, ...x.slice(1)] : x));
+    st.push(db.prepare("UPDATE packages SET meta=?, updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(JSON.stringify(m), r.id));
+  }
+  if (st.length) await db.batch(st);
+  return st.length;
 }
 
 // Paquetes con precio automático que incluyen este servicio: se recalculan cuando el servicio cambia (precio u opciones).

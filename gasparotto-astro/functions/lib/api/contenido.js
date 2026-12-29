@@ -9,7 +9,7 @@ import { SITE } from "../site.js";
 const isFixed = (c) => c.kind === "packages" && (SITE.fixedCategories || []).some((f) => f.slug === c.slug);
 import { cheapestOption, normMeta, optionsOf, parseMeta, precio } from "../ficha.js";
 import { offerOnSave } from "../ofertas.js";
-import { bundleItems, bundleQuote, loadParts, refreshBundlesWith } from "../bundle.js";
+import { bundleItems, bundleQuote, loadParts, refreshBundlesWith, renombrarEnPaquetes } from "../bundle.js";
 import { applyTokens, esc, findPriceWidgets, slugify } from "../html.js";
 import { clip, sanitizeHtml, stripTags } from "../seo.js";
 import { json } from "./http.js";
@@ -325,6 +325,7 @@ export async function manejarContenido({ ctx, request, env, url, res, id, method
               env.DB.prepare("UPDATE redirects SET to_path=? WHERE to_path=?").bind(newPath, oldPath),
               env.DB.prepare("INSERT OR REPLACE INTO redirects (from_path, to_path) VALUES (?, ?)").bind(oldPath, newPath),
             ]);
+            if (res === "packages") await renombrarEnPaquetes(env.DB, old.slug, d.slug);
           }
         }
       } catch (e) {

@@ -145,8 +145,12 @@ export function optionsOf(p, parse = priceNum) {
   });
 }
 // La opción más barata con precio numérico (la que se muestra como "a partir de"); si ninguna es numérica, la primera.
+// La tarifa de niño no cuenta: quedaba preelegida en la ficha y un adulto podía reservar pagando la mitad.
+const DE_NINO = /crian[çc]a|ni[ñn][oa]s?\b|menor(es)?\b|child|infantil/i;
+export const esDeNino = (name) => DE_NINO.test(name) && !/adult/i.test(name);
 export function cheapestOption(opts) {
-  const num = opts.filter((o) => o.cents > 0);
+  let num = opts.filter((o) => o.cents > 0);
+  if (num.some((o) => !esDeNino(o.name))) num = num.filter((o) => !esDeNino(o.name));
   return num.length ? num.reduce((a, b) => (b.cents < a.cents ? b : a)) : opts[0] || null;
 }
 // Horarios del producto: los de la ficha más los propios de cada opción (para el cupo por horario hacen falta todos).

@@ -167,7 +167,8 @@ export function optionTimes(p, name = "") {
   const b = baseTimes(p).map((r) => r[0]);
   return b.length ? b : timesOf(p).map((r) => r[0]);
 }
-export function parseMeta(s) { try { return JSON.parse(s || "{}") || {}; } catch { return {}; } }
+// También acepta el dato ya leído (asistente.js lo lee una vez por producto y no quince).
+export function parseMeta(s) { if (s && typeof s === "object") return s; try { return JSON.parse(s || "{}") || {}; } catch { return {}; } }
 
 // Horas aproximadas para filtrar (0 = desconocido, 24 = día completo).
 export function hoursOf(p) {

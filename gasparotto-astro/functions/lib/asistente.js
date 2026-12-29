@@ -7,7 +7,7 @@ import { parseMeta, timesOf, optionsOf, precio, qtyTable } from "./ficha.js";
 import { siteUrl, stripTags, BRAND, initBrand } from "./seo.js";
 import { SITE } from "./site.js";
 import { bundleItems, bundlePolicies, curOf, isBundle, kidsText, servicePolicies } from "./bundle.js";
-import { kidsPolicy, kidsScope, kidsTiersFor, bookingConfig, leerJuntas, monthStates, expireHolds } from "./booking.js";
+import { kidsPolicy, kidsScope, kidsTiersFor, leerJuntas, monthStates, expireHolds } from "./booking.js";
 import { pixManual } from "./pix-manual.js";
 import { pixEnabled, syncPayment } from "./pix.js";
 import { ensureSchema } from "./schema.js";
@@ -65,15 +65,16 @@ const zonaPrimero = (rows) => { const l = rows.filter(notPast); return [...l.fil
 async function web(env) {
   if (Date.now() - cache.at < 60000 && cache.text) return cache;
   const db = env.DB, base = siteUrl(env) || "";
-  const [rCats, all, rPub, rTop, rPosts] = await leerJuntas(db, [
+  const [rCats, rAll, rTop, rPosts] = await leerJuntas(db, [
     "SELECT slug, label FROM categories WHERE kind='packages'",
-    // Para niños y políticas de los paquetes combinados hacen falta sus servicios (aunque no estén publicados).
-    "SELECT id, slug, title, price, meta, accepts_children, kids_policy, booking_enabled, time_booking FROM packages",
-    "SELECT id, slug, title, category, featured, price, price_old, excerpt, details, content, meta, booking_enabled, pay_mode, time_booking, min_pax, max_pax, accepts_children, kids_policy FROM packages WHERE published=1 ORDER BY featured DESC, home_order, id DESC LIMIT 400",
+    // Todos, también los borradores: los paquetes combinados toman de ahí las políticas y los niños de sus servicios.
+    `SELECT id, slug, title, category, featured, published, price, price_old, excerpt, details, substr(content, 1, 2500) content, meta, accepts_children, kids_policy,
+      booking_enabled, pay_mode, time_booking, min_pax, max_pax, daily_capacity, weekdays, min_advance_days, min_advance_hours, horizon_days FROM packages ORDER BY featured DESC, home_order, id DESC LIMIT 500`,
     // Prueba social real: los más reservados y pagados de los últimos 4 meses (al menos 3 reservas) se marcan como "más elegidos".
     "SELECT package_id, COUNT(*) n FROM bookings WHERE status='pagada' AND created_at > datetime('now','-120 days') GROUP BY package_id HAVING n >= 3 ORDER BY n DESC LIMIT 3",
     "SELECT slug, title, excerpt FROM posts WHERE published=1 ORDER BY featured DESC, id DESC LIMIT 40",
   ].map((q) => db.prepare(q)));
+  const all = rAll.map((p) => ({ ...p, meta: parseMeta(p.meta) }));
   const cats = new Map(rCats.map((c) => [c.slug, c.label]));
   const PT = { policyTypes: { menores: "Menores", cancelacion: "Cancelación", documentacion: "Documentación", pagos: "Pagos" }, lang: "es" };
   const ninos = (p, items) => {
@@ -87,7 +88,7 @@ async function web(env) {
     // Política de menores solo para algunas opciones: en las demás, los niños pagan como adulto.
     return sc.length ? `${kidsText(t, "es", curOf(p.price))}, SOLO en la opción ${sc.map((x) => (optionsOf(p).find((o) => o.name.toLowerCase() === x) || { name: x }).name).join(" / ")}; en las otras opciones los niños pagan como adulto` : kidsText(t, "es", curOf(p.price));
   };
-  const rows = zonaPrimero(rPub), top = new Set(rTop.map((r) => r.package_id));
+  const rows = zonaPrimero(all.filter((p) => Number(p.published) === 1)), top = new Set(rTop.map((r) => r.package_id));
   const pkgs = rows.map((p) => {
     const m = parseMeta(p.meta), det = enDetalle(p), tam = (largo, corto) => (det ? largo : corto);
     const facts = (Array.isArray(m.facts) ? m.facts : []).filter((f) => Array.isArray(f) && f[0] && f[1]).map((f) => `${f[0]}: ${f[1]}`).join("; ");
@@ -118,7 +119,7 @@ async function web(env) {
   }).join("\n");
   const posts = rPosts
     .map((p) => `• ${p.title}${p.excerpt ? ` — ${clip(p.excerpt, 160)}` : ""} → ${base}/blog/${p.slug}/`).join("\n");
-  cache = { at: Date.now(), text: pkgs, posts, titles: rows.map((r) => r.title) };
+  cache = { at: Date.now(), text: pkgs, posts, titles: rows.map((r) => r.title), rows };
   return cache;
 }
 
@@ -130,16 +131,14 @@ async function proximosConLugar(env, now = Date.now()) {
   if (now - cercanos.at < 60000 && cercanos.at) return cercanos.text;
   const db = env.DB;
   // Solo los de la zona y los destacados: para los demás destinos la IA consulta la fecha puntual con la marca.
-  const rows = zonaPrimero(((await db.prepare("SELECT * FROM packages WHERE published=1 AND booking_enabled=1 ORDER BY featured DESC, home_order, id DESC LIMIT 400").all().catch(() => ({ results: [] }))).results) || []).filter(enDetalle).slice(0, 60);
+  const rows = ((await web(env)).rows || []).filter((p) => Number(p.booking_enabled) === 1 && enDetalle(p) && !isBundle(p)).slice(0, 60);
   const hoy = new Date(now - 3 * 3600e3).toISOString().slice(0, 10);
   const fin = new Date(Date.parse(hoy + "T00:00:00Z") + 7 * 864e5).toISOString().slice(0, 10);
-  const meses = [...new Set([hoy.slice(0, 7), fin.slice(0, 7)])];
-  const estado = await monthStates(db, meses).catch((e) => { console.error("días con lugar:", e?.message); return null; });
+  const estado = await monthStates(db, hoy, fin).catch((e) => { console.error("días con lugar:", e?.message); return null; });
   if (!estado) return "";
-  const out = rows.filter((p) => !isBundle(p) && bookingConfig(p).enabled).map((p) => {
-    const cfg = bookingConfig(p);
+  const out = rows.map((p) => {
     try {
-      const dias = meses.map((m) => estado(p, m)).flatMap((x) => x.days).filter((d) => d.day >= hoy && d.day <= fin && d.st === "open");
+      const { cfg, days } = estado(p), dias = days.filter((d) => d.st === "open");
       const t = dias.slice(0, 3).map((d) => {
         const wd = DIAS_C[new Date(d.day + "T00:00:00Z").getUTCDay()];
         const slots = cfg.byTime ? d.slots.filter((x) => x.st === "open") : [];

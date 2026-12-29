@@ -107,7 +107,7 @@ export function bookingConfig(p = {}) {
 // Varias lecturas en un solo viaje: para Cloudflare un batch cuenta como una consulta. Si el lote falla, se piden por separado.
 export async function leerJuntas(db, stmts) {
   try { const r = await db.batch(stmts); if (Array.isArray(r) && r.length === stmts.length && r.every((x) => x && Array.isArray(x.results))) return r.map((x) => x.results); } catch (e) { console.error("lote:", e?.message); }
-  return Promise.all(stmts.map((s) => s.all().then((x) => x.results || [], () => [])));
+  return Promise.all(stmts.map((s) => s.all().then((x) => x.results || [])));
 }
 const HOLD = "(status='pagada' OR (status='pendiente' AND hold_until > datetime('now')))";
 export async function monthState(db, p, month) {
@@ -123,17 +123,17 @@ export async function monthState(db, p, month) {
 }
 // Lo mismo para muchos productos con solo 3 consultas en total. Uno por uno eran 2 o 3 por producto y por mes: con 30 productos se pasaban
 // las 50 consultas que Cloudflare permite por pedido en el plan gratis, y lo que venía después (guardar la respuesta de Gaspi) fallaba.
-// Devuelve (p, month) => estado del mes. months: meses seguidos, del primero al último.
-export async function monthStates(db, months) {
-  const from = `${months[0]}-01`, to = `${months[months.length - 1]}-31`, all = (sql) => db.prepare(sql).bind(from, to);
+// Devuelve (p) => { cfg, days } con los días entre from y to (AAAA-MM-DD).
+export async function monthStates(db, from, to) {
+  const months = [...new Set([from.slice(0, 7), to.slice(0, 7)])], all = (sql) => db.prepare(sql).bind(from, to);
   const [ex, used, closed] = (await leerJuntas(db, [
     all("SELECT package_id, day, closed, capacity FROM availability WHERE day BETWEEN ? AND ?"),
     all(`SELECT package_id, day, time, SUM(pax) n FROM bookings WHERE day BETWEEN ? AND ? AND ${HOLD} GROUP BY package_id, day, time`),
     all("SELECT package_id, day, time FROM availability_slots WHERE day BETWEEN ? AND ? AND closed=1"),
   ])).map((l) => { const m = new Map(); for (const r of l) { if (!m.has(r.package_id)) m.set(r.package_id, []); m.get(r.package_id).push(r); } return m; });
-  return (p, month) => { const de = (m) => (m.get(p.id) || []).filter((r) => r.day.startsWith(month)); return calcularMes(p, month, de(ex), de(used), de(closed)); };
+  return (p) => { const de = (m) => m.get(p.id) || [], l = months.map((x) => calcularMes(p, x, de(ex), de(used), de(closed), from, to)); return { cfg: l[0].cfg, days: l.flatMap((x) => x.days) }; };
 }
-function calcularMes(p, month, exRows, usedRows, closedRows) {
+function calcularMes(p, month, exRows, usedRows, closedRows, desde = "", hasta = "") {
   const cfg = bookingConfig(p), today = todayBA();
   const [y, m] = month.split("-").map(Number);
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -149,7 +149,9 @@ function calcularMes(p, month, exRows, usedRows, closedRows) {
   const dep0 = cfg.times.length ? [...cfg.times].sort()[0] : "00:00"; // salida de referencia cuando se reserva por día
   const days = [];
   for (let d = 1; d <= last; d++) {
-    const day = `${month}-${pad(d)}`, e = ex.get(day), wd = new Date(day + "T00:00:00Z").getUTCDay();
+    const day = `${month}-${pad(d)}`;
+    if ((desde && day < desde) || (hasta && day > hasta)) continue;
+    const e = ex.get(day), wd = new Date(day + "T00:00:00Z").getUTCDay();
     const cap = e && e.capacity != null ? e.capacity : cfg.capacity, booked = used.get(day) || 0;
     let left = Math.max(0, cap - booked), slots = [];
     if (cfg.byTime) {

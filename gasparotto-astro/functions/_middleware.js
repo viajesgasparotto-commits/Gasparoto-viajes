@@ -19,10 +19,11 @@ import { itemForLang, liveTranslations } from "./lib/translations.js";
 import { mparEnabled, mparRate } from "./lib/mpar.js";
 import { fxArsRate } from "./lib/fx.js";
 import { packagePage } from "./lib/pagina-ficha.js";
+import { avisoTraslados, esTraslado, sinTraslados, trasladoPara, trasladosBody, TRASLADOS_SQL } from "./lib/traslados.js";
 import { landing, landingBody, landingLd } from "./lib/landing.js";
 import { vitrine, notPast } from "./lib/vitrine.js";
 import { sitemap, feed, metaCatalog } from "./lib/feeds.js";
-import { rows, LIVE, relatedFor, postIndex, adjacentFor, searchPosts, PKG_CARD_COLS, relatedPkgRows, pkgsParaNota, notasDeFicha, pickRelated, liveCounts, allCats, publicCats, toChips, vistaDe, subPath, paraVos } from "./lib/datos-sitio.js";
+import { rows, LIVE, relatedFor, postIndex, adjacentFor, searchPosts, PKG_CARD_COLS, relatedPkgRows, pkgsParaNota, notasDeFicha, perfiles, pickRelated, liveCounts, allCats, publicCats, toChips, vistaDe, subPath, paraVos } from "./lib/datos-sitio.js";
 import { fixedPage as trFixedPage, translationMap, overlayPkgs, catLabel, langLinks, altsFor, langSwitch, LANG_CSS } from "./lib/sitio-es.js";
 
 const NO_CACHE = "no-cache, must-revalidate";
@@ -280,11 +281,9 @@ async function handlePt(ctx) {
   }
   // Páginas fijas
   const fixedPage = Object.entries(SITE.pages).find(([k]) => k === path);
-  // Traslados: la página fija muestra, si existen, los paquetes/servicios publicados que son traslados (por título, categoría o subcategoría).
+  // Traslados: página propia, por ciudad y con precios (functions/lib/traslados.js). No aparecen en los listados de paseos.
   if (fixedPage && fixedPage[1] === "traslados") {
-    const isTransfer = (x) => /trasl|transfer/i.test(`${x.title} ${x.category} ${x.subcategory || ""}`);
-    const list = loc((await rows(env, "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC")).filter(isTransfer));
-    const block = list.length ? `<section class="tw tw-section bg-white"><div class="tw-wrap"><h2 data-fx="up" class="m-0 mb-12 font-display text-h2 font-semibold text-ink">${esc(pick(L.lang, "Traslados disponíveis", "Traslados disponibles", "Available transfers"))}</h2>${pkgSection(list, "", wa, L, "")}</div></section>` : "";
+    const block = trasladosBody(loc(await rows(env, TRASLADOS_SQL)).filter(esTraslado), cats, L.lang);
     return (await staticPage(env, url, "traslados", 200, (b) => putPanel(b, "traslados", block))) || next();
   }
   if (fixedPage) return (await staticPage(env, url, fixedPage[1])) || next();
@@ -292,7 +291,7 @@ async function handlePt(ctx) {
   if (env.DB) {
     // Servicios: todo lo que se vende solo (lo que no es un paquete). Un paquete combina varios de estos servicios.
     if (path === "/servicios/") {
-      const every = loc((await rows(env, "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC")).filter(notPast));
+      const every = loc(sinTraslados((await rows(env, "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC")).filter(notPast)));
       const all = every.filter((x) => kindOf(x) !== "paquete"), hasBundles = every.some((x) => kindOf(x) === "paquete");
       const T = tr(env);
       const has = new Set(all.map((x) => x.category)), svcCats = cats.filter((c) => c.kind === "packages" && has.has(c.slug)); // en el orden del panel
@@ -305,7 +304,7 @@ async function handlePt(ctx) {
         : "";
       const canonical = siteUrl(env) + path;
       const ld = { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: T.sv, item: canonical }] };
-      return listPage(env, pick(L.lang, "Serviços turísticos em Buenos Aires e preços", "Servicios turísticos en Buenos Aires y precios", "Buenos Aires tours and services: prices"), pick(L.lang, "Reserve cada serviço por separado: city tour, shows de tango, passeios de um dia e traslados em Buenos Aires, com preço por pessoa.", "Reservá cada servicio por separado: city tour, shows de tango, excursiones de un día y traslados en Buenos Aires, con precio por persona.", "Book each service separately: city tours, tango shows, day trips and transfers in Buenos Aires, with per-person prices."), path, listShell(T.sv, lead, `${pkgSection(list, chips + filterBar(list.length, L.lang), wa, L, "")}${banner}`), "servicios", ld);
+      return listPage(env, pick(L.lang, "Serviços turísticos em Buenos Aires e preços", "Servicios turísticos en Buenos Aires y precios", "Buenos Aires tours and services: prices"), pick(L.lang, "Reserve cada serviço por separado: city tour, shows de tango, passeios de um dia e traslados em Buenos Aires, com preço por pessoa.", "Reservá cada servicio por separado: city tour, shows de tango, excursiones de un día y traslados en Buenos Aires, con precio por persona.", "Book each service separately: city tours, tango shows, day trips and transfers in Buenos Aires, with per-person prices."), path, listShell(T.sv, lead, `${pkgSection(list, chips + filterBar(list.length, L.lang), wa, L, "")}${avisoTraslados(L.lang)}${banner}`), "servicios", ld);
     }
     // Paquetes: todos, por categoría (incluye los listados fijos de site.js) y ficha
     if (path === "/paquetes/" || SITE.listings.some((l) => l.listing === path) || /^\/paquetes\/categoria\/[^/]+\/$/.test(path)) {
@@ -328,7 +327,10 @@ async function handlePt(ctx) {
       const V = c ? vistaDe(c.slug, counts) : null, top = V ? cats.find((x) => x.kind === "packages" && x.slug === V.category) || c : c;
       const pre = reqLang === PT ? "" : "/" + reqLang;
       if (V && !V.subs) return Response.redirect(url.origin + pre + `/paquetes/categoria/${V.category}/` + (V.ir ? `?sub=${V.ir}` : ""), 301);
-      const inCat = (await rows(env, c ? "SELECT * FROM packages WHERE published=1 AND category=? ORDER BY featured DESC, created_at DESC, id DESC" : "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC", ...(c ? [top.slug] : []))).filter(notPast);
+      const todos = (await rows(env, c ? "SELECT * FROM packages WHERE published=1 AND category=? ORDER BY featured DESC, created_at DESC, id DESC" : "SELECT * FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC", ...(c ? [top.slug] : []))).filter(notPast);
+      // Los traslados tienen su página: acá no se mezclan con los paseos, y el filtro viejo lleva allá.
+      const inCat = sinTraslados(todos), hayTr = inCat.length < todos.length;
+      if (hayTr && url.searchParams.get("sub") === "traslados") return Response.redirect(url.origin + pre + "/traslados/", 302);
       const found = V ? inCat.filter((x) => V.subs.includes(x.subcategory)) : inCat;
       const every = loc(found);
       // ?tipo=paquete | servicio filtra el listado (los paquetes combinan varios servicios; los servicios se venden solos).
@@ -347,7 +349,7 @@ async function handlePt(ctx) {
       const label = c ? c.label : tipo === "paquete" ? tr(env).pk : tr(env).all || tr(env).pk;
       // Categorías con página propia (shows de tango, city tour…): textos, tabla de precios y preguntas (functions/lib/landing.js).
       const P = c && !tipo && !subOn ? landing(c.slug, L.lang, list, new Map(found.map((x) => [x.id, x.slug]))) : null;
-      const cardsOf = (n) => `${kindSwitch(path, kinds, tipo, L)}${pkgSection(list, pkgChips(top?.slug || "", topPath) + subChips + n, wa, L, "")}`;
+      const cardsOf = (n) => `${kindSwitch(path, kinds, tipo, L)}${pkgSection(list, pkgChips(top?.slug || "", topPath) + subChips + n, wa, L, "")}${hayTr ? avisoTraslados(L.lang) : ""}`;
       if (P) {
         const bySlug = P.posts.length ? new Map((await postIndex(env)).map((x) => [x.slug, x])) : new Map();
         const posts = P.posts.map((s) => bySlug.get(s)).filter(Boolean);
@@ -396,7 +398,7 @@ async function handlePt(ctx) {
           // Paquete → sus servicios (en el orden elegido). Servicio → los paquetes que lo incluyen.
           const slugs = partsOf(p).filter((x) => x !== p.slug).slice(0, 12);
           // Todo lo que arma la ficha es independiente entre sí: se pide en paralelo (antes eran ~9 viajes a D1 y a Google uno detrás de otro).
-          const [got, inB, sub, parts0, g, gBlock, fotosCli, rate, relRows, notas] = await Promise.all([
+          const [got, inB, sub, parts0, g, gBlock, fotosCli, rate, relRows, notas, trasl] = await Promise.all([
             slugs.length ? rows(env, `SELECT * FROM packages WHERE published=1 AND slug IN (${slugs.map(() => "?").join(",")})`, ...slugs) : [],
             // Servicio → paquetes que lo incluyen (la tarjeta no necesita el contenido).
             rows(env, `SELECT ${PKG_CARD_COLS} FROM packages WHERE published=1 AND slug != ? AND meta LIKE ? ORDER BY featured DESC, created_at DESC, id DESC LIMIT 12`, p.slug, `%"${p.slug}"%`),
@@ -413,11 +415,12 @@ async function handlePt(ctx) {
             mparEnabled(env) ? (reqLang === ES ? mparRate(env.DB, env) : fxArsRate(env)).catch(() => 0) : 0,
             relatedPkgRows(env, p),
             reqLang === PT ? notasDeFicha(env, p) : [],
+            perfiles(env).then((l) => trasladoPara(p, l)).catch(() => null),
           ]);
           const bySlug = new Map(got.map((x) => [x.slug, x]));
           const inBundles = inB.filter((x) => partsOf(x).includes(p.slug)).slice(0, 3);
           const items = parts0 ? bundleItems(p, parts0) : [];
-          extra = { parts: slugs.map((x) => bySlug.get(x)).filter(Boolean), inBundles, sub, items, quote: items.length ? bundleQuote(p, items) : null, g, gBlock, fotosCli, mpOn: rate > 0 && reqLang === ES, mpBtn: mparEnabled(env), relRows, notas };
+          extra = { parts: slugs.map((x) => bySlug.get(x)).filter(Boolean), inBundles, sub, items, quote: items.length ? bundleQuote(p, items) : null, g, gBlock, fotosCli, mpOn: rate > 0 && reqLang === ES, mpBtn: mparEnabled(env), relRows, notas, trasl };
         } else if (adj) extra = { adj };
         const relPk = isPost ? null : loc(pickRelated(extra.relRows, [...extra.parts, ...extra.inBundles].map((x) => x.slug)));
         if (!isPost && trm) { extra.parts = loc(extra.parts); extra.inBundles = loc(extra.inBundles); if (extra.sub) extra.sub = catL(extra.sub); }

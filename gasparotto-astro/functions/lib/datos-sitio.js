@@ -90,7 +90,7 @@ export const PKG_CARD_COLS = "id, slug, title, excerpt, image, image_alt, meta, 
 // Índice liviano de los productos para las sugerencias (recomendar.js). La base separa lo poco que hace falta del "meta" y se guarda 1 hora;
 // las tarjetas que se muestran se leen aparte, solo esas y solo si siguen publicadas. No volver a leer acá los productos enteros: daba 503.
 const MJ = (k) => `CASE WHEN json_valid(meta) THEN json_extract(meta,'$.${k}') END ${k}`;
-const perfiles = (env) => memoize("perfiles", 3600e3, () => env.DB.prepare(`SELECT id, slug, title, price, category, subcategory, booking_enabled, featured, ${MJ("kind")}, ${MJ("parts")}, ${MJ("facts")} FROM packages WHERE published=1 ORDER BY id`).all().then((r) => perfilar(r.results || [])), (v) => v.length > 0, true);
+export const perfiles = (env) => memoize("perfiles", 3600e3, () => env.DB.prepare(`SELECT id, slug, title, price, category, subcategory, booking_enabled, featured, ${MJ("kind")}, ${MJ("parts")}, ${MJ("facts")} FROM packages WHERE published=1 ORDER BY id`).all().then((r) => perfilar(r.results || [])), (v) => v.length > 0, true);
 const tarjetas = async (env, l) => {
   if (!l.length) return [];
   const got = new Map((await rows(env, `SELECT ${PKG_CARD_COLS} FROM packages WHERE published=1 AND id IN (${l.map(() => "?").join(",")})`, ...l.map((x) => x.id))).map((x) => [x.id, x]));
@@ -132,6 +132,7 @@ export const publicCats = (cats, counts, kind, keep = "") => cats.filter((c) => 
 export const vistaDe = (slug, counts) => { const v = (SITE.vistas || {})[slug]; return v && !counts.get("packages:" + slug) && counts.get("packages:" + v.category) ? v : null; };
 // Dirección de una subcategoría: su página de venta si la tiene (la que está en Google); si no, el filtro ?sub=.
 export const subPath = (cat, sub, counts) => {
+  if (sub === "traslados") return "/traslados/"; // tienen página propia
   const own = Object.keys(SITE.vistas || {}).find((s) => { const v = vistaDe(s, counts); return v && v.category === cat && v.subs?.[0] === sub; });
   return own ? `/paquetes/categoria/${own}/` : `/paquetes/categoria/${cat}/?sub=${encodeURIComponent(sub)}`;
 };

@@ -34,7 +34,7 @@ export const stubShell = (env = E) => `<html lang="${esc(langOf(env))}">`;
 const T = {
   es: { pk: "Paquetes", sv: "Servicios", all: "Paseos y paquetes", nav1: "Paseos", blog: "Blog", about: "Nosotros", clients: "Nuestros clientes", book: "Reservar", skip: "Ir al contenido", menu: "Menú", terms: "Términos y condiciones", how: "Cómo reservar", nav: "Principal", foot: "Pie", contact: "Contacto", explore: "Explorá", follow: "Seguinos", addr: "Florida 537, Local 356, C1005 Ciudad Autónoma de Buenos Aires" },
   en: { pk: "Packages", sv: "Services", all: "Tours and packages", nav1: "Tours", blog: "Blog", about: "About us", clients: "Our clients", book: "Book now", skip: "Skip to content", menu: "Menu", terms: "Terms and conditions", how: "How to book", nav: "Main", foot: "Footer", contact: "Contact", explore: "Explore", tr: "Transfers", follow: "Follow us", addr: "Florida 537, Local 356, C1005 Autonomous City of Buenos Aires" },
-  "pt-BR": { pk: "Pacotes", sv: "Serviços", all: "Passeios e pacotes", nav1: "Passeios", blog: "Blog", about: "Sobre nós", clients: "Nossos clientes", book: "Reservar", skip: "Ir para o conteúdo", menu: "Menu", terms: "Termos e condições", how: "Como reservar", nav: "Principal", foot: "Rodapé", contact: "Contato", explore: "Explore", tr: "Traslados", follow: "Siga-nos", addr: "Florida 537, Local 356, C1005 Cidade Autônoma de Buenos Aires" },
+  "pt-BR": { pk: "Pacotes", sv: "Serviços", all: "Passeios e pacotes", nav1: "Passeios", blog: "Blog", about: "Sobre nós", clients: "Nossos clientes", book: "Reservar", skip: "Ir para o conteúdo", menu: "Menu", terms: "Termos e condições", how: "Como reservar", nav: "Principal", foot: "Rodapé", contact: "Contato", explore: "Explore", tr: "Transfer", follow: "Siga-nos", addr: "Florida 537, Local 356, C1005 Cidade Autônoma de Buenos Aires" },
 };
 export const tr = (env = E) => T[langOf(env)] || T.es;
 
@@ -56,12 +56,12 @@ const CTA = (href, label, extra = "") =>
 
 // <!--LANG_SWITCH--> y <!--LANG_SWITCH_M-->: el motor los cambia por la banderita de idioma (functions/lib/sitio-es.js › langSwitch).
 function siteHeader(t) {
-  const links = [["/paquetes/", t.nav1 || t.pk], ["/paquetes/?tipo=paquete", t.pk], ["/blog/", t.blog], ["/nosotros/", t.about], ["/contacto/", t.contact]];
+  const links = [["/paquetes/", t.nav1 || t.pk], ["/paquetes/?tipo=paquete", t.pk], ["/traslados/", t.tr || "Traslados"], ["/blog/", t.blog], ["/nosotros/", t.about], ["/contacto/", t.contact]];
   return `<header data-site-header class="tw-header sticky top-0 z-50 border-b transition-[background-color,box-shadow,color] duration-300 data-[stuck]:shadow-soft">
 <div class="tw-wrap flex h-18 items-center justify-between gap-4">
 <a href="/" aria-label="${esc(BRAND)}" class="shrink-0 no-underline"><span class="block">${wordmark("text-[1.65rem]")}</span></a>
-<nav aria-label="${t.nav}" class="hidden items-center gap-6 md:flex lg:gap-9">${links.map(([h, l]) => NAV_LINK(h, l)).join("")}<!--LANG_SWITCH-->${CTA("/paquetes/", t.book)}</nav>
-<details data-menu class="group md:hidden">
+<nav aria-label="${t.nav}" class="hidden items-center gap-5 whitespace-nowrap lg:flex xl:gap-9">${links.map(([h, l]) => NAV_LINK(h, l)).join("")}<!--LANG_SWITCH-->${CTA("/paquetes/", t.book)}</nav>
+<details data-menu class="group lg:hidden">
 <summary aria-label="${t.menu}" class="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-lg border border-current/30 px-4 [&::-webkit-details-marker]:hidden"><span class="text-sm font-semibold">${t.menu}</span><span aria-hidden="true" class="relative block h-3 w-5"><i class="absolute inset-x-0 top-0 block h-0.5 bg-current transition duration-300 group-open:translate-y-[5px] group-open:rotate-45"></i><i class="absolute inset-x-0 bottom-0 block h-0.5 bg-current transition duration-300 group-open:-translate-y-[5px] group-open:-rotate-45"></i></span></summary>
 <nav data-menu-panel aria-label="${t.nav}" class="absolute inset-x-0 top-full border-b border-ink/10 bg-white px-5 pb-6 pt-2 text-ink shadow-soft">${links.map(([h, l]) => MENU_LINK(h, l)).join("")}<div data-menu-item class="pt-5">${CTA("/paquetes/", t.book, "w-full")}<!--LANG_SWITCH_M--></div></nav>
 </details>

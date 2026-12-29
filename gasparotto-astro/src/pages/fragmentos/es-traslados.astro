@@ -1,19 +1,17 @@
 ---
 // /es/traslados/ (español). Versión portuguesa: traslados.astro.
-// Página fija /traslados/ (functions/lib/site.js › pages). No promete datos que la agencia no publicó: para precios, vehículos y
-// horarios remite al WhatsApp. Si en el panel hay paquetes o servicios de traslado publicados (por título, categoría o
-// subcategoría con "traslado"), el motor los muestra en el marcador "traslados"; si no hay, el marcador desaparece.
+// Página /traslados/: los trayectos, precios y botones de reserva los pone el motor en el marcador "traslados" con lo publicado en el
+// panel (functions/lib/traslados.js). Acá van solo la cabecera y la ayuda por WhatsApp para otros trayectos.
 // {{WA:…}} = enlace de WhatsApp con el mensaje escrito (lo reemplaza el motor).
 export const partial = true;
 import PageHero from "../../components/PageHero.astro";
 import Btn from "../../components/Btn.astro";
 import Eyebrow from "../../components/Eyebrow.astro";
-import CtaBand from "../../components/CtaBand.astro";
 import { metaComment } from "../../lib/meta";
 
 const meta = {
-  title: "Traslados en Buenos Aires | {{BRAND}}",
-  description: "Consultá traslados en Buenos Aires con {{BRAND}}. Más información, disponibilidad y precio final por WhatsApp.",
+  title: "Traslados en Buenos Aires: aeropuerto y hotel | {{BRAND}}",
+  description: "Reservá tu traslado entre el aeropuerto y el hotel: mirá el precio de cada trayecto según la cantidad de personas y reservá online.",
 };
 const WA = "{{WA:¡Hola! Quiero información sobre traslados en Buenos Aires.}}";
 const ask = [
@@ -23,10 +21,11 @@ const ask = [
   "Cuántas personas viajan",
 ];
 ---
-<Fragment set:html={metaComment(meta)} /><PageHero eyebrow="Traslados" title="Traslados en Buenos Aires" lead="Para más información sobre traslados, hablanos por WhatsApp. Te respondemos con la disponibilidad y el precio final.">
+<Fragment set:html={metaComment(meta)} /><PageHero eyebrow="Traslados" title="Traslados en Buenos Aires" lead="Del aeropuerto al hotel y del hotel al aeropuerto. Elegí el trayecto, mirá el precio y reservá online.">
   <div class="mt-9 flex flex-wrap gap-3">
-    <Btn variant="wa" href={WA} track="traslados">Consultar por WhatsApp</Btn>
-    <Btn variant="ghost" href="tel:+541164199083">Llamar al +54 11 6419-9083</Btn>
+    <Btn href="#reservar">Ver precios</Btn>
+    <Btn variant="ghost" href={WA} track="traslados">Consultar por WhatsApp</Btn>
+    
   </div>
 </PageHero>
 
@@ -35,9 +34,9 @@ const ask = [
 <section class="tw tw-section bg-mist">
   <div class="tw-wrap grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-20">
     <div data-fx="up">
-      <Eyebrow>Cómo consultar</Eyebrow>
-      <h2 class="m-0 font-display text-h2 font-semibold text-ink">Mandanos estos datos y te respondemos</h2>
-      <p class="m-0 mt-5 max-w-md text-lead text-mute">Con esa información confirmamos la disponibilidad y el valor final antes de reservar.</p>
+      <Eyebrow>¿Otro trayecto?</Eyebrow>
+      <h2 class="m-0 font-display text-h2 font-semibold text-ink">¿No encontraste tu trayecto?</h2>
+      <p class="m-0 mt-5 max-w-md text-lead text-mute">Mandanos estos datos por WhatsApp y te respondemos con la disponibilidad y el valor final.</p>
       <div class="mt-9"><Btn variant="wa" href={WA} track="traslados-dados">Enviar por WhatsApp</Btn></div>
     </div>
     <ol class="m-0 grid list-none gap-0 border-t border-ink/20 p-0">
@@ -50,5 +49,3 @@ const ask = [
     </ol>
   </div>
 </section>
-
-<CtaBand title="Más información por WhatsApp" lead="Contanos la fecha, el horario y cuántas personas viajan." label="Hablar por WhatsApp" track="traslados-cierre" />

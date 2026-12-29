@@ -7,8 +7,9 @@ import { todayBA } from "./booking.js";
 import { pick } from "./i18n.js";
 
 // Producto de un solo día (dato "Data exclusiva: 31/12/2026" en el panel) → "2026-12-31"; "" si se vende todo el año.
-export const eventDay = (p) => {
-  const f = (parseMeta(p.meta).facts || []).find((r) => /^(data exclusiva|fecha exclusiva|data do evento|fecha del evento)$/i.test(String(r[0]).trim()));
+export const eventDay = (p) => eventDayOf(parseMeta(p.meta).facts);
+export const eventDayOf = (facts) => {
+  const f = (facts || []).find((r) => /^(data exclusiva|fecha exclusiva|data do evento|fecha del evento)$/i.test(String(r[0]).trim()));
   const m = f && String(f[1]).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
 };

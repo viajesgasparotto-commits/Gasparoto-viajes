@@ -3,7 +3,7 @@
 import { asset } from "./assets.js";
 import { videoBlock, esc, labels, CARD_GRID, waLink, pkgCard, priceHtml, discountPct, WA_ICON, bundleSection, kindText, unitLabel } from "./html.js";
 import { catPath } from "./categories.js";
-import { parsePrice, priceCurrency, siteUrl, absUrl, pageTitle, sanitizeHtml, ldScript, packageLd, packageSeo } from "./seo.js";
+import { parsePrice, priceCurrency, siteUrl, absUrl, sanitizeHtml, ldScript, packageLd, packageSeo, tituloConPrecio } from "./seo.js";
 import { flatUpTo, fichaHtml, kindOf, partsOf, timesOf, galleryOf, isVideoUrl, optionsOf, optionTimes, cheapestOption, policiesOf, qtyTable, parseMeta, priceCents } from "./ficha.js";
 import { bookingConfig, holdMinutes, kidsPolicy, kidsScope, kidsTiersFor } from "./booking.js";
 import { bundleKidTable, bundlePolicies, curOf, fmtMoney, kidsText, servicePolicies, spanOf, winOf } from "./bundle.js";
@@ -340,7 +340,7 @@ ${bar}
 <script src="${asset("ficha.js")}" defer></script>
 </div>`;
   return renderPage(shellHtml, { env,
-    title: pageTitle(SEO.title),
+    title: tituloConPrecio(SEO.title, baseP, L.lang),
     desc,
     body,
     canonical,

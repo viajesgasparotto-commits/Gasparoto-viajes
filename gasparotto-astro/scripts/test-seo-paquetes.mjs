@@ -2,7 +2,7 @@
 // Uso: npm run test:seo-paquetes   (Node 22+ por node:sqlite)
 import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
-import { packageSeo } from "../functions/lib/seo.js";
+import { initBrand, packageLd, packageSeo, tituloConPrecio } from "../functions/lib/seo.js";
 import { normMeta } from "../functions/lib/ficha.js";
 import { onRequest } from "../functions/_middleware.js";
 import { ensureSchema } from "../functions/lib/schema.js";
@@ -32,6 +32,21 @@ console.log("✓ un extracto largo se usa como descripción");
 s = packageSeo({ title: "Título muy largo de un paquete con muchas palabras para la categoría" }, { catLabel: "Tangos", lang: "es" });
 assert.equal(s.title, "Título muy largo de un paquete con muchas palabras para la categoría", "sin categoría si no entra en el largo");
 console.log("✓ el título no se alarga más de lo razonable");
+
+// Título con precio: usa el lugar de la marca, el monto solo en portugués, nunca pasa de 60 letras ni repite.
+initBrand({ BRAND_NAME: "Gasparotto Viajes" });
+const T = (t, p, l = "pt-BR") => tituloConPrecio(t, p, l);
+assert.equal(T("Catulo Tango: Jantar Show no Abasto", "R$ 120"), "Catulo Tango: Jantar Show no Abasto | Preço desde R$ 120");
+assert.equal(T("Cerro Catedral | Gasparotto Viajes", "R$ 1.186,67"), "Cerro Catedral | Preço desde R$ 1.187");
+assert.equal(T("Catulo Tango: cena show en el Abasto", "R$ 120", "es"), "Catulo Tango: cena show en el Abasto | Precio y reserva");
+assert.equal(T("Catulo Tango: dinner show in Abasto", "R$ 120", "en"), "Catulo Tango: dinner show in Abasto | Prices & booking");
+assert.equal(T("Tango: preço e jantar", "R$ 120"), "Tango: preço e jantar | Gasparotto Viajes", "si ya habla de precio no se repite");
+assert.ok(!T("Montevideo", "205").includes("R$"), "sin moneda no se inventa el real");
+assert.equal(T("Montevideo", ""), "Montevideo | Gasparotto Viajes", "sin precio queda como estaba");
+assert.ok(T("Cataratas do Iguaçu Argentina + Gran Aventura | Gasparotto", "R$ 233,33").length <= 60);
+const ldN = packageLd({ SITE_URL: "https://x.test" }, { title: "Isla", price: "R$ 883,34" }, { url: "https://x.test/p/", desc: "d", listing: null, lang: "pt", options: [{ name: "Adulto", price: "R$ 883,34", cents: 88334 }, { name: "Adulto VIP", price: "R$ 1000", cents: 100000 }, { name: "Criança", price: "R$ 443,34", cents: 44334 }] });
+assert.equal(ldN["@graph"][0].offers.lowPrice, "883.34", "Google ve el precio de adulto, igual que la página"); assert.equal(ldN["@graph"][0].offers.offerCount, 2);
+console.log("✓ título con precio del panel y precio de adulto para Google");
 
 // 2) HTML real: la ficha renderizada trae título, meta description y JSON-LD coherentes.
 globalThis.caches = { default: { match: async () => undefined, put: async () => {}, delete: async () => {} } };

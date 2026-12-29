@@ -1,6 +1,7 @@
 // Utilidades SEO y de seguridad de contenido.
 import { SITE } from "./site.js";
 import { alternateLinks } from "./i18n.js";
+import { esDeNino } from "./ficha.js";
 
 // Marca por defecto neutra; cada agencia la define con BRAND_NAME / BRAND_LOGO (ver WHITE-LABEL.md).
 // "let" exportado: los módulos que importan BRAND ven el valor actualizado después de initBrand(env).
@@ -62,6 +63,19 @@ export const pageTitle = (t) => {
   if (t.toLowerCase().includes(key) || t.length > 60 - BRAND.length - 3) return t;
   return `${t} | ${BRAND}`;
 };
+
+// Título de una ficha para Google: el lugar que ocupaba la marca (Google ya la muestra aparte) lo usa el precio, que es lo que se busca
+// ("precio palacio tango", "tango porteño price"). El monto sale del panel, así nunca queda viejo. En español e inglés va la palabra sin el
+// monto: está en reales y quien busca desde Argentina lo leería mal. Si ya habla de precio o no entra en 60 letras, queda como estaba.
+export function tituloConPrecio(title, priceTxt, lang = "pt") {
+  const t = String(title || "").trim(), sin = t.replace(new RegExp(`\\s*[|·–-]\\s*${BRAND.split(/\s+/)[0]}[^|]*$`, "i"), "").trim();
+  const n = Number(parsePrice(priceTxt));
+  if (!sin || !(n > 0) || /pre[çc]o|precio|price|R\$/i.test(sin)) return pageTitle(t);
+  const monto = /^\s*R\$/.test(String(priceTxt)) ? `R$ ${Math.ceil(n).toLocaleString("es-AR")}` : "";
+  const colas = /^en/i.test(lang) ? ["Prices & booking", "Prices"] : /^es/i.test(lang) ? ["Precio y reserva", "Precio"] : monto ? [`Preço desde ${monto}`, `Desde ${monto}`, "Preço"] : ["Preço e reserva", "Preço"];
+  const cola = colas.find((x) => x && sin.length + x.length + 3 <= 60);
+  return cola ? `${sin} | ${cola}` : pageTitle(t);
+}
 
 // "R$ 1.234,50" -> "1234.50" · "R$ 445" -> "445" · "R$ 1.234" -> "1234"
 export function parsePrice(s) {
@@ -242,7 +256,8 @@ export function packageLd(env, p, { url, desc, image, images = [], listing, lang
   const isService = kind === "servicio";
   const price = parsePrice(p.price);
   // Con 2 o más opciones con precio: AggregateOffer (precio mínimo y máximo) con una Offer por opción.
-  const priced = options.filter((o) => o.cents > 0);
+  // La tarifa de niño no cuenta: el precio que ve Google tiene que ser el mismo "a partir de" que muestra la página.
+  const conPrecio = options.filter((o) => o.cents > 0), adultos = conPrecio.filter((o) => !esDeNino(o.name)), priced = adultos.length ? adultos : conPrecio;
   const agg = priced.length >= 2
     ? { "@type": "AggregateOffer", url, priceCurrency: priceCurrency(env, priced[0].price), lowPrice: (Math.min(...priced.map((o) => o.cents)) / 100).toFixed(2), highPrice: (Math.max(...priced.map((o) => o.cents)) / 100).toFixed(2), offerCount: priced.length, availability: "https://schema.org/InStock", seller: orgRef(env),
         offers: priced.map((o) => ({ "@type": "Offer", name: o.name, price: (o.cents / 100).toFixed(2), priceCurrency: priceCurrency(env, o.price), url, availability: "https://schema.org/InStock" })) }

@@ -22,7 +22,7 @@ import { packagePage } from "./lib/pagina-ficha.js";
 import { landing, landingBody, landingLd } from "./lib/landing.js";
 import { vitrine, notPast } from "./lib/vitrine.js";
 import { sitemap, feed, metaCatalog } from "./lib/feeds.js";
-import { rows, LIVE, relatedFor, postIndex, adjacentFor, searchPosts, PKG_CARD_COLS, relatedPkgRows, pickRelated, liveCounts, allCats, publicCats, toChips, vistaDe, subPath, paraVos } from "./lib/datos-sitio.js";
+import { rows, LIVE, relatedFor, postIndex, adjacentFor, searchPosts, PKG_CARD_COLS, relatedPkgRows, pkgsParaNota, notasDeFicha, pickRelated, liveCounts, allCats, publicCats, toChips, vistaDe, subPath, paraVos } from "./lib/datos-sitio.js";
 import { fixedPage as trFixedPage, translationMap, overlayPkgs, catLabel, langLinks, altsFor, langSwitch, LANG_CSS } from "./lib/sitio-es.js";
 
 const NO_CACHE = "no-cache, must-revalidate";
@@ -384,7 +384,7 @@ async function handlePt(ctx) {
         const [cat0, people, blogPk, relPosts, adj] = await Promise.all([
           rows(env, "SELECT * FROM categories WHERE kind=? AND slug=?", table, p.category).then((r) => r[0]),
           isPost ? peopleFor(env.DB, p) : null,
-          isPost ? rows(env, `SELECT ${PKG_CARD_COLS} FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC LIMIT 3`) : [],
+          isPost ? pkgsParaNota(env, p) : [],
           isPost && !noExtras ? relatedFor(env, p) : [],
           isPost && reqLang === PT ? adjacentFor(env, p) : null, // anterior / siguiente (los títulos están en portugués: no se muestran en /es/ ni /en/)
         ]);
@@ -396,7 +396,7 @@ async function handlePt(ctx) {
           // Paquete → sus servicios (en el orden elegido). Servicio → los paquetes que lo incluyen.
           const slugs = partsOf(p).filter((x) => x !== p.slug).slice(0, 12);
           // Todo lo que arma la ficha es independiente entre sí: se pide en paralelo (antes eran ~9 viajes a D1 y a Google uno detrás de otro).
-          const [got, inB, sub, parts0, g, gBlock, fotosCli, rate, relRows] = await Promise.all([
+          const [got, inB, sub, parts0, g, gBlock, fotosCli, rate, relRows, notas] = await Promise.all([
             slugs.length ? rows(env, `SELECT * FROM packages WHERE published=1 AND slug IN (${slugs.map(() => "?").join(",")})`, ...slugs) : [],
             // Servicio → paquetes que lo incluyen (la tarjeta no necesita el contenido).
             rows(env, `SELECT ${PKG_CARD_COLS} FROM packages WHERE published=1 AND slug != ? AND meta LIKE ? ORDER BY featured DESC, created_at DESC, id DESC LIMIT 12`, p.slug, `%"${p.slug}"%`),
@@ -412,11 +412,12 @@ async function handlePt(ctx) {
             // Con las monedas por país encendidas, el botón (oculto) va en todos los idiomas: la reserva decide si mostrarlo (visitas desde Argentina).
             mparEnabled(env) ? (reqLang === ES ? mparRate(env.DB, env) : fxArsRate(env)).catch(() => 0) : 0,
             relatedPkgRows(env, p),
+            reqLang === PT ? notasDeFicha(env, p) : [],
           ]);
           const bySlug = new Map(got.map((x) => [x.slug, x]));
           const inBundles = inB.filter((x) => partsOf(x).includes(p.slug)).slice(0, 3);
           const items = parts0 ? bundleItems(p, parts0) : [];
-          extra = { parts: slugs.map((x) => bySlug.get(x)).filter(Boolean), inBundles, sub, items, quote: items.length ? bundleQuote(p, items) : null, g, gBlock, fotosCli, mpOn: rate > 0 && reqLang === ES, mpBtn: mparEnabled(env), relRows };
+          extra = { parts: slugs.map((x) => bySlug.get(x)).filter(Boolean), inBundles, sub, items, quote: items.length ? bundleQuote(p, items) : null, g, gBlock, fotosCli, mpOn: rate > 0 && reqLang === ES, mpBtn: mparEnabled(env), relRows, notas };
         } else if (adj) extra = { adj };
         const relPk = isPost ? null : loc(pickRelated(extra.relRows, [...extra.parts, ...extra.inBundles].map((x) => x.slug)));
         if (!isPost && trm) { extra.parts = loc(extra.parts); extra.inBundles = loc(extra.inBundles); if (extra.sub) extra.sub = catL(extra.sub); }

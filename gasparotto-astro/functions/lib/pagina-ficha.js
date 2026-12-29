@@ -124,9 +124,10 @@ export function packagePage(env, shellHtml, p, related = [], c = null, _blogPkgs
   // Reserva por horario (el panel la prende y el paquete tiene horarios): al elegir el día, conv.js muestra un botón por horario; el horario viaja en el campo oculto "time".
   const TT = pick(L.lang, { label: "Horário de saída", hint: "Escolha um horário", rc: "Horário" }, { label: "Horario de salida", hint: "Elegí un horario", rc: "Horario" }, { label: "Departure time", hint: "Choose a time", rc: "Time" });
   const timeBlock = bk.enabled && bk.byTime ? `<div data-times hidden><span class="${label}">${esc(TT.label)}</span><small class="mt-0.5 block text-xs leading-tight text-mute">${esc(TT.hint)}</small><div data-time-list class="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-3"></div><input type="hidden" name="time"><p data-err="time" id="gv-time-err" class="${err}" hidden></p></div>` : "";
-  const OT = pick(L.lang, { pick: "Escolher", picked: "Escolhida", rc: "Opção", list: "Opções e preços", listP: "Mesmo dia, horário e vagas: só muda o que cada opção inclui.", per: "por pessoa" },
-    { pick: "Elegir", picked: "Elegida", rc: "Opción", list: "Opciones y precios", listP: "Mismo día, horario y cupo: solo cambia lo que incluye cada opción.", per: "por persona" },
-    { pick: "Choose", picked: "Chosen", rc: "Option", list: "Options and prices", listP: "Same day, time and availability: only what each option includes changes.", per: "per person" });
+  const TOTAL_RE = /total (?:d[oe]l?|per) /i; // "Privativo – TOTAL DO VEÍCULO": ese precio no es por persona
+  const OT = pick(L.lang, { pick: "Escolher", picked: "Escolhida", rc: "Opção", list: "Opções e preços", listP: "Mesmo dia, horário e vagas: só muda o que cada opção inclui.", per: "por pessoa", tot: "preço total" },
+    { pick: "Elegir", picked: "Elegida", rc: "Opción", list: "Opciones y precios", listP: "Mismo día, horario y cupo: solo cambia lo que incluye cada opción.", per: "por persona", tot: "precio total" },
+    { pick: "Choose", picked: "Chosen", rc: "Option", list: "Options and prices", listP: "Same day, time and availability: only what each option includes changes.", per: "per person", tot: "total price" });
   // Políticas (menores, cancelación, etc.): la sección va en la ficha (F.pl, #politicas). Acá: aviso en cada opción que tiene una propia y un enlace en el formulario.
   const pols = bPols || policiesOf(p, L);
   const PO = pick(L.lang, { see: "Ver política", form: "Antes de reservar, confira as políticas" }, { see: "Ver política", form: "Antes de reservar, revisá las políticas" }, { see: "See policy", form: "Before booking, check the policies" });
@@ -141,7 +142,7 @@ export function packagePage(env, shellHtml, p, related = [], c = null, _blogPkgs
     : "";
   // Bloque de la ficha con todas las opciones y su precio; "Escolher" marca la opción en el formulario y lleva hasta él (conv.js: data-pick-option).
   const optSection = opts.length
-    ? `<section data-fx="up" class="mt-16"><h2 class="m-0 font-display text-h3 font-semibold text-ink">${esc(OT.list)}</h2><p class="m-0 mb-6 mt-2 max-w-2xl text-mute">${esc(OT.listP)}</p><ul class="gvo-table">${opts.map((o) => `<li><div class="gvo-tn"><b>${esc(o.name)}</b>${o.times.length ? `<span class="gvo-time">🕗 ${esc(o.times.join(" · "))}</span>` : ""}${o.note ? `<span>${esc(o.note)}</span>` : ""}${polLink(o)}</div><div class="gvo-tp">${o.old ? `<s>${esc(o.old)}</s>` : ""}<b>${esc(o.price)}</b><small>${esc(OT.per)}</small></div><a href="#pedir" data-pick-option="${o.i}" class="tw-btn tw-btn--line tw-btn--sm"><span>${esc(OT.pick)}</span></a></li>`).join("")}</ul></section>`
+    ? `<section data-fx="up" class="mt-16"><h2 class="m-0 font-display text-h3 font-semibold text-ink">${esc(OT.list)}</h2><p class="m-0 mb-6 mt-2 max-w-2xl text-mute">${esc(OT.listP)}</p><ul class="gvo-table">${opts.map((o) => `<li><div class="gvo-tn"><b>${esc(o.name)}</b>${o.times.length ? `<span class="gvo-time">🕗 ${esc(o.times.join(" · "))}</span>` : ""}${o.note ? `<span>${esc(o.note)}</span>` : ""}${polLink(o)}</div><div class="gvo-tp">${o.old ? `<s>${esc(o.old)}</s>` : ""}<b>${esc(o.price)}</b><small>${esc(TOTAL_RE.test(o.name) ? OT.tot : OT.per)}</small></div><a href="#pedir" data-pick-option="${o.i}" class="tw-btn tw-btn--line tw-btn--sm"><span>${esc(OT.pick)}</span></a></li>`).join("")}</ul></section>`
     : "";
   // Paquete que combina servicios y se reserva por fecha: después de elegir el inicio, conv.js pide el itinerario (/api/avail?start=) y muestra
   // un renglón por servicio (día y horario). En modo "libre" el cliente puede mover cada servicio de día; si la agencia no fijó el horario, lo elige él.
@@ -223,6 +224,11 @@ ${bk.enabled ? `<div data-psheet hidden class="gv-ps" role="dialog" aria-modal="
   // "Otras experiencias"
   const rel = related.length
     ? `<section data-fx="up" class="border-t border-ink/10 bg-mist tw-section"><div class="tw-wrap"><h2 class="m-0 font-display text-h2 font-semibold text-ink">${esc(pick(L.lang, "Complete sua viagem", "Completá tu viaje", "Complete your trip"))}</h2><div class="${CARD_GRID} mt-10">${related.map((x) => pkgCard(x, waLink(env, x.title, L.waTitle), L).replace("<article ", `<article data-rec="f:${p.id}:${x.id}" `)).join("")}</div></div></section>`
+    : "";
+
+  // Notas del blog sobre este lugar o paseo (solo en portugués): ayudan a decidir y conectan el blog con lo que se vende.
+  const notas = extra.notas?.length
+    ? `<section class="tw-section"><div class="tw-wrap"><h2 class="m-0 font-display text-h3 font-semibold text-ink">Leia antes de reservar</h2><ul class="m-0 mt-6 grid list-none gap-x-10 gap-y-3 p-0 sm:grid-cols-2">${extra.notas.map((x) => `<li><a href="/blog/${esc(x.slug)}/" class="tw-link font-semibold text-primary">${esc(x.title)}</a></li>`).join("")}</ul></div></section>`
     : "";
 
   // Cabecera: título, resumen y una línea con lo clave (horario, duración, lugar). Debajo, la galería en mosaico (la foto principal primero).
@@ -328,6 +334,7 @@ ${F.st}${bundle}${opts.length ? "" : F.tb}${F.pl}${F.fq}${inB}
 </div>
 </div>
 ${gSec}
+${notas}
 ${rel}
 ${bar}
 <script src="${asset("ficha.js")}" defer></script>

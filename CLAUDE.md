@@ -24,6 +24,7 @@ Astro (páginas fijas) + Cloudflare Pages Functions + D1 (base) + R2 (fotos) + T
 - `functions/_middleware.js`: qué responde cada dirección, idiomas y caché.
 - `functions/lib/pagina-ficha.js`: página de producto y formulario de reserva. `ficha.js`: precios, opciones, horarios, tabla por cantidad.
 - `functions/lib/landing.js`: textos de las categorías que venden (tango, city tour, passeios, Colonia) en PT/ES/EN.
+- `functions/lib/destinos.js`: textos de las páginas de destino (Bariloche, Mendoza, Santiago, Rio…) en PT/ES/EN. `notas.js`: qué paseos muestra cada nota del blog y qué notas enlaza cada ficha; los imperdibles de cada destino están en `SITE.reco.primeros`.
 - `SITE.vistas` (`functions/lib/site.js`): tango, city tour y passeios son subcategorías de Buenos Aires, pero sus direcciones viejas (Google, portada, anuncios) siguen vivas y toman los productos de ahí. Si se reordena el catálogo en el panel, revisar esa lista.
 - `functions/lib/vitrine.js` + `public/assets/vitrine.js`: tarjetas para comparar shows de tango, filtros y eventos de fecha única (dato "Data exclusiva": pasada la fecha no se listan).
 - `functions/lib/versiones.js`: copias antes de cada edición o borrado del panel (10 por ficha) y papelera. `errores.js`: fallas anotadas para el panel (sin datos de clientes). `api/sistema.js`: sus rutas.

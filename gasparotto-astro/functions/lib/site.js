@@ -35,6 +35,8 @@ export const SITE = {
     excursiones: { "colonia-del-sacramento": { zona: "buenos-aires", puntos: 1 }, montevideu: { zona: "buenos-aires", puntos: -3 } },
     cerca: { "puerto-iguazu": ["foz-do-iguacu"], "foz-do-iguacu": ["puerto-iguazu"], "el-calafate": ["el-chalten"], ushuaia: ["el-calafate"], "el-chalten": ["el-calafate"] },
     clasicos: { "city-tour": 3, "shows-de-tango": 2.5, "tigre-e-delta": 2 },
+    // Los imperdibles de cada destino: van primero al final de las notas del blog sobre ese lugar (functions/lib/notas.js).
+    primeros: ["circuito-chico-bariloche-regular-e-privativo", "san-martin-de-los-andes-pela-rota-dos-sete-lagos", "isla-victoria-e-bosque-de-arrayanes-bariloche", "bodegas-e-oliveiras-mendoza", "alta-montanha-e-puente-del-inca-mendoza", "parque-nacional-terra-do-fogo-com-ou-sem-trem-do-fim-do-mundo", "glaciar-perito-moreno-el-calafate", "minitrekking-no-glaciar-perito-moreno-el-calafate", "el-chalten-full-day-saida-de-el-calafate", "cataratas-iguacu-lado-argentino-gran-aventura", "cataratas-brasileiras-com-ou-sem-parque-das-aves-desde-foz", "valparaiso-vina-del-mar-e-renaca-passeio-desde-santiago", "cajon-del-maipo-embalse-del-yeso-e-termas-de-colina", "vina-concha-y-toro-degustacoes-e-experiencias-desde-santiago", "montevideu-city-tour-com-almoco-desde-buenos-aires", "montevideu-historico-day-tour-desde-buenos-aires", "um-dia-no-rio-cristo-redentor-pao-de-acucar-e-almoco", "colonia-del-sacramento"],
   },
 
   // Páginas fijas: ruta -> nombre del fragmento: src/pages/fragmentos/<nombre>.astro (1ª línea JSON con título y descripción, ver src/lib/meta.ts).

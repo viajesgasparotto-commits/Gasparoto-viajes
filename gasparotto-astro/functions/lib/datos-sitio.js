@@ -3,6 +3,7 @@
 import { listCategories, catPath } from "./categories.js";
 import { SITE } from "./site.js";
 import { memoize } from "./edge.js";
+import { notasPara, paraNota, temaDe } from "./notas.js";
 import { interes, perfilar, recomendar, senales } from "./recomendar.js";
 
 // Lista de filas (vacía si no hay base o falla la consulta: una página nunca se cae por esto).
@@ -18,13 +19,13 @@ const STOP = new Set("buenos aires argentina argentino argentinos argentinas par
 const temas = (s) => [...new Set(s.split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w) && !/^20\d\d$/.test(w)).map((w) => w.replace(/s$/, "")))];
 
 // Índice liviano de las notas publicadas (dirección, título, categoría y palabras del tema), del más viejo al más nuevo.
-// Si cambia la forma de lo guardado, cambiar también la clave ("postidx2"): el caché sigue teniendo lo que guardó la versión anterior.
+// Si cambia la forma de lo guardado, cambiar también la clave ("postidx3"): el caché sigue teniendo lo que guardó la versión anterior.
 // Las palabras se calculan acá, una vez cada 30 min y compartidas entre instancias: hacerlo en cada visita gastaba casi todo el
 // tiempo de procesador que Cloudflare permite por pedido, y con muchas visitas juntas algunas respondían 503.
-export const postIndex = (env) => memoize("postidx2", 1800e3, async () => {
+export const postIndex = (env) => memoize("postidx3", 1800e3, async () => {
   const list = await rows(env, `SELECT id,slug,title,category FROM posts WHERE published=1 AND ${LIVE} ORDER BY id`);
   const plain = foldText(list.map((x) => `${x.slug} ${x.title}`.replace(/\n/g, " ")).join("\n")).split("\n");
-  return list.map((x, i) => ({ ...x, w: temas(plain[i]) }));
+  return list.map((x, i) => { const { z, k } = temaDe(plain[i]); return { ...x, w: temas(plain[i]), z, k }; });
 }, (v) => v.length > 0, true);
 
 // "Seguí leyendo": las que se eligieron a mano en el panel y, si no hay (o ya no están publicadas), las dos más parecidas por tema
@@ -98,6 +99,15 @@ const tarjetas = async (env, l) => {
 // Se piden 6 y después se sacan los que la ficha ya muestra arriba (servicios incluidos / paquetes que lo contienen).
 export const relatedPkgRows = async (env, p) => {
   try { const list = await perfiles(env); return await tarjetas(env, recomendar(p, list, await senales(env, list), 6, Math.floor(Date.now() / 216e5))); } catch { return []; }
+};
+// Paseos al final de una nota, según su lugar y tema (notas.js). Si algo falla, los destacados de siempre.
+export const pkgsParaNota = async (env, p) => {
+  try { const list = await perfiles(env), t = await tarjetas(env, paraNota(p, list, await senales(env, list), new Date(Date.now() - 108e5).toISOString().slice(0, 10))); if (t.length) return t; } catch { /* sin perfiles */ }
+  return rows(env, `SELECT ${PKG_CARD_COLS} FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC LIMIT 3`);
+};
+// Notas del blog para la ficha de un producto (solo en portugués).
+export const notasDeFicha = async (env, p) => {
+  try { const [list, idx] = await Promise.all([perfiles(env), postIndex(env)]), x = list.find((y) => y.id === p.id); return x ? notasPara(x, idx) : []; } catch { return []; }
 };
 // "Para você" (public/assets/interes.js): la lista viene del navegador; se aceptan solo claves con forma conocida.
 export const paraVos = async (env, txt, loc) => {

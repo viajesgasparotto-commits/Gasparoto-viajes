@@ -17,6 +17,9 @@ export function fixedPage(path) {
     || /^\/paquetes\/categoria\/[^/]+\/$/.test(path);
 }
 
+// De cada traducción se leen solo los textos de la tarjeta: el contenido completo de 200 traducciones pasaba por cada instancia para no usarse.
+const CARD_FIELDS = ["title", "excerpt", "price", "price_old", "image_alt"];
+const CARD_JSON = `CASE WHEN json_valid(t.data) THEN json_object(${CARD_FIELDS.map((k) => `'${k}', json_extract(t.data,'$.${k}')`).join(", ")}) ELSE '{}' END`;
 // Traducciones publicadas (se guardan 5 min, compartidas entre instancias; el panel las limpia al guardar): slugs portugués ↔ idioma y los textos de las fichas en cada idioma.
 //  pkgTo[lang]: slug pt → slug del idioma · pkgToPt: "lang:slug" → slug pt · pkgTr[lang]: id → { slug, data }
 export function translationMap(env) {
@@ -24,8 +27,8 @@ export function translationMap(env) {
   return memoize("i18n-map", 300e3, async () => {
     const q = (sql) => env.DB.prepare(sql).all().then((r) => r.results || []).catch(() => []);
     // Las filas se comparten entre instancias (caché del datacenter); los Map se arman en cada instancia.
-    const [pk, po] = await memoize("i18n-rows", 300e3, () => Promise.all([
-      q("SELECT p.id, p.slug AS pt, t.slug AS tslug, t.lang, t.data FROM translations t JOIN packages p ON p.id=t.ref_id WHERE t.kind='packages' AND t.status='publicada' AND p.published=1"),
+    const [pk, po] = await memoize("i18n-rows2", 300e3, () => Promise.all([
+      q(`SELECT p.id, p.slug AS pt, t.slug AS tslug, t.lang, ${CARD_JSON} AS data FROM translations t JOIN packages p ON p.id=t.ref_id WHERE t.kind='packages' AND t.status='publicada' AND p.published=1`),
       q("SELECT p.slug AS pt, t.slug AS tslug, t.lang FROM translations t JOIN posts p ON p.id=t.ref_id WHERE t.kind='posts' AND t.status='publicada' AND p.published=1"),
     ]), (v) => v[0].length + v[1].length > 0, true);
     const m = emptyMap();
@@ -45,7 +48,6 @@ export function translationMap(env) {
 const emptyMap = () => ({ pkgTo: { [ES]: new Map(), [EN]: new Map() }, pkgToPt: new Map(), pkgTr: { [ES]: new Map(), [EN]: new Map() }, postAlts: new Map(), postToPt: new Map() });
 
 // Tarjetas de paquetes en otro idioma: textos de la traducción (si la hay) y el slug traducido (la tarjeta lleva a /<idioma>/paquetes/<slug>/).
-const CARD_FIELDS = ["title", "excerpt", "price", "price_old", "image_alt"];
 export function overlayPkgs(list, map, lang = ES) {
   const tr = map.pkgTr[lang];
   if (!tr) return list || [];

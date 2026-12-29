@@ -7,6 +7,7 @@ import { flatUpTo, optionsOf, priceCents } from "./ficha.js";
 import { BRAND, absUrl, siteUrl, breadcrumbLd, priceCurrency } from "./seo.js";
 import { langPathOf, pick } from "./i18n.js";
 import { eventDay } from "./vitrine.js";
+import { DESTINOS } from "./destinos.js";
 
 const langKey = (lang) => pick(lang, "pt", "es", "en");
 
@@ -247,6 +248,7 @@ const PAGES = {
 };
 
 PAGES["colonia-del-sacramento"] = PAGES.uruguay; // la misma página, con la dirección nueva
+Object.assign(PAGES, DESTINOS); // Bariloche, Mendoza, Santiago, Rio… (destinos.js)
 
 // Nombres para el menú del pie: enlaces de texto a las páginas que venden, desde todas las páginas del sitio.
 const FOOT = {
@@ -256,6 +258,7 @@ const FOOT = {
 };
 export const footLinks = (lang) => Object.entries(FOOT[langKey(lang)]).map(([slug, label]) => [`/paquetes/categoria/${slug}/`, label]);
 
+const APARTE = /crian[çc]a|ni[ñn]o|child|total d[oe]|privativ|privad|menor/i; // opciones que no son "por adulto"
 const SIGN = { BRL: "R$", ARS: "AR$", USD: "US$", EUR: "€" };
 const money = (c, cur) => `${SIGN[cur] || cur} ${(c / 100).toLocaleString("pt-BR", c % 100 ? { minimumFractionDigits: 2 } : { maximumFractionDigits: 0 })}`;
 
@@ -267,8 +270,8 @@ export function landing(slug, lang, list, ptSlug) {
   const all = list;
   list = list.filter((p) => !eventDay(p)); // Réveillon y otras fechas únicas: no cuentan para "9 opções a partir de…"
   if (!list.length) return null;
-  // "A partir de": sin contar los traslados, que no son un paseo ni un show.
-  const cents = list.filter((p) => !/trasl|transfer/i.test(p.title)).flatMap((p) => { const o = optionsOf(p).map((x) => x.cents).filter((n) => n > 0); return o.length ? o : [priceCents(p.price)]; }).filter((n) => n > 0);
+  // "A partir de … por pessoa": sin contar los traslados, que no son un paseo ni un show, ni las tarifas de niño ni las que son por vehículo entero.
+  const cents = list.filter((p) => !/trasl|transfer/i.test(p.title)).flatMap((p) => { const o = optionsOf(p).filter((x) => x.cents > 0); return o.length ? o.filter((x) => !APARTE.test(x.name)).map((x) => x.cents) : [priceCents(p.price)]; }).filter((n) => n > 0);
   if (!cents.length) return null;
   // Con precios en monedas distintas no hay un "a partir de" posible: queda la página genérica.
   const curs = new Set(list.map((p) => priceCurrency(null, optionsOf(p)[0]?.price || p.price)));
@@ -288,7 +291,7 @@ export function landingBody(P, list, posts = []) {
     const o = pt ? optionsOf(p) : [];
     if (o.length > 1) return o.map((x, i) => `<tr class="border-t border-ink/10"><th scope="row" class="px-4 py-3 text-left font-normal">${i ? `<span class="sr-only">${esc(p.title)}: </span>` : `${link(p)}<br>`}<span class="text-ink">${esc(x.name)}</span></th><td class="whitespace-nowrap px-4 py-3 font-semibold text-ink">${esc(x.price || t.ask)}</td><td class="px-4 py-3 text-mute">${esc(x.note || "–")}</td></tr>`);
     const multi = optionsOf(p).length > 1;
-    return [`<tr class="border-t border-ink/10"><th scope="row" class="px-4 py-3 text-left font-normal">${link(p)}</th><td class="whitespace-nowrap px-4 py-3 font-semibold text-ink">${p.price ? (multi ? t.from : "") + esc(p.price) + (flatUpTo(p) ? `<span class="block whitespace-normal text-sm font-normal text-mute">${esc(unitLabel(p, labels(`<html lang="${P.k}">`)))}</span>` : "") : t.ask}</td><td class="px-4 py-3 text-mute">${esc(p.excerpt || "–")}</td></tr>`];
+    return [`<tr class="border-t border-ink/10"><th scope="row" class="px-4 py-3 text-left font-normal">${link(p)}</th><td class="whitespace-nowrap px-4 py-3 font-semibold text-ink">${p.price ? (multi ? t.from : "") + esc(/^\d/.test(p.price) ? `R$ ${p.price}` : p.price) + (flatUpTo(p) ? `<span class="block whitespace-normal text-sm font-normal text-mute">${esc(unitLabel(p, labels(`<html lang="${P.k}">`)))}</span>` : "") : t.ask}</td><td class="px-4 py-3 text-mute">${esc(p.excerpt || "–")}</td></tr>`];
   }).join("");
   const table = `<section class="mt-20 scroll-mt-24" id="precos"><h2 class="${H2}">${esc(t.price(P.kind))}</h2><div class="overflow-x-auto rounded-lg border border-ink/15 focus-visible:outline-3 focus-visible:outline-primary" tabindex="0" role="region" aria-label="${esc(t.price(P.kind))}"><table class="w-full min-w-[36rem] border-collapse text-left text-[0.95rem]"><thead><tr class="bg-mist text-sm text-mute"><th scope="col" class="px-4 py-3">${t.p}</th><th scope="col" class="px-4 py-3">${P.val || t.val}</th><th scope="col" class="px-4 py-3">${t.inc}</th></tr></thead><tbody>${rows}</tbody></table></div><p class="m-0 mt-4 text-sm text-mute">${P.note || t.note}</p></section>`;
   const choose = P.pick.length ? `<section class="mt-20 max-w-3xl"><h2 class="${H2}">${t.choose}</h2><ul class="m-0 grid list-none gap-5 p-0">${P.pick.map(({ p, text }) => { const i = text.indexOf(": "); return `<li class="leading-relaxed text-ink"><a href="/paquetes/${esc(p.slug)}/" class="font-semibold text-primary underline-offset-4 hover:underline">${esc(text.slice(0, i))}</a>${esc(text.slice(i))}</li>`; }).join("")}</ul></section>` : "";

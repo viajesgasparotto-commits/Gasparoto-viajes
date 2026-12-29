@@ -1,0 +1,45 @@
+# Publica la web en Cloudflare. Solo corre a mano: GitHub › Actions › Publicar › Run workflow, eligiendo la rama.
+# Las claves están en los secretos del repositorio (Settings › Secrets › Actions); nunca en el código.
+name: Publicar
+on:
+  workflow_dispatch:
+    inputs:
+      en_la_web:
+        description: "Lo que hay hoy en la web (7 letras de la versión). Si no coincide, no publica."
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: gasparotto-astro
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: gasparotto-astro/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Comprobar qué hay en la web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ESPERADO: ${{ inputs.en_la_web }}
+        run: |
+          [[ "$ESPERADO" =~ ^[0-9a-f]{7}$ ]] || { echo "Versión mal escrita"; exit 1; }
+          npx wrangler pages deployment list --project-name gasparoto-viajes > /tmp/lista.txt
+          grep -m1 Production /tmp/lista.txt | grep -q "$ESPERADO" || { echo "En la web hay otra versión: no se publica"; exit 1; }
+      - name: Publicar
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler pages deploy dist --project-name gasparoto-viajes --branch main

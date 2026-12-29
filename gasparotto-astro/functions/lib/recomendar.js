@@ -37,7 +37,19 @@ export function perfilar(rows) {
 const livianos = (l) => (l.length && !l[0].tipos ? perfilar(l) : l);
 
 // Señales de los datos, sin nada personal guardado: { pop: {id: 0..1}, par: {"a-b": veces} }. Se recalculan cada 6 horas.
-export function calcular(reservas, vistas) {
+// Toques: de cada sugerencia, cuántas veces se vio y se tocó. Con pocos datos casi no mueve nada; pesa más a medida que se junta.
+// Primero se estima cada producto contra el promedio general y después cada pareja (de tal ficha a tal paseo) contra su producto.
+// Devuelve puntos entre -3 y +3: { "id": general, "desde>id": en esa ficha }. Sin al menos 5 toques en total no opina.
+export function aprender(filas) {
+  let V = 0, T = 0; const prod = new Map();
+  for (const f of filas) { V += f.vistas; T += Math.min(f.toques, f.vistas); const p = prod.get(f.hacia) || [0, 0]; p[0] += f.vistas; p[1] += Math.min(f.toques, f.vistas); prod.set(f.hacia, p); }
+  if (T < 5 || !V) return {};
+  const base = T / V, out = {}, pts = (r) => Math.round(Math.max(-3, Math.min(3, 2 * Math.log2(r / base))) * 100) / 100, est = {};
+  for (const [id, [v, t]] of prod) { est[id] = (t + 100 * base) / (v + 100); out[id] = pts(est[id]); }
+  for (const f of filas) out[f.desde + ">" + f.hacia] = pts((Math.min(f.toques, f.vistas) + 60 * est[f.hacia]) / (f.vistas + 60));
+  return out;
+}
+export function calcular(reservas, vistas, toques = []) {
   const pts = {}, porTel = new Map(), par = {};
   const best = new Map(); // una persona que reservó tres veces lo mismo cuenta una sola vez
   for (const r of reservas) {
@@ -54,23 +66,26 @@ export function calcular(reservas, vistas) {
     if (l.length > 6) continue; // un número con tantos productos es del equipo o de prueba
     for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const k = l[i] + "-" + l[j]; par[k] = (par[k] || 0) + 1; }
   }
-  return { pop, par };
+  return { pop, par, toque: aprender(toques) };
 }
 export const senales = (env, cards) => memoize("reco", 6 * 3600e3, async () => {
   const q = (sql) => env.DB.prepare(sql).all().then((r) => r.results || []);
-  const [res, vis] = await Promise.all([
+  const [res, vis, toq] = await Promise.all([
     q("SELECT package_id, phone, status FROM bookings WHERE COALESCE(parent_id,0)=0 AND status != 'cancelada' AND created_at >= date('now','-365 day') ORDER BY id DESC LIMIT 3000"),
     // Por rango de dirección: usa la clave de la tabla y no recorre las visitas del blog.
     q("SELECT path, SUM(n) n FROM page_views WHERE path >= '/paquetes/' AND path < '/paquetes0' AND day >= date('now','-30 day') GROUP BY path"),
+    // Este mes y el anterior; solo la ficha y después de reservar (en la portada se toca más lo que ya se había mirado y confundiría).
+    q("SELECT desde, hacia, SUM(vistas) vistas, SUM(toques) toques FROM reco_toques WHERE mes >= strftime('%Y-%m','now','start of month','-1 month') AND lugar IN ('f','d') GROUP BY desde, hacia").catch(() => []),
   ]);
   const id = new Map(cards.map((x) => [`/paquetes/${x.slug}/`, x.id]));
-  return calcular(res, vis.filter((v) => id.has(v.path)).map((v) => ({ id: id.get(v.path), n: v.n })));
+  return calcular(res, vis.filter((v) => id.has(v.path)).map((v) => ({ id: id.get(v.path), n: v.n })), toq);
 }, (v) => v != null, true).catch(() => null);
 
 // Ordena los candidatos para acompañar a p. list: perfiles (perfilar). S: señales (opcional). Devuelve hasta n perfiles, variados.
-export function recomendar(p, list0, S = null, n = 8) {
+// turno: número que cambia cada 6 horas; una de cada tres veces el tercer lugar prueba otro paseo de la ciudad, para enterarse si gusta (null = no probar).
+export function recomendar(p, list0, S = null, n = 8, turno = null) {
   const R = SITE.reco || {}, list = livianos(list0), mio = list.find((x) => x.id === p.id) || livianos([p])[0];
-  const ya = new Set(mio.tipos), cerca = (R.cerca || {})[mio.zona] || [], pop = S?.pop || {}, pares = S?.par || {};
+  const ya = new Set(mio.tipos), cerca = (R.cerca || {})[mio.zona] || [], pop = S?.pop || {}, pares = S?.par || {}, toque = S?.toque || {};
   const cand = [];
   for (const x of list) {
     if (x.id === mio.id || x.ev) continue;
@@ -81,6 +96,7 @@ export function recomendar(p, list0, S = null, n = 8) {
     if (x.tipo === "traslados") s -= 5;                   // útil, pero no es un paseo
     s += 2.5 * (pop[x.id] || 0);                          // lo que más se vende y se mira
     s += (5 * par) / (par + 2);                           // lo que otros clientes compraron junto con esto
+    s += toque[mio.id + ">" + x.id] ?? toque[x.id] ?? 0;   // lo que más se toca cuando se sugiere acá (o en general)
     s += x.bk + x.ft * 0.5;
     if (mio.c > 0 && x.c > 0) s -= Math.min(1.5, Math.abs(Math.log2(x.c / mio.c)) * 0.25);
     cand.push({ x, t: x.tipos, s });
@@ -91,6 +107,10 @@ export function recomendar(p, list0, S = null, n = 8) {
     let bi = 0, bs = -Infinity;
     cand.forEach((c, i) => { const v = c.s - c.t.reduce((a, k) => a + 6 * (usados.get(k) || 0), 0); if (v > bs || (v === bs && c.x.id < cand[bi].x.id)) { bs = v; bi = i; } });
     const [c] = cand.splice(bi, 1); out.push(c.x); c.t.forEach((k) => usados.set(k, (usados.get(k) || 0) + 1));
+  }
+  if (turno !== null && (turno + mio.id) % 3 === 0 && out.length > 3) {
+    const otros = out.slice(3).filter((x) => x.zona === mio.zona && x.tipo !== "traslados" && !x.tipos.some((k) => ya.has(k)));
+    if (otros.length) { const x = otros[Math.floor((turno + mio.id) / 3) % otros.length], i = out.indexOf(x); [out[2], out[i]] = [x, out[2]]; }
   }
   return out;
 }

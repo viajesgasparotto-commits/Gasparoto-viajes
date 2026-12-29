@@ -45,6 +45,15 @@ export async function manejarEstadisticas({ env, url, res, method }) {
   }
 
   // Mapa de calor: hasta dónde baja la gente en cada página y en qué hace clic
+  // Sugerencias: qué se vio y qué se tocó en los últimos 3 meses (panel → Mapa de calor).
+  if (res === "sugerencias" && method === "GET") {
+    const l = (await env.DB.prepare(`SELECT r.lugar, COALESCE(a.title,'') desde, b.title hacia, SUM(r.vistas) vistas, SUM(r.toques) toques FROM reco_toques r
+      JOIN packages b ON b.id = r.hacia LEFT JOIN packages a ON a.id = r.desde WHERE r.mes >= strftime('%Y-%m','now','start of month','-2 months')
+      GROUP BY r.lugar, r.desde, r.hacia ORDER BY toques DESC, vistas DESC LIMIT 400`).all()).results;
+    const total = {};
+    for (const x of l) { const t = (total[x.lugar] ||= { vistas: 0, toques: 0 }); t.vistas += x.vistas; t.toques += x.toques; }
+    return json({ total, lista: l.slice(0, 25) });
+  }
   if (res === "heat" && method === "GET") {
     const days = clampDays(url.searchParams.get("days")), d = `-${days} days`, dev = url.searchParams.get("dev");
     const dv = dev === "m" || dev === "d" ? " AND dev = ?" : "", db = dv ? [dev] : [], path = url.searchParams.get("path") || "";
@@ -76,6 +85,15 @@ async function trackBeacon(request, env) {
   for (const c of (Array.isArray(b.c) ? b.c : []).slice(0, 8)) {
     const t = cleanTxt(c, 80);
     if (t) st.push(env.DB.prepare("INSERT INTO page_clicks (path, dev, target, day, n) VALUES (?,?,?,date('now'),1) ON CONFLICT(path, dev, target, day) DO UPDATE SET n = n + 1").bind(path, dev, t));
+  }
+  // Sugerencias vistas y tocadas: "lugar:desde:hacia" + si la tocó. Cada una suma como mucho una vista y un toque por envío, y solo entre productos publicados.
+  const vis = new Set(), pub = "SELECT 1 FROM packages WHERE id=? AND published=1";
+  for (const x of (Array.isArray(b.r) ? b.r : []).slice(0, 12)) {
+    const m = /^([fdkp]):(\d{1,7}):(\d{1,7})$/.exec(String(x?.[0] || ""));
+    if (!m || vis.has(m[0]) || m[2] === m[3] || (m[1] === "p") !== (m[2] === "0")) continue;
+    vis.add(m[0]);
+    const de = +m[2], a = +m[3], t = x[1] ? 1 : 0, v = x[1] === 2 ? 0 : 1;
+    st.push(env.DB.prepare(`INSERT INTO reco_toques (mes, desde, hacia, lugar, vistas, toques) SELECT strftime('%Y-%m','now'),?,?,?,?,? WHERE EXISTS (${pub})${de ? ` AND EXISTS (${pub})` : ""} ON CONFLICT(mes, desde, hacia, lugar) DO UPDATE SET vistas = vistas + excluded.vistas, toques = toques + excluded.toques`).bind(de, a, m[1], v, t, a, ...(de ? [de] : [])));
   }
   if (!st.length) return ok();
   try {

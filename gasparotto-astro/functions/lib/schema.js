@@ -124,6 +124,10 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS client_photos (
     id INTEGER PRIMARY KEY AUTOINCREMENT, image TEXT NOT NULL, caption TEXT DEFAULT '', published INTEGER NOT NULL DEFAULT 1,
     created_by INTEGER DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`,
+  // Sugerencias (lib/recomendar.js): cuántas veces se vio y se tocó cada una, por mes. desde: producto de la ficha (0 = portada o lista); hacia: el sugerido.
+  // lugar: f ficha · d después de reservar · k paquete en la tarjeta · p "para você". Solo cantidades, nada de la persona.
+  `CREATE TABLE IF NOT EXISTS reco_toques (
+    mes TEXT NOT NULL, desde INTEGER NOT NULL, hacia INTEGER NOT NULL, lugar TEXT NOT NULL, vistas INTEGER NOT NULL DEFAULT 0, toques INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (mes, desde, hacia, lugar))`,
   `CREATE TABLE IF NOT EXISTS page_clicks (
     path TEXT NOT NULL, dev TEXT NOT NULL DEFAULT 'd', target TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (path, dev, target, day))`,
 ];

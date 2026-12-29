@@ -55,3 +55,19 @@ console.log("✓ 'Continue de onde parou': según lo que miró, sin repetir lo c
   const src = (await import("node:fs")).readFileSync(new URL("../functions/lib/datos-sitio.js", import.meta.url), "utf8"), q = src.slice(src.indexOf("const perfiles"), src.indexOf("const tarjetas")); assert.ok(!/PKG_CARD_COLS|SELECT \*/.test(q)); }
 assert.deepEqual(calcular([{ package_id: 1, phone: "5511911111111", status: "vencida" }, { package_id: 2, phone: "5511911111111", status: "pagada" }], []).par, {}, "solo lo pagado cuenta como comprado junto");
 console.log("✓ sugerencias con índice liviano");
+
+// Aprende de lo que se toca: con pocos datos no se mueve; con muchos, sube lo que gusta. Y a veces prueba uno nuevo.
+{ const { aprender } = await import("../functions/lib/recomendar.js"), f = (de, a, vistas, toques) => ({ desde: id(de), hacia: id(a), vistas, toques });
+  assert.deepEqual(aprender([f("Tango A", "Tigre", 10, 3)]), {}, "menos de 5 toques: no opina");
+  const poco = aprender([f("Tango A", "Tigre", 3, 1), f("Tango A", "City Tour", 200, 10)])[id("Tango A") + ">" + id("Tigre")]; assert.ok(poco > 0 && poco < 1.2, "3 vistas no alcanzan para subir mucho: " + poco);
+  const S3 = calcular([], [], [f("Tango A", "Estância", 400, 60), f("Tango A", "City Tour", 400, 8), f("Tango A", "Tigre", 400, 8), f("Tango A", "Colonia", 400, 6)]);
+  assert.equal(rec("Tango A", S3)[0], "Estância"); assert.ok(!rec("Tango A", S3, 4).some((t) => /Tango|Cataratas/.test(t)), "los toques no rompen las reglas de base");
+  assert.ok(Object.values(S3.toque).every((x) => x >= -3 && x <= 3));
+  const t3 = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((t) => recomendar(L[5], L, null, 6, t).map((x) => x.title)); assert.ok(t3.every((x) => x[0] === "City Tour" && x[1] === "Tigre" && new Set(x).size === x.length), "los dos primeros no se tocan");
+  assert.equal(t3.filter((x) => x[2] !== t3[1][2] && x[2] !== "Colonia").length > 0, true, "prueba otros"); assert.ok(t3.filter((x) => x[2] === "Colonia").length >= 6); assert.ok(!t3.some((x) => /Tango|Transfer|Cataratas/.test(x[2])));
+}
+{ const ids = db.prepare("SELECT id FROM packages WHERE published=1 ORDER BY id LIMIT 2").all().map((x) => x.id), H = { "user-agent": "Mozilla/5.0", origin: "https://x.test" }, tk = (r2) => api({ request: new Request("https://x.test/api/track", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "10.77.1.1", ...H }, body: JSON.stringify({ p: "/paquetes/x/", r: r2 }) }), env, params: { path: ["track"] }, waitUntil() {} });
+  const k = `f:${ids[0]}:${ids[1]}`; assert.equal((await tk([[k, 0], [k, 1], [`p:0:${ids[0]}`, 1]])).status, 204); await tk([[k, 2]]); await tk([[`f:${ids[0]}:999999`, 1], ["f:0:1", 1], ["z:1:2", 1], [`f:${ids[0]}:${ids[0]}`, 1], ["f:1:2;drop", 1]]);
+  assert.deepEqual(db.prepare("SELECT lugar, vistas, toques FROM reco_toques ORDER BY lugar").all().map((x) => [x.lugar, x.vistas, x.toques]), [["f", 1, 1], ["p", 1, 1]], "cada envío suma una vez y se descarta lo inventado"); }
+assert.match(await page("/paquetes/tango-a/"), /<article data-rec="f:\d+:\d+" /);
+console.log("✓ las sugerencias aprenden de lo que se toca");

@@ -18,6 +18,7 @@
     else if (cat) { var s = new URLSearchParams(location.search).get("sub"); anotar("c:" + cat[1] + (s && /^[\w-]+$/.test(s) ? "/" + s : "")); }
   }
 
+  function avisar() { try { doc.dispatchEvent(new CustomEvent("gv-rec")); } catch (e) {} } // conv.js cuenta cuáles se ven
   function pintar(html) {
     var t = doc.createElement("div"); t.innerHTML = html;
     var sec = t.querySelector("[data-para]"); if (!sec || doc.querySelector("[data-para]")) return;
@@ -27,11 +28,11 @@
       g = g && g.parentNode; if (!g || nuevas.length < g.children.length) return;
       var n = g.children.length; g.innerHTML = ""; for (var i = 0; i < n; i++) g.appendChild(nuevas[i]);
       if (h) h.textContent = sec.getAttribute("data-home");
-      home.setAttribute("data-para", "");
+      home.setAttribute("data-para", ""); avisar();
       return;
     }
     var fila = doc.querySelector(".tw-seg, .tw-dest");
-    if (fila) { sec.className = "mb-12"; sec.firstElementChild.className = ""; fila.parentNode.insertBefore(sec, fila); }
+    if (fila) { sec.className = "mb-12"; sec.firstElementChild.className = ""; fila.parentNode.insertBefore(sec, fila); avisar(); }
   }
   function mostrar() {
     if (path !== "/" && path !== "/paquetes/" || location.search.indexOf("tipo=") > 0 || !ok()) return;

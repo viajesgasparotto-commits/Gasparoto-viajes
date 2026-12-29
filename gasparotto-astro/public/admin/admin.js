@@ -1668,6 +1668,13 @@ function paintFavs(){const v=$('#v'),by=new Map(FV.all.map(p=>[p.id,p])),sel=FV.
     else if(D.po){const i=+D.po;FV.po=FV.po.includes(i)?FV.po.filter(x=>x!==i):[...FV.po,i];ch()}
     else if(b.id==='fsv'){try{await api('favorites','PUT',{packages:FV.pk,posts:FV.po});DATA.packages=DATA.posts=null;dirty=false;toast('Favoritos guardados: ya se ven en la portada');paintFavs()}catch{}}}}
 
+/* Sugerencias de paseos: cuáles se tocan (de esto aprende el orden) */
+async function sugerencias(){const v=$('#v');let d;try{d=await api('sugerencias')}catch{return}
+  const pc=(t,n)=>n?(t/n*100).toFixed(1).replace('.',',')+'%':'—',L={f:'Al pie del producto',d:'Después de reservar',k:'Paquete en la tarjeta',p:'Según lo que miró'};
+  const s=document.createElement('section');s.className='card';
+  s.innerHTML=`<h3>Sugerencias de otros paseos</h3><p class="muted" style="margin:0 0 8px">Cuántas personas vieron cada sugerencia y cuántas la tocaron, en los últimos 3 meses. La web usa estos toques para mejorar el orden sola.</p>`+(d.lista.length?statRow(Object.keys(L).filter(k=>d.total[k]).map(k=>[pc(d.total[k].toques,d.total[k].vistas),`${L[k]} (${num(d.total[k].vistas)} vistas)`]))+`<div style="overflow-x:auto"><table class="tb2"><thead><tr><th>En la página de</th><th>Se sugirió</th><th>Dónde</th><th>Vistas</th><th>Toques</th><th>%</th></tr></thead><tbody>${d.lista.map(x=>`<tr><td>${esc(x.desde||'Portada o lista')}</td><td>${esc(x.hacia)}</td><td>${L[x.lugar]||''}</td><td>${num(x.vistas)}</td><td>${num(x.toques)}</td><td>${pc(x.toques,x.vistas)}</td></tr>`).join('')}</tbody></table></div>`:emptyBox('Todavía no hay datos.','Aparecen a medida que la gente ve las sugerencias.'));
+  if(v.querySelector('#hp'))v.append(s)}
+
 /* Mapa de calor */
 let HT={days:30,dev:'',path:''};
 async function heat(){const v=$('#v');v.innerHTML=SK;let d;try{d=await api(`heat?days=${HT.days}${HT.dev?'&dev='+HT.dev:''}${HT.path?'&path='+encodeURIComponent(HT.path):''}`)}catch{return}
@@ -1683,6 +1690,7 @@ async function heat(){const v=$('#v');v.innerHTML=SK;let d;try{d=await api(`heat
   <section class="card"><h3>¿Hasta dónde llegan?</h3><p class="muted" style="margin:0 0 8px">Porcentaje de visitas que llegaron hasta cada punto de la página (verde = casi todos, rojo = casi nadie). ${S[mi]-S[mi+1]>0.05?`<b>Donde más gente se va: entre el ${mi*10}% y el ${(mi+1)*10}% de la página</b> (${r(mi)}% → ${r(mi+1)}%).`:'No hay una caída marcada: el interés se sostiene.'}</p>${bars}</section>
   <section class="card"><h3>En qué hacen clic</h3>${d.clicks.length?`<div style="overflow-x:auto"><table class="tb2"><thead><tr><th>Elemento (sección › tipo: texto)</th><th>Clics</th><th>% de las visitas</th></tr></thead><tbody>${d.clicks.map(c=>`<tr><td>${esc(c.target)}</td><td>${num(c.n)}</td><td>${n?(c.n/n*100).toFixed(1).replace('.',','):'—'}%</td></tr>`).join('')}</tbody></table></div>`:emptyBox('Todavía no hay clics registrados en esta página.')}
   <p class="muted" style="margin:8px 0 0"><small>Se mide un envío por visita, sin cookies ni datos personales. Quedan excluidos los bots y quienes tienen activada la opción “No rastrear”.</small></p></section>`;
+  sugerencias();
   $('#hp').onchange=e=>{HT.path=e.target.value;heat()};
   $('[data-devs]').onclick=e=>{const b=e.target.closest('[data-dev]');if(b){HT.dev=b.dataset.dev;heat()}};
   $('[data-per]').onclick=e=>{const b=e.target.closest('[data-d]');if(b){HT.days=+b.dataset.d;heat()}}}

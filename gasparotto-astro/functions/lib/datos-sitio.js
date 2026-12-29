@@ -97,7 +97,7 @@ const tarjetas = async (env, l) => {
 };
 // Se piden 6 y después se sacan los que la ficha ya muestra arriba (servicios incluidos / paquetes que lo contienen).
 export const relatedPkgRows = async (env, p) => {
-  try { const list = await perfiles(env); return await tarjetas(env, recomendar(p, list, await senales(env, list), 6)); } catch { return []; }
+  try { const list = await perfiles(env); return await tarjetas(env, recomendar(p, list, await senales(env, list), 6, Math.floor(Date.now() / 216e5))); } catch { return []; }
 };
 // "Para você" (public/assets/interes.js): la lista viene del navegador; se aceptan solo claves con forma conocida.
 export const paraVos = async (env, txt, loc) => {

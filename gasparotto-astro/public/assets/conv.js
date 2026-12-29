@@ -1164,6 +1164,28 @@
     doc.addEventListener("visibilitychange", function () { if (doc.visibilityState === "hidden") send(); });
   }
 
-  function init() { fab(); leadForms(); try { heat(); } catch (e) {} }
+  // ---- Sugerencias de paseos: cuáles se vieron (la mitad de la tarjeta en pantalla) y cuáles se tocaron. Solo cantidades, para ordenar mejor. ----
+  function sugeridas() {
+    if (navigator.doNotTrack === "1" || !window.IntersectionObserver) return;
+    var hay = {}, ya = {};
+    function mandar() {
+      var r = Object.keys(hay).map(function (k) { return [k, hay[k]]; }); if (!r.length) return;
+      hay = {};
+      try { navigator.sendBeacon("/api/track", new Blob([JSON.stringify({ p: location.pathname, r: r.slice(0, 12) })], { type: "application/json" })); } catch (e) {}
+    }
+    var io = new IntersectionObserver(function (l) {
+      l.forEach(function (e) { var k = e.target.getAttribute("data-rec"); if (!e.isIntersecting) return; io.unobserve(e.target); if (!ya[k]) { ya[k] = 1; hay[k] = 0; } });
+    }, { threshold: 0.5 });
+    function mirar() { [].forEach.call(doc.querySelectorAll("[data-rec]"), function (x) { io.observe(x); }); }
+    mirar(); doc.addEventListener("gv-rec", mirar); // interes.js agrega tarjetas después
+    doc.addEventListener("click", function (e) {
+      var x = e.target && e.target.closest && e.target.closest("[data-rec]"), k = x && x.getAttribute("data-rec");
+      if (k && ya[k] !== 2) { hay[k] = ya[k] && !(k in hay) ? 2 : 1; ya[k] = 2; } // 2: la vista ya se había mandado
+    }, true);
+    window.addEventListener("pagehide", mandar);
+    doc.addEventListener("visibilitychange", function () { if (doc.visibilityState === "hidden") mandar(); });
+  }
+
+  function init() { fab(); leadForms(); try { heat(); } catch (e) {} try { sugeridas(); } catch (e) {} }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", init); else init();
 })();

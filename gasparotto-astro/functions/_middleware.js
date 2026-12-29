@@ -313,7 +313,7 @@ async function handlePt(ctx) {
       if (path === "/paquetes/" && url.searchParams.has("para")) {
         const l = await paraVos(env, url.searchParams.get("para"), loc);
         const h = pick(L.lang, "Continue de onde parou", "Seguí donde quedaste", "Pick up where you left off");
-        const sec = l.length ? `<!--LANG_SWITCH--><section data-para data-home="${esc(pick(L.lang, "Escolhidos para você", "Elegidos para vos", "Picked for you"))}" class="tw"><div class="tw-wrap"><h2 class="m-0 mb-8 font-display text-h3 font-semibold text-ink">${esc(h)}</h2><div class="tw-carril"><div><div class="${CARD_GRID}">${l.map((x, i) => pkgCard(x, wa(x), L, i)).join("").replace(/ data-fx="up" data-fx-delay="[^"]*"/g, "")}</div></div></div></div></section>` : "";
+        const sec = l.length ? `<!--LANG_SWITCH--><section data-para data-home="${esc(pick(L.lang, "Escolhidos para você", "Elegidos para vos", "Picked for you"))}" class="tw"><div class="tw-wrap"><h2 class="m-0 mb-8 font-display text-h3 font-semibold text-ink">${esc(h)}</h2><div class="tw-carril"><div><div class="${CARD_GRID}">${l.map((x, i) => pkgCard(x, wa(x), L, i).replace("<article ", `<article data-rec="p:0:${x.id}" `)).join("").replace(/ data-fx="up" data-fx-delay="[^"]*"/g, "")}</div></div></div></div></section>` : "";
         return new Response(sec, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "private, max-age=300", "x-robots-tag": "noindex" } });
       }
       const c = path === "/paquetes/" ? null : cats.find((x) => x.kind === "packages" && (x.listing === path || path === `/paquetes/categoria/${x.slug}/`));

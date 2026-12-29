@@ -38,7 +38,7 @@ Astro (páginas fijas) + Cloudflare Pages Functions + D1 (base) + R2 (fotos) + T
 
 ## Reglas que ya costaron un error
 - **Caché** (`edge.js`): todo lo guardado lleva la huella del código (`BUILD`), así una publicación no hereda datos ni páginas de la anterior. Los productos se guardan 5 minutos y las notas 10 (hasta 1 hora más se muestra la copia mientras se renueva por detrás). No guardar vencido nada que tenga precio de reserva.
-- **Procesador por visita**: Cloudflare limita el tiempo por pedido; los cálculos pesados van dentro de `memoize`, no en cada visita. Si se pasa, responde 503.
+- **Procesador por visita**: Cloudflare limita el tiempo por pedido; los cálculos pesados van dentro de `memoize`, no en cada visita. Si se pasa, responde 503 (pasó el 29/12: las sugerencias leían los 98 productos enteros en cada ficha). Para comparar productos usar `perfiles`, nunca todas las filas con `meta`. Tras publicar, repetir la revisión de fichas unos minutos después, con la caché ya vencida: recién publicado puede dar todo bien.
 - **D1**: cuidar las filas leídas (el plan gratuito permite 5 millones por día). Consultas con índice y resultados en caché.
 - **HTML compartido**: la página guardada es la misma para todos. Nada propio del visitante (país, moneda) en el servidor; eso va en el navegador.
 - **Primera pantalla**: nada de lo que se ve al entrar puede depender de que cargue el JavaScript (`data-fx="hero"` solo se desliza, con CSS). La foto principal se pide por adelantado con los mismos tamaños que el `<img>`.

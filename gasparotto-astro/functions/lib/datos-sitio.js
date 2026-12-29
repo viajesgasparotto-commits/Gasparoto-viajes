@@ -3,8 +3,7 @@
 import { listCategories, catPath } from "./categories.js";
 import { SITE } from "./site.js";
 import { memoize } from "./edge.js";
-import { notPast } from "./vitrine.js";
-import { interes, recomendar, senales } from "./recomendar.js";
+import { interes, perfilar, recomendar, senales } from "./recomendar.js";
 
 // Lista de filas (vacía si no hay base o falla la consulta: una página nunca se cae por esto).
 export const rows = async (env, sql, ...b) => (env.DB ? await env.DB.prepare(sql).bind(...b).all().then((r) => r.results).catch(() => []) : []);
@@ -87,18 +86,28 @@ export async function searchPosts(env, q) {
 // Columnas que usan las tarjetas de paquete (pkgCard, traducción y tipo/horarios salen de meta): sin el contenido HTML,
 // que es lo más pesado de cada fila y las tarjetas no muestran.
 export const PKG_CARD_COLS = "id, slug, title, excerpt, image, image_alt, meta, price, price_old, booking_enabled, category, featured, created_at";
-// Paquetes relacionados (ficha de paquete): misma categoría primero, después los destacados / más recientes.
-// Se piden 12 y después se sacan los que la ficha ya muestra arriba (servicios incluidos / paquetes que lo contienen).
-// Todas las tarjetas publicadas se guardan 5 min (compartidas entre instancias) y el orden se arma acá: antes cada ficha recorría la tabla.
-const allPkgCards = (env) => memoize("cards", 300e3, () => env.DB.prepare(`SELECT ${PKG_CARD_COLS}, subcategory FROM packages WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC`).all().then((r) => r.results || []), (v) => v.length > 0, true);
-export const relatedPkgRows = (env, p) => allPkgCards(env).then(async (list) => recomendar(p, list.filter(notPast), await senales(env, list))).catch(() => []);
+// Índice liviano de los productos para las sugerencias (recomendar.js). La base separa lo poco que hace falta del "meta" y se guarda 1 hora;
+// las tarjetas que se muestran se leen aparte, solo esas y solo si siguen publicadas. No volver a leer acá los productos enteros: daba 503.
+const MJ = (k) => `CASE WHEN json_valid(meta) THEN json_extract(meta,'$.${k}') END ${k}`;
+const perfiles = (env) => memoize("perfiles", 3600e3, () => env.DB.prepare(`SELECT id, slug, title, price, category, subcategory, booking_enabled, featured, ${MJ("kind")}, ${MJ("parts")}, ${MJ("facts")} FROM packages WHERE published=1 ORDER BY id`).all().then((r) => perfilar(r.results || [])), (v) => v.length > 0, true);
+const tarjetas = async (env, l) => {
+  if (!l.length) return [];
+  const got = new Map((await rows(env, `SELECT ${PKG_CARD_COLS} FROM packages WHERE published=1 AND id IN (${l.map(() => "?").join(",")})`, ...l.map((x) => x.id))).map((x) => [x.id, x]));
+  return l.map((x) => got.get(x.id)).filter(Boolean);
+};
+// Se piden 6 y después se sacan los que la ficha ya muestra arriba (servicios incluidos / paquetes que lo contienen).
+export const relatedPkgRows = async (env, p) => {
+  try { const list = await perfiles(env); return await tarjetas(env, recomendar(p, list, await senales(env, list), 6)); } catch { return []; }
+};
 // "Para você" (public/assets/interes.js): la lista viene del navegador; se aceptan solo claves con forma conocida.
-export const paraVos = (env, txt, loc) => allPkgCards(env).then(async (all) => {
-  const list = all.filter(notPast), tr = loc(list), pt = new Map(tr.map((x, i) => [x.slug, list[i].slug]));
-  const keys = String(txt).slice(0, 600).split(",").slice(0, 10).filter((k) => /^(?:[pb]:[\w-]{1,120}|c:[\w-]{1,80}(?:\/[\w-]{1,80})?|q:[\p{L}\p{N} ]{3,30})$/u.test(k)).map((k) => (/^[pb]:/.test(k) ? k.slice(0, 2) + (pt.get(k.slice(2)) || k.slice(2)) : k));
-  const byId = new Map(tr.map((x) => [x.id, x]));
-  return keys.length ? interes(keys, list, await senales(env, list)).map((x) => byId.get(x.id)) : [];
-}).catch(() => []);
+export const paraVos = async (env, txt, loc) => {
+  try {
+    const keys = String(txt).slice(0, 600).split(",").slice(0, 10).filter((k) => /^(?:[pb]:[\w-]{1,120}|c:[\w-]{1,80}(?:\/[\w-]{1,80})?|q:[\p{L}\p{N} ]{3,30})$/u.test(k));
+    if (!keys.length) return [];
+    const list = await perfiles(env), pt = new Map(loc(list).map((x, i) => [x.slug, list[i].slug])); // direcciones traducidas → la original
+    return loc(await tarjetas(env, interes(keys.map((k) => (/^[pb]:/.test(k) ? k.slice(0, 2) + (pt.get(k.slice(2)) || k.slice(2)) : k)), list, await senales(env, list))));
+  } catch { return []; }
+};
 export const pickRelated = (list, skip = []) => list.filter((x) => !skip.includes(x.slug)).slice(0, 3);
 // Cantidad de elementos publicados por categoría: en el sitio solo se muestran las categorías con contenido.
 export async function liveCounts(db) {

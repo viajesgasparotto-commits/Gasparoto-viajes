@@ -50,3 +50,8 @@ assert.ok((await page("/es/paquetes/?para=c:city-tour")).includes('href="/es/'),
 assert.equal(await page("/paquetes/?para=" + encodeURIComponent("p:<script>,x:1")), "");
 console.log("✓ 'Continue de onde parou': según lo que miró, sin repetir lo comprado");
 
+// Costo: ninguna página lee el "meta" de todos los productos para sugerir (Cloudflare la cortaba con 503)
+{ const { perfilar } = await import("../functions/lib/recomendar.js"), P = perfilar(L); assert.ok(JSON.stringify(P).length / P.length < 260, "índice liviano"); assert.deepEqual(recomendar(L[5], P).map((x) => x.id), recomendar(L[5], L).map((x) => x.id));
+  const src = (await import("node:fs")).readFileSync(new URL("../functions/lib/datos-sitio.js", import.meta.url), "utf8"), q = src.slice(src.indexOf("const perfiles"), src.indexOf("const tarjetas")); assert.ok(!/PKG_CARD_COLS|SELECT \*/.test(q)); }
+assert.deepEqual(calcular([{ package_id: 1, phone: "5511911111111", status: "vencida" }, { package_id: 2, phone: "5511911111111", status: "pagada" }], []).par, {}, "solo lo pagado cuenta como comprado junto");
+console.log("✓ sugerencias con índice liviano");

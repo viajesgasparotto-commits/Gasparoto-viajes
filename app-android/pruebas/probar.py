@@ -5,9 +5,19 @@ import re, subprocess, sys, time, urllib.request, xml.etree.ElementTree as X
 from pathlib import Path
 APP = "com.gasparottoviajes.app"; F = Path("fotos"); F.mkdir(exist_ok=True); fallas = []; n = 0; T0 = time.time()
 def p(*a): print(f"[{int(time.time() - T0):4d}s]", *a, flush=True)
+cortes = 0
 def adb(*a, bin=False):
-    try: r = subprocess.run(["adb", *a], capture_output=True, timeout=40)
-    except subprocess.TimeoutExpired: return b"" if bin else ""
+    global cortes
+    for vez in range(3):
+        try: r = subprocess.run(["adb", *a], capture_output=True, timeout=40)
+        except subprocess.TimeoutExpired: return b"" if bin else ""
+        if not re.search(rb"device offline|no devices/emulators|device '.*' not found|error: closed", r.stderr): break
+        # El simulador se desconectó (no es la app): se vuelve a enganchar y se repite.
+        cortes += 1; print(f"  (se cortó el simulador, corte {cortes})", flush=True); subprocess.run(["adb", "reconnect", "offline"], capture_output=True)
+        try: subprocess.run(["adb", "wait-for-device"], timeout=60)
+        except subprocess.TimeoutExpired: pass
+        time.sleep(3)
+    else: print("EL SIMULADOR SE CAYÓ (no es la app): repetir la prueba. Fallas hasta acá:", fallas, flush=True); sys.exit(3)
     return r.stdout if bin else (r.stdout + r.stderr).decode("utf8", "replace")
 def sh(c): return adb("shell", c)
 def web(c): return urllib.request.urlopen("http://localhost:8788" + c, timeout=10).read()

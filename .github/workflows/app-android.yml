@@ -33,8 +33,9 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix: { que: [local, real] }
+      matrix: { que: [local, real], api: [34, 35] }
     timeout-minutes: 18
+    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -55,15 +56,26 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim ${{ matrix.api == 35 && '-feature -Vulkan' || '' }}
           disable-animations: true
           script: python3 -u app-android/pruebas/probar.py ${{ matrix.que }} "$(find salida -name '*${{ matrix.que == 'local' && 'local' || 'prueba' }}*.apk' | head -1)"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "fotos-${{ matrix.que }}", path: fotos }
+      # Las fotos y el registro salen apenas termina cada tanda, en su propia rama (se pisa cada vez).
+      - if: always()
+        env: { GH_TOKEN: "${{ github.token }}", RAMA: "app-android-fotos-${{ matrix.que }}-${{ matrix.api }}" }
+        run: |
+          sudo dmesg | grep -iE 'oom|killed process|segfault|trap' | tail -5
+          [ -d fotos ] || exit 0
+          cp /tmp/servidor.log fotos/servidor.txt 2>/dev/null || true
+          cd fotos && git init -q -b "$RAMA"
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Fotos (${GITHUB_SHA::7})"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RAMA"
   # Deja el APK sin firmar y las fotos en ramas aparte (se pisan en cada compilación), para poder firmarlo afuera.
   entregar:
     needs: compilar
@@ -77,18 +89,4 @@ jobs:
           cd salida && rm -rf apk/prueba apk/local && git init -q -b "$RAMA"
           git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A && git commit -qm "App de Android (${GITHUB_SHA::7})"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RAMA"
-  fotos:
-    needs: probar
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    permissions: { contents: write }
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { pattern: "fotos-*", path: salida }
-      - env: { GH_TOKEN: "${{ github.token }}", RAMA: app-android-salida }
-        run: |
-          cd salida && git init -q -b "$RAMA"
-          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A && git commit -qm "Fotos de la prueba (${GITHUB_SHA::7})"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RAMA"

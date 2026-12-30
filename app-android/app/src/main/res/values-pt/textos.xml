@@ -88,4 +88,6 @@
     <string name="ofrecer_txt">Avisamos das ofertas, quando um favorito baixar de preço e na véspera do seu passeio. Dá para desligar quando quiser.</string>
     <string name="ahora_no">Agora não</string>
     <string name="activar">Ativar avisos</string>
+    <string name="desde">a partir de %1$s</string>
+    <string name="bajo_a">Baixou de %1$s para %2$s</string>
 </resources>

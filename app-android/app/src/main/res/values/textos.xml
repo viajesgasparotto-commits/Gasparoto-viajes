@@ -94,4 +94,6 @@
     <string name="ofrecer_txt">We\'ll let you know about offers, price drops on your favorites, and the day before your tour. You can turn it off anytime.</string>
     <string name="ahora_no">Not now</string>
     <string name="activar">Turn on alerts</string>
+    <string name="desde">from %1$s</string>
+    <string name="bajo_a">Dropped from %1$s to %2$s</string>
 </resources>

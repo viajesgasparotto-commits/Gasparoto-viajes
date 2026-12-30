@@ -34,6 +34,7 @@ def nodos():
 def caja(x): return list(map(int, re.findall(r"-?\d+", x["bounds"])))
 def tocar_en(x): a = caja(x); sh("input tap %d %d" % ((a[0] + a[2]) // 2, (a[1] + a[3]) // 2))
 K = 1
+DIA = r"(?i)^(segunda|terça|quarta|quinta|sexta|sábado|domingo).*\d"
 def deslizar(a, b, c, d, ms): sh("input swipe %d %d %d %d %d" % (a * K, b * K, c * K, d * K, ms))
 def buscar(q, espera=14, ultimo=False):
     fin = time.time() + espera
@@ -76,14 +77,14 @@ if sys.argv[1] == "local":
     foto("ofrecer"); tocar("^Ativar avisos$", espera=12); foto("permiso"); tocar("^Allow$|^Permitir$", espera=8); ver("^Os mais procurados$", "portada propia con los paseos"); foto("inicio"); aviso("Oferta de ver", "llega la notificación escrita en el panel", 40)
     sh("cmd statusbar expand-notifications"); time.sleep(2); foto("novedad"); tocar("Oferta de ver", y=6); sh("cmd statusbar collapse"); foto("novedad-abierta"); ver("Palacio Tango", "la notificación del panel abre su paseo"); abrir(5)
     deslizar(540, 1700, 540, 600, 250); time.sleep(1.5); foto("inicio-abajo")
-    tocar("^Passeios$", y=3); foto("paseos"); tocar("^City Tour Clássico", y=4); tocar("^Recusar$", espera=6, opcional=True); ver("^Voltar$", "barra con volver"); foto("paseo")
+    tocar("^Passeios$", y=3); foto("paseos"); tocar("^City tour$"); tocar("^City Tour Clássico", y=4); tocar("^Recusar$", espera=6, opcional=True); ver("^Voltar$", "barra con volver"); foto("paseo")
     tocar("^Salvar nos favoritos$"); web("/__precio?s=city-tour-classico&p=R$%20120"); foto("favorito-guardado")
     tocar("^Reservar$", ultimo=True, y=2); ver("Data e pessoas", "se abre la reserva"); foto("reservar")
     atras(); ver("^Voltar$", "atrás cierra la reserva y no sale del paseo")
-    tocar("^Reservar$", ultimo=True, y=2); tocar(r"^(seg|ter|qua|qui|sex|sáb|dom)\b.*\d"); tocar("^Continuar", ultimo=True, y=2); foto("datos")
+    tocar("^Reservar$", ultimo=True, y=2); tocar(DIA, ultimo=True); tocar("^Continuar", ultimo=True, y=2); foto("datos")
     sh("input keyevent 3"); aviso("Quer terminar a sua reserva", "recuerda la reserva por la mitad", 60); sh("cmd statusbar expand-notifications"); time.sleep(2); foto("aviso-reserva"); tocar("Quer terminar a sua reserva", y=5); sh("cmd statusbar collapse"); foto("vuelve")
     if not buscar("^Reservar$", 8): sh(f"am start -W -a android.intent.action.VIEW -d http://10.0.2.2:8788/paquetes/city-tour-classico/ -n {APP}/.MainActivity"); time.sleep(4)
-    tocar("^Reservar$", ultimo=True, y=2); tocar(r"^(seg|ter|qua|qui|sex|sáb|dom)\b.*\d"); tocar("^Continuar", ultimo=True, y=2)
+    tocar("^Reservar$", ultimo=True, y=2); tocar(DIA, ultimo=True); tocar("^Continuar", ultimo=True, y=2)
     campos = [x for x in nodos() if x.get("class") == "android.widget.EditText"]
     if len(campos) < 2: fallas.append("no están los campos de nombre y teléfono")
     for x, t in zip(campos, ("Teste", "+5511988880000")): tocar_en(x); time.sleep(1.2); sh(f"input text '{t}'"); time.sleep(.6)
@@ -97,7 +98,7 @@ if sys.argv[1] == "local":
     abrir(); ver("^Vistos há pouco$", "vistos hace poco"); foto("vistos"); tocar("^Mais$"); tocar("^Moeda$"); foto("moneda"); tocar("Peso argentino", y=3); tocar("^Passeios$", y=3); foto("pesos")
     tocar("^Início$"); tocar("Buscar tango", y=3); sh("input text tigre"); time.sleep(1.5); foto("buscar"); ver("Tigre e Delta", "encuentra al escribir")
     p("3) Sin conexión"); red(False); abrir(); foto("sin-conexion-portada"); ver("^Os mais procurados$", "la portada abre sin conexión"); tocar("^Viagem$"); tocar("^Voucher$", y=4); foto("voucher-sin-conexion"); ver("(?i)voucher de reserva", "el voucher abre sin conexión"); atras()
-    tocar("^Passeios$", y=2); tocar("^Palacio Tango", y=4); ver("Sem conexão", "aviso sin conexión"); foto("sin-conexion"); red(True); tocar("^Tentar de novo$", y=3); ver("^Reservar$", "vuelve al reintentar"); atras()
+    tocar("^Passeios$", ultimo=True, y=2); tocar("^Tango$"); tocar("^Palacio Tango", y=4); ver("Sem conexão", "aviso sin conexión"); foto("sin-conexion"); red(True); tocar("^Tentar de novo$", y=3); ver("^Reservar$", "vuelve al reintentar"); atras()
     tocar("^Mais$"); tocar("^Idioma$"); tocar("^Español$", y=5); ver("^Paseos$", "cambia a español"); foto("espanol")
 else:
     p("La web real, solo mirar", adb("install", "-r", sys.argv[2]).strip()); portugues(); abrir(9); foto("ofrecer"); tocar("^Ativar avisos$", espera=10); tocar("^Allow$|^Permitir$", espera=8); foto("inicio"); ver("^Os mais procurados$", "portada propia con los paseos")

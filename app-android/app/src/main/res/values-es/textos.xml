@@ -88,4 +88,6 @@
     <string name="ofrecer_txt">Te avisamos de las ofertas, cuando baje un favorito y el día antes de tu paseo. Se puede apagar cuando quieras.</string>
     <string name="ahora_no">Ahora no</string>
     <string name="activar">Activar avisos</string>
+    <string name="desde">desde %1$s</string>
+    <string name="bajo_a">Bajó de %1$s a %2$s</string>
 </resources>

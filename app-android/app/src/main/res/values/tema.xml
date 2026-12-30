@@ -9,6 +9,7 @@
     <color name="linea">#1A0C1E38</color>
     <color name="corazon">#7F1D35</color>
     <color name="whatsapp">#1A6B43</color>
+    <color name="ok">#1A6B43</color>
 
     <style name="Tema" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">@color/marca</item>
@@ -19,6 +20,10 @@
         <item name="colorSecondaryContainer">@color/niebla</item>
         <item name="colorOnSecondaryContainer">@color/marca</item>
         <item name="colorSurface">@color/fondo</item>
+        <item name="colorSurfaceContainerHigh">@color/fondo</item>
+        <item name="colorSurfaceContainerHighest">@color/fondo</item>
+        <item name="colorSurfaceContainer">@color/fondo</item>
+        <item name="colorSurfaceContainerLow">@color/fondo</item>
         <item name="colorOnSurface">@color/tinta</item>
         <item name="colorOnSurfaceVariant">@color/gris</item>
         <item name="android:colorBackground">@color/fondo</item>

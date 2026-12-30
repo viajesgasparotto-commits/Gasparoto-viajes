@@ -124,7 +124,7 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
         if (s > Sitio.PASEOS) titulo.setText(TITULOS[s]);
         else { marcar(); paginas[s].js("window.gvMostrar&&gvMostrar()"); }
         hora();
-        if (s == Sitio.FAVORITOS) favoritos.leer();
+        if (s == Sitio.FAVORITOS) { favoritos.leer(); favoritos.renovar(); }
         if (s == Sitio.VIAJE) viaje.leer();
         if (s == Sitio.MAS) leerMoneda();
     }
@@ -202,15 +202,18 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
         Lista(View vacio) { this.vacio = vacio; }
 
         final class Fila extends RecyclerView.ViewHolder {
-            final ImageView foto = itemView.findViewById(R.id.foto); final TextView titulo = itemView.findViewById(R.id.titulo); final View quitar = itemView.findViewById(R.id.quitar);
+            final ImageView foto = itemView.findViewById(R.id.foto); final TextView titulo = itemView.findViewById(R.id.titulo), precio = itemView.findViewById(R.id.precio); final View quitar = itemView.findViewById(R.id.quitar);
             Fila(View v) { super(v); }
         }
         @SuppressWarnings("NotifyDataSetChanged") void leer() { l = Favoritos.todos(MainActivity.this); notifyDataSetChanged(); vacio.setVisibility(l.isEmpty() ? View.VISIBLE : View.GONE); }
+        void renovar() { if (!l.isEmpty()) new Thread(() -> { if (Favoritos.renovar(getApplicationContext())) runOnUiThread(() -> { if (!isDestroyed()) leer(); }); }).start(); }
         @Override public int getItemCount() { return l.size(); }
         @Override public Fila onCreateViewHolder(ViewGroup g, int t) { return new Fila(LayoutInflater.from(g.getContext()).inflate(R.layout.favorito, g, false)); }
         @Override public void onBindViewHolder(Fila f, int i) {
             Favoritos.Paseo p = l.get(i);
             f.titulo.setText(p.titulo);
+            boolean bajo = p.antes > p.precio && p.precio > 0; String hoy = Reserva.plata(p.precio, "BRL");
+            f.precio.setVisibility(p.precio > 0 ? View.VISIBLE : View.GONE); f.precio.setText(bajo ? getString(R.string.bajo_a, Reserva.plata(p.antes, "BRL"), hoy) : getString(R.string.desde, hoy)); f.precio.setTextColor(getColor(bajo ? R.color.ok : R.color.gris));
             Fotos.poner(f.foto, p.foto);
             f.itemView.setOnClickListener(v -> DetalleActivity.abrir(MainActivity.this, Sitio.url(MainActivity.this, Sitio.camino(Uri.parse(p.url)))));
             f.quitar.setOnClickListener(v -> {

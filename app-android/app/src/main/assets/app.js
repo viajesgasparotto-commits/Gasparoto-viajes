@@ -12,6 +12,7 @@
     "html[data-gvapp-lista] main>.tw-page>section.bg-night:first-child,main .tw-cta-bg,[data-gvapp-fuera]{display:none!important}" +
     // Portada: foto más corta, un solo botón y enseguida los paseos.
     "html[data-gvapp-inicio] [data-hero-photo]{min-height:19rem!important}" +
+    "html[data-gvapp-inicio] [data-hero-photo] a[data-gv-wa],html[data-gvapp-inicio] [data-hero-photo] div[data-fx]~p{display:none!important}" +
     "html[data-gvapp-inicio] .tw-section{padding-top:2.25rem!important;padding-bottom:2.25rem!important}";
   function send(o) { try { window.GVApp.postMessage(JSON.stringify(o)); } catch (e) { /* celular viejo: la app sigue sin estos datos */ } }
   function style() {

@@ -31,14 +31,19 @@ jobs:
   probar:
     needs: compilar
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { que: [local, real] }
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: app, path: salida }
       - uses: actions/setup-node@v4
+        if: matrix.que == 'local'
         with: { node-version: 22 }
       - name: Copia local de la web, con productos inventados y pagos simulados
+        if: matrix.que == 'local'
         working-directory: gasparotto-astro
         run: |
           npm ci --silent && npm run build --silent
@@ -55,25 +60,36 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: python3 -u app-android/pruebas/probar.py "$(find salida -name '*local*.apk' | head -1)" "$(find salida -name '*prueba*.apk' | head -1)"
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -change-locale pt-BR
+          script: python3 -u app-android/pruebas/probar.py ${{ matrix.que }} "$(find salida -name '*${{ matrix.que == 'local' && 'local' || 'prueba' }}*.apk' | head -1)"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: fotos, path: fotos }
-  # Deja los archivos sin firmar y las fotos en la rama "app-android-salida" (se pisa en cada compilación), para poder firmarlos aparte.
+        with: { name: "fotos-${{ matrix.que }}", path: fotos }
+  # Deja el APK sin firmar y las fotos en ramas aparte (se pisan en cada compilación), para poder firmarlo afuera.
   entregar:
-    needs: [compilar, probar]
-    if: ${{ !cancelled() && needs.compilar.result == 'success' }}
+    needs: compilar
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
+    permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v4
-        with: { path: salida }
-      - env:
-          GH_TOKEN: ${{ github.token }}
+        with: { name: app, path: salida }
+      - env: { GH_TOKEN: "${{ github.token }}", RAMA: app-android-apk }
         run: |
-          cd salida && rm -rf app/apk/prueba app/apk/local && git init -q -b app-android-salida
+          cd salida && rm -rf apk/prueba apk/local && git init -q -b "$RAMA"
           git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A && git commit -qm "App de Android sin firmar y fotos de la prueba (${GITHUB_SHA::7})"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" app-android-salida
+          git add -A && git commit -qm "App de Android (${GITHUB_SHA::7})"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RAMA"
+  fotos:
+    needs: probar
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "fotos-*", path: salida }
+      - env: { GH_TOKEN: "${{ github.token }}", RAMA: app-android-salida }
+        run: |
+          cd salida && git init -q -b "$RAMA"
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Fotos de la prueba (${GITHUB_SHA::7})"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RAMA"

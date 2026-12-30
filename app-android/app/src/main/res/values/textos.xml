@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Gasparotto Viajes</string>
+    <string name="launcher_name" translatable="false">Gasparotto</string>
+    <string name="asset_statements" translatable="false">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://gasparottoviajes.com\" } }]</string>
+    <color name="fondo">#FFFFFF</color>
+    <color name="barra">#FFFFFF</color>
+    <style name="Lanzador" parent="@android:style/Theme.Translucent.NoTitleBar" />
+</resources>

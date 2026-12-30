@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Instala la app en el teléfono simulado de GitHub, la abre y saca fotos de la pantalla. La llama .github/workflows/app-android.yml.
+set -u
+APP=com.gasparottoviajes.app; F=fotos; mkdir -p $F
+foto() { adb exec-out screencap -p > "$F/$1.png"; adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | sed "s/^/$1: /" | tee -a $F/registro.txt; }
+abrir() { adb shell am force-stop $APP; adb shell am force-stop com.android.chrome; adb shell am start -W -n $APP/.LauncherActivity "$@" >> $F/registro.txt; }
+opciones() { adb shell "echo '_ --disable-fre --no-default-browser-check --no-first-run $1' > /data/local/tmp/chrome-command-line"; adb shell chmod 644 /data/local/tmp/chrome-command-line; }
+adb root; sleep 3; adb wait-for-device
+adb shell getprop ro.build.version.release | sed 's/^/Android /' | tee $F/registro.txt
+adb shell dumpsys package com.android.chrome | grep -m1 versionName | tee -a $F/registro.txt
+adb shell am set-debug-app --persistent com.android.chrome
+adb install -r "$1" | tee -a $F/registro.txt
+adb logcat -c
+opciones ""; abrir; sleep 3; foto 1-inicio; sleep 30; foto 2-portada-sin-verificar
+opciones "--disable-digital-asset-link-verification-for-url=https://gasparottoviajes.com"
+abrir; sleep 30; foto 3-portada
+abrir -a android.intent.action.VIEW -d https://gasparottoviajes.com/paquetes/tango-porteno/; sleep 25; foto 4-paseo
+adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell input swipe 540 1700 540 400 250; sleep 3; foto 5-icono
+adb shell pm disable-user --user 0 com.android.chrome; abrir; sleep 30; foto 6-sin-chrome; adb shell pm enable com.android.chrome
+adb logcat -d -s AndroidRuntime:E TWALauncherActivity:* DigitalAssetLinks:* OriginVerifier:* | tail -60 >> $F/registro.txt
+! grep -A3 "FATAL EXCEPTION" $F/registro.txt | grep -q $APP

@@ -1,0 +1,23 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace "com.gasparottoviajes.app"
+    compileSdk 36
+    defaultConfig {
+        applicationId "com.gasparottoviajes.app" // No se puede cambiar una vez publicada en Play Store.
+        minSdk 23
+        targetSdk 36 // Lo que pide Google Play desde el 31/08/2026.
+        versionCode 1 // Sube de a uno con cada versión que se publique.
+        versionName "1.0.0"
+    }
+    buildTypes {
+        // Sale sin firmar: la clave no está en el repositorio (es público). Se firma aparte.
+        release { minifyEnabled true; shrinkResources true }
+        // Igual que release, con la clave de pruebas de Android: es la que se instala en el teléfono simulado.
+        prueba { initWith release; signingConfig signingConfigs.debug; matchingFallbacks = ["release"] }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { checkReleaseBuilds false }
+}
+
+dependencies { implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.8.0" }

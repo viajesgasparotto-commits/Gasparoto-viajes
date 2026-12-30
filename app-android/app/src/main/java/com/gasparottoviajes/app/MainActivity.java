@@ -53,7 +53,7 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
     private View filaMoneda;
     private Lista favoritos;
     private VistaViaje viaje;
-    final ActivityResultLauncher<String> permiso = registerForActivityResult(new ActivityResultContracts.RequestPermission(), si -> {});
+    final ActivityResultLauncher<String> permiso = registerForActivityResult(new ActivityResultContracts.RequestPermission(), si -> { if (si) Avisos.novedades(this); });
     private int actual = -1;
     private boolean listo, buscarAlCargar, horaOscura;
     String wa = "https://wa.me/541164199083"; // se actualiza con el número que muestra la web
@@ -79,7 +79,8 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
         irA(antes == null ? Sitio.INICIO : antes.getInt("seccion"), null);
         if (antes == null) entrada(getIntent());
         Avisos.novedades(this);
-        if (antes == null) raiz.postDelayed(() -> { if (!isFinishing()) Avisos.segundaVez(this, permiso); }, 2500);
+        if (antes == null) Avisos.abrio(this);
+        raiz.postDelayed(() -> { if (!isFinishing() && !isDestroyed()) Avisos.ofrecer(this, permiso); }, 2500);
     }
 
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("seccion", actual); }

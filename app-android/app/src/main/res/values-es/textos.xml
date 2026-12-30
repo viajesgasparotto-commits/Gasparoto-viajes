@@ -84,4 +84,8 @@
     <string name="av_resena">¿Qué tal estuvo %1$s?</string>
     <string name="av_resena_txt">Contalo en Google. Ayuda mucho a otros viajeros.</string>
     <string name="canal_novedades">Novedades y ofertas</string>
+    <string name="ofrecer">¿Querés saber cuando baje de precio?</string>
+    <string name="ofrecer_txt">Te avisamos de las ofertas, cuando baje un favorito y el día antes de tu paseo. Se puede apagar cuando quieras.</string>
+    <string name="ahora_no">Ahora no</string>
+    <string name="activar">Activar avisos</string>
 </resources>

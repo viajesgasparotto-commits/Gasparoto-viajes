@@ -18,9 +18,9 @@ html.fa .tw-page{visibility:hidden}html.fa.fa-lista .tw-page{display:none}html.f
 .fa-b{padding:26px 20px 0}.fa-b+.fa-b:before{content:"";display:block;height:1px;background:var(--linea);margin-bottom:26px}
 #fa h1{font:700 28px/1.14 Besley,serif;letter-spacing:-.015em;text-wrap:balance}
 #fa h2{font:700 20px/1.25 Besley,serif;letter-spacing:-.01em;margin-bottom:14px}
-.fa-nota{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:10px;color:var(--gris)}.fa-nota b{color:var(--tinta);font-weight:700}.fa-nota i{color:#b86e00;font-style:normal}
+#fa .fa-nota{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:10px;color:var(--gris)}.fa-nota b{color:var(--tinta);font-weight:700}.fa-nota i{color:#b86e00;font-style:normal}
 .fa-lead{margin-top:14px!important;color:#33425a}
-.fa-mejor{display:flex;gap:12px;align-items:center;margin-top:18px;padding:13px 16px;border-radius:10px;background:#e9f3ee;color:#124d30}.fa-mejor b{display:block;font-weight:700;line-height:1.25}.fa-mejor small{font-size:14.5px}
+#fa .fa-mejor{display:flex;gap:12px;align-items:center;margin-top:18px;padding:13px 16px;border-radius:10px;background:#e9f3ee;color:#124d30}.fa-mejor b{display:block;font-weight:700;line-height:1.25}.fa-mejor small{font-size:14.5px}
 
 /* Días: las mismas fechas con lugar que muestra la web */
 #fa .gv-qd{margin:0}#fa .gv-qd p{font:700 20px/1.25 Besley,serif;margin:0 0 14px}

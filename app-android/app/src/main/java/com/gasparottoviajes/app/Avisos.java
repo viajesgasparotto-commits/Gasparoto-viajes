@@ -2,6 +2,7 @@ package com.gasparottoviajes.app;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -26,6 +27,7 @@ import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.io.IOException;
 import java.util.Calendar;
 import java.util.concurrent.TimeUnit;
@@ -53,11 +55,14 @@ final class Avisos {
         m.createNotificationChannel(new NotificationChannel(NOVEDADES, c.getString(R.string.canal_novedades), NotificationManager.IMPORTANCE_DEFAULT));
     }
 
-    /** La segunda vez que abre la app ya sabe para qué sirve: si todavía no se le preguntó, se le pide permiso. */
-    static void segundaVez(Context c, ActivityResultLauncher<String> pedir) {
-        SharedPreferences p = c.getSharedPreferences("avisos", Context.MODE_PRIVATE); int n = p.getInt("veces", 0) + 1;
-        if (n <= 2) p.edit().putInt("veces", n).apply();
-        if (n >= 2) permiso(c, pedir);
+    /** Cuenta las veces que se abrió la app. */
+    static void abrio(Context c) { SharedPreferences p = c.getSharedPreferences("avisos", Context.MODE_PRIVATE); int n = p.getInt("veces", 0); if (n < 9) p.edit().putInt("veces", n + 1).apply(); }
+    /** Desde la segunda vez, y una sola vez: se explica para qué son los avisos y recién si dice que sí aparece el permiso de Android. Si dice que no, queda para cuando reserve o guarde un favorito. */
+    static void ofrecer(Activity a, ActivityResultLauncher<String> pedir) {
+        SharedPreferences p = a.getSharedPreferences("avisos", Context.MODE_PRIVATE);
+        if (puede(a) || p.getInt("veces", 0) < 2 || p.getBoolean("ofrecido", false) || p.getBoolean("pedido", false) || !a.hasWindowFocus()) return;
+        p.edit().putBoolean("ofrecido", true).apply();
+        new MaterialAlertDialogBuilder(a).setIcon(R.drawable.ic_aviso).setTitle(R.string.ofrecer).setMessage(R.string.ofrecer_txt).setNegativeButton(R.string.ahora_no, null).setPositiveButton(R.string.activar, (x, n) -> permiso(a, pedir)).show();
     }
     /** Pide permiso una sola vez y cuando tiene sentido: al pagar una reserva, guardar un favorito o poner la fecha del viaje. */
     static void permiso(Context c, ActivityResultLauncher<String> pedir) {
@@ -208,7 +213,7 @@ final class Avisos {
                     JSONArray x = a.getJSONArray(idioma); String camino = a.optString("camino");
                     mostrar(c, NOVEDADES, 700000 + id, x.getString(0), x.getString(1), camino.startsWith("/") ? Sitio.url(c, camino) : null, Sitio.INICIO, id);
                 }
-                p.edit().putInt("novedad", ultimo).apply();
+                if (visto < 0 || puede(c)) p.edit().putInt("novedad", ultimo).apply(); // sin permiso no se vio nada: si lo da más tarde, todavía le llega
             } catch (IOException | JSONException e) { /* sin red o la web no contestó: se prueba en la próxima vuelta */ }
         }
 

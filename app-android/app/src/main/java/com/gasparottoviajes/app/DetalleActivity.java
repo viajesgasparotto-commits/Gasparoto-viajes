@@ -34,7 +34,7 @@ public class DetalleActivity extends AppCompatActivity implements PaginaWeb.Casa
     private String url, foto = "";
     private float dp;
     private double precio;
-    private final ActivityResultLauncher<String> permiso = registerForActivityResult(new ActivityResultContracts.RequestPermission(), si -> {});
+    private final ActivityResultLauncher<String> permiso = registerForActivityResult(new ActivityResultContracts.RequestPermission(), si -> { if (si) Avisos.novedades(this); });
 
     static void abrir(Activity a, String url) {
         long t = SystemClock.uptimeMillis();

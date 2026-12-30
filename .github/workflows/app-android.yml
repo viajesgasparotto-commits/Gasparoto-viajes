@@ -54,15 +54,22 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # La última versión del simulador se cuelga sola al dibujar sin placa de video: se usa una anterior que siga disponible.
+      - id: sim
+        run: |
+          for b in ${{ matrix.api == 35 && '13025442 12414864 13610412 13823996' || '12414864 12038310 11237101 13025442' }}; do
+            curl -sfIo /dev/null "https://dl.google.com/android/repository/emulator-linux_x64-$b.zip" && { echo "simulador $b"; echo "v=$b" >> "$GITHUB_OUTPUT"; break; }
+          done
       - uses: reactivecircus/android-emulator-runner@v2
         with:
+          emulator-build: ${{ steps.sim.outputs.v }}
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
           cores: 4
           ram-size: 4096M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim ${{ matrix.api == 35 && '-feature -Vulkan' || '' }}
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: python3 -u app-android/pruebas/probar.py ${{ matrix.que }} "$(find salida -name '*${{ matrix.que == 'local' && 'local' || 'prueba' }}*.apk' | head -1)"
       # Las fotos y el registro salen apenas termina cada tanda, en su propia rama (se pisa cada vez).

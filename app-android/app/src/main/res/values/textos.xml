@@ -90,4 +90,8 @@
     <string name="av_resena">How was %1$s?</string>
     <string name="av_resena_txt">Tell others on Google. It really helps fellow travelers.</string>
     <string name="canal_novedades">News and offers</string>
+    <string name="ofrecer">Want to know when prices drop?</string>
+    <string name="ofrecer_txt">We\'ll let you know about offers, price drops on your favorites, and the day before your tour. You can turn it off anytime.</string>
+    <string name="ahora_no">Not now</string>
+    <string name="activar">Turn on alerts</string>
 </resources>

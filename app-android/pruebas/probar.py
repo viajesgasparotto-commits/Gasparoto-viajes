@@ -33,6 +33,8 @@ def nodos():
     return []
 def caja(x): return list(map(int, re.findall(r"-?\d+", x["bounds"])))
 def tocar_en(x): a = caja(x); sh("input tap %d %d" % ((a[0] + a[2]) // 2, (a[1] + a[3]) // 2))
+K = 1
+def deslizar(a, b, c, d, ms): sh("input swipe %d %d %d %d %d" % (a * K, b * K, c * K, d * K, ms))
 def buscar(q, espera=14, ultimo=False):
     fin = time.time() + espera
     while True:
@@ -65,13 +67,15 @@ def aviso(q, que, espera=70):
     fallas.append(que); p("✗", que); return False
 
 p("Android", sh("getprop ro.build.version.release").strip(), "|", (re.search(r"Current WebView package.*", sh("dumpsys webviewupdate")) or ["?"])[0])
+# Pantalla de 720 × 1600 con la misma cantidad de contenido: el simulador dibuja sin placa de video y con 1080 se cuelga.
+sh("wm size 720x1600; wm density 280"); K = 720 / 1080
 time.sleep(20); nodos(); adb("logcat", "-c")
 def portugues(): sh(f"am start -W -n {APP}/.LauncherActivity"); time.sleep(3); p("  idioma:", sh(f"cmd locale set-app-locales {APP} --user 0 --locales pt-BR").strip(), sh(f"cmd locale get-app-locales {APP} --user 0").strip()); time.sleep(3)
 if sys.argv[1] == "local":
-    p("1) Compra completa con la copia local", adb("install", "-r", sys.argv[2]).strip()); portugues(); time.sleep(16); web("/__aviso?t=Oferta%20de%20ver%C3%A3o&c=/paquetes/palacio-tango/"); abrir(7)
-    foto("permiso"); tocar("^Allow$|^Permitir$", espera=8); ver("^Os mais procurados$", "portada propia con los paseos"); foto("inicio"); aviso("Oferta de ver", "llega la notificación escrita en el panel", 40)
-    sh("cmd statusbar expand-notifications"); time.sleep(2); foto("novedad"); tocar("Oferta de ver", y=6); sh("cmd statusbar collapse"); foto("novedad-abierta"); ver("Palacio Tango", "la notificación del panel abre su paseo"); atras()
-    sh("input swipe 540 1700 540 600 250"); time.sleep(1.5); foto("inicio-abajo")
+    p("1) Compra completa con la copia local", adb("install", "-r", sys.argv[2]).strip()); portugues(); time.sleep(25); web("/__aviso?t=Oferta%20de%20ver%C3%A3o&c=/paquetes/palacio-tango/"); abrir(7)
+    foto("ofrecer"); tocar("^Ativar avisos$", espera=12); foto("permiso"); tocar("^Allow$|^Permitir$", espera=8); ver("^Os mais procurados$", "portada propia con los paseos"); foto("inicio"); aviso("Oferta de ver", "llega la notificación escrita en el panel", 40)
+    sh("cmd statusbar expand-notifications"); time.sleep(2); foto("novedad"); tocar("Oferta de ver", y=6); sh("cmd statusbar collapse"); foto("novedad-abierta"); ver("Palacio Tango", "la notificación del panel abre su paseo"); abrir(5)
+    deslizar(540, 1700, 540, 600, 250); time.sleep(1.5); foto("inicio-abajo")
     tocar("^Passeios$", y=3); foto("paseos"); tocar("^City Tour Clássico", y=4); tocar("^Recusar$", espera=6, opcional=True); ver("^Voltar$", "barra con volver"); foto("paseo")
     tocar("^Salvar nos favoritos$"); web("/__precio?s=city-tour-classico&p=R$%20120"); foto("favorito-guardado")
     tocar("^Reservar$", ultimo=True, y=2); ver("Data e pessoas", "se abre la reserva"); foto("reservar")
@@ -96,11 +100,11 @@ if sys.argv[1] == "local":
     tocar("^Passeios$", y=2); tocar("^Palacio Tango", y=4); ver("Sem conexão", "aviso sin conexión"); foto("sin-conexion"); red(True); tocar("^Tentar de novo$", y=3); ver("^Reservar$", "vuelve al reintentar"); atras()
     tocar("^Mais$"); tocar("^Idioma$"); tocar("^Español$", y=5); ver("^Paseos$", "cambia a español"); foto("espanol")
 else:
-    p("La web real, solo mirar", adb("install", "-r", sys.argv[2]).strip()); portugues(); abrir(9); foto("inicio"); ver("^Os mais procurados$", "portada propia con los paseos")
-    for i in range(1, 5): sh("input swipe 540 1800 540 500 350"); time.sleep(2.5); foto(f"inicio-{i}")
+    p("La web real, solo mirar", adb("install", "-r", sys.argv[2]).strip()); portugues(); abrir(9); foto("ofrecer"); tocar("^Ativar avisos$", espera=10); tocar("^Allow$|^Permitir$", espera=8); foto("inicio"); ver("^Os mais procurados$", "portada propia con los paseos")
+    for i in range(1, 5): deslizar(540, 1800, 540, 500, 350); time.sleep(2.5); foto(f"inicio-{i}")
     tocar("^Passeios$", y=5); foto("paseos"); tocar("^Tango$", y=4); foto("tango"); tocar("^Tango Porteño", y=8); foto("paseo"); tocar("^Recusar$", espera=6, opcional=True)
-    sh("input swipe 540 1700 540 700 300"); time.sleep(2); foto("paseo-abajo"); tocar("^Salvar nos favoritos$"); tocar("^Allow$|^Permitir$", espera=6, opcional=True); atras(); tocar("^Favoritos$", y=4); foto("favoritos"); tocar("^Viagem$"); foto("viaje"); tocar("^Mais$"); foto("mas")
-    tocar("Dicas de Buenos Aires", y=6); foto("blog"); atras(); sh("input keyevent 3"); time.sleep(2); sh("input swipe 540 1300 540 300 300"); time.sleep(4); foto("icono")
+    deslizar(540, 1700, 540, 700, 300); time.sleep(2); foto("paseo-abajo"); tocar("^Salvar nos favoritos$"); tocar("^Allow$|^Permitir$", espera=6, opcional=True); atras(); tocar("^Favoritos$", y=4); foto("favoritos"); tocar("^Viagem$"); foto("viaje"); tocar("^Mais$"); foto("mas")
+    tocar("Dicas de Buenos Aires", y=6); foto("blog"); atras(); sh("input keyevent 3"); time.sleep(2); deslizar(540, 1300, 540, 300, 300); time.sleep(4); foto("icono")
 log = adb("logcat", "-d", "-v", "brief"); (F / "registro.txt").write_text("\n".join(l for l in log.splitlines() if re.search(r"AndroidRuntime|chromium.*(ERROR|Uncaught)|" + APP, l))[-60000:])
 if re.search(r"FATAL EXCEPTION[\s\S]{0,200}" + re.escape(APP), log): fallas.append("la app se cerró sola"); print(log[log.index("FATAL EXCEPTION") - 200:][:3500])
 print("\nFALLAS:\n- " + "\n- ".join(fallas) if fallas else "\nTodo OK"); sys.exit(bool(fallas))

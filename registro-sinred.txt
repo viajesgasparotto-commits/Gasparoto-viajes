@@ -1,0 +1,194 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project Gasparotto.xcodeproj -scheme Gasparotto -destination id=2842ADE0-EA39-4B18-B79F-3874B9EB5ECE -derivedDataPath build/dd "-only-testing:Pruebas/Local/testSinRed" -resultBundlePath build/sinred.xcresult
+
+Writing result bundle at path:
+	/Users/runner/work/Gasparoto-viajes/Gasparoto-viajes/app-ios/build/sinred.xcresult
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:2842ADE0-EA39-4B18-B79F-3874B9EB5ECE, OS:26.5, name:iPhone 17 }
+{ platform:iOS Simulator, arch:x86_64, id:2842ADE0-EA39-4B18-B79F-3874B9EB5ECE, OS:26.5, name:iPhone 17 }
+2026-12-30 23:36:18.341520+0000 Pruebas-Runner[75136:197383] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-30 23:36:21.703.
+Test Suite 'Pruebas.xctest' started at 2026-12-30 23:36:21.704.
+Test Suite 'Local' started at 2026-12-30 23:36:21.704.
+Test Case '-[Pruebas.Local testSinRed]' started.
+    t =     0.00s Start Test at 2026-12-30 23:36:21.705
+    t =     0.21s Set Up
+    t =     0.21s Terminate com.gasparottoviajes.app:0
+    t =     0.22s Open com.gasparottoviajes.app
+    t =     0.22s     Launch com.gasparottoviajes.app
+2026-12-30 23:36:23.900 xcodebuild[74924:196584] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-30 23:36:23.900 xcodebuild[74924:196584] [MT] IDELaunchParametersSnapshot: no debugger version
+objc[75136]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x108b4c310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x108b80398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =     4.97s         Setting up automation session
+    t =     7.91s         Wait for com.gasparottoviajes.app to idle
+    t =    17.24s Added attachment named '01-sin-red-arranque'
+    t =    17.25s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA ✓ la portada abre sin conexión
+    t =    18.08s Added attachment named '02-sin-red-portada'
+    t =    18.08s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA toqué Viagem|Viaje
+    t =    18.42s Tap Target Application 'com.gasparottoviajes.app'[0.00, 0.00] -> (269.2, 822.0)
+    t =    18.42s     Wait for com.gasparottoviajes.app to idle
+    t =    18.43s     Find the Target Application 'com.gasparottoviajes.app'
+    t =    18.55s     Check for interrupting elements affecting "Gasparotto" Application
+    t =    18.70s     Synthesize event
+    t =    18.72s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    18.85s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    19.00s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    19.42s     Wait for com.gasparottoviajes.app to idle
+    t =    23.03s Find the Target Application 'com.gasparottoviajes.app'
+    t =    23.88s Find the Target Application 'com.gasparottoviajes.app'
+    t =    24.57s Find the Target Application 'com.gasparottoviajes.app'
+    t =    25.23s Find the Target Application 'com.gasparottoviajes.app'
+    t =    25.94s Find the Target Application 'com.gasparottoviajes.app'
+    t =    26.60s Find the Target Application 'com.gasparottoviajes.app'
+    t =    27.26s Find the Target Application 'com.gasparottoviajes.app'
+    t =    27.92s Find the Target Application 'com.gasparottoviajes.app'
+    t =    28.60s Find the Target Application 'com.gasparottoviajes.app'
+    t =    29.25s Find the Target Application 'com.gasparottoviajes.app'
+    t =    29.90s Find the Target Application 'com.gasparottoviajes.app'
+    t =    30.55s Find the Target Application 'com.gasparottoviajes.app'
+    t =    31.22s Find the Target Application 'com.gasparottoviajes.app'
+    t =    31.87s Find the Target Application 'com.gasparottoviajes.app'
+    t =    32.51s Find the Target Application 'com.gasparottoviajes.app'
+    t =    33.16s Find the Target Application 'com.gasparottoviajes.app'
+    t =    33.80s Find the Target Application 'com.gasparottoviajes.app'
+    t =    34.47s Find the Target Application 'com.gasparottoviajes.app'
+    t =    35.14s Find the Target Application 'com.gasparottoviajes.app'
+    t =    35.81s Find the Target Application 'com.gasparottoviajes.app'
+    t =    36.47s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA ✗ no apareció Voucher
+    t =    37.33s Added attachment named '03-falta'
+    t =    37.51s Added attachment named '04-sin-red-voucher'
+    t =    37.52s Find the Target Application 'com.gasparottoviajes.app'
+    t =    38.18s Find the Target Application 'com.gasparottoviajes.app'
+    t =    38.85s Find the Target Application 'com.gasparottoviajes.app'
+    t =    39.52s Find the Target Application 'com.gasparottoviajes.app'
+    t =    40.17s Find the Target Application 'com.gasparottoviajes.app'
+    t =    40.84s Find the Target Application 'com.gasparottoviajes.app'
+    t =    41.50s Find the Target Application 'com.gasparottoviajes.app'
+    t =    42.15s Find the Target Application 'com.gasparottoviajes.app'
+    t =    42.80s Find the Target Application 'com.gasparottoviajes.app'
+    t =    43.45s Find the Target Application 'com.gasparottoviajes.app'
+    t =    44.11s Find the Target Application 'com.gasparottoviajes.app'
+    t =    44.76s Find the Target Application 'com.gasparottoviajes.app'
+    t =    45.41s Find the Target Application 'com.gasparottoviajes.app'
+    t =    46.06s Find the Target Application 'com.gasparottoviajes.app'
+    t =    46.72s Find the Target Application 'com.gasparottoviajes.app'
+    t =    47.37s Find the Target Application 'com.gasparottoviajes.app'
+    t =    48.02s Find the Target Application 'com.gasparottoviajes.app'
+    t =    48.66s Find the Target Application 'com.gasparottoviajes.app'
+    t =    49.31s Find the Target Application 'com.gasparottoviajes.app'
+    t =    49.98s Find the Target Application 'com.gasparottoviajes.app'
+    t =    50.63s Find the Target Application 'com.gasparottoviajes.app'
+    t =    51.29s Find the Target Application 'com.gasparottoviajes.app'
+    t =    51.97s Find the Target Application 'com.gasparottoviajes.app'
+    t =    52.63s Find the Target Application 'com.gasparottoviajes.app'
+    t =    53.29s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA ✗ el voucher abre sin conexión
+    t =    54.20s Added attachment named '05-falta'
+    t =    54.20s Find the Target Application 'com.gasparottoviajes.app'
+    t =    54.85s Find the Target Application 'com.gasparottoviajes.app'
+    t =    55.49s Find the Target Application 'com.gasparottoviajes.app'
+    t =    56.15s Find the Target Application 'com.gasparottoviajes.app'
+    t =    56.81s Find the Target Application 'com.gasparottoviajes.app'
+    t =    57.47s Find the Target Application 'com.gasparottoviajes.app'
+    t =    58.11s Find the Target Application 'com.gasparottoviajes.app'
+    t =    58.78s Find the Target Application 'com.gasparottoviajes.app'
+    t =    59.44s Find the Target Application 'com.gasparottoviajes.app'
+    t =    60.10s Find the Target Application 'com.gasparottoviajes.app'
+    t =    60.76s Find the Target Application 'com.gasparottoviajes.app'
+    t =    61.43s Find the Target Application 'com.gasparottoviajes.app'
+    t =    62.13s Find the Target Application 'com.gasparottoviajes.app'
+    t =    62.81s Find the Target Application 'com.gasparottoviajes.app'
+    t =    63.46s Find the Target Application 'com.gasparottoviajes.app'
+    t =    64.12s Find the Target Application 'com.gasparottoviajes.app'
+    t =    64.76s Find the Target Application 'com.gasparottoviajes.app'
+    t =    65.43s Find the Target Application 'com.gasparottoviajes.app'
+    t =    66.09s Find the Target Application 'com.gasparottoviajes.app'
+    t =    66.74s Find the Target Application 'com.gasparottoviajes.app'
+    t =    67.40s Find the Target Application 'com.gasparottoviajes.app'
+    t =    68.05s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA ✗ no apareció Voltar|Volver
+    t =    68.96s Added attachment named '06-falta'
+    t =    68.96s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA toqué Passeios|Paseos
+    t =    69.03s Tap Target Application 'com.gasparottoviajes.app'[0.00, 0.00] -> (132.8, 822.0)
+    t =    69.03s     Wait for com.gasparottoviajes.app to idle
+    t =    69.03s     Find the Target Application 'com.gasparottoviajes.app'
+    t =    69.06s     Check for interrupting elements affecting "Gasparotto" Application
+    t =    69.14s     Synthesize event
+    t =    69.15s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    69.18s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    69.23s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    69.95s     Wait for com.gasparottoviajes.app to idle
+    t =    73.73s Find the Target Application 'com.gasparottoviajes.app'
+    t =    74.75s Find the Target Application 'com.gasparottoviajes.app'
+    t =    75.72s Find the Target Application 'com.gasparottoviajes.app'
+    t =    76.72s Find the Target Application 'com.gasparottoviajes.app'
+    t =    77.62s Find the Target Application 'com.gasparottoviajes.app'
+    t =    78.49s Find the Target Application 'com.gasparottoviajes.app'
+    t =    79.32s Find the Target Application 'com.gasparottoviajes.app'
+    t =    80.14s Find the Target Application 'com.gasparottoviajes.app'
+    t =    80.99s Find the Target Application 'com.gasparottoviajes.app'
+    t =    81.76s Find the Target Application 'com.gasparottoviajes.app'
+    t =    82.57s Find the Target Application 'com.gasparottoviajes.app'
+    t =    83.38s Find the Target Application 'com.gasparottoviajes.app'
+    t =    84.19s Find the Target Application 'com.gasparottoviajes.app'
+    t =    84.96s Find the Target Application 'com.gasparottoviajes.app'
+    t =    85.75s Find the Target Application 'com.gasparottoviajes.app'
+    t =    86.55s Find the Target Application 'com.gasparottoviajes.app'
+    t =    87.34s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA ✗ no apareció Palacio Tango.*
+    t =    88.46s Added attachment named '07-falta'
+    t =    88.65s Added attachment named '08-sin-red-paseo'
+    t =    88.65s Find the Target Application 'com.gasparottoviajes.app'
+    t =    89.48s Find the Target Application 'com.gasparottoviajes.app'
+    t =    90.27s Find the Target Application 'com.gasparottoviajes.app'
+    t =    91.09s Find the Target Application 'com.gasparottoviajes.app'
+    t =    91.99s Find the Target Application 'com.gasparottoviajes.app'
+    t =    92.89s Find the Target Application 'com.gasparottoviajes.app'
+    t =    93.73s Find the Target Application 'com.gasparottoviajes.app'
+    t =    94.56s Find the Target Application 'com.gasparottoviajes.app'
+    t =    95.38s Find the Target Application 'com.gasparottoviajes.app'
+    t =    96.28s Find the Target Application 'com.gasparottoviajes.app'
+    t =    97.13s Find the Target Application 'com.gasparottoviajes.app'
+    t =    97.98s Find the Target Application 'com.gasparottoviajes.app'
+    t =    99.04s Find the Target Application 'com.gasparottoviajes.app'
+    t =    99.90s Find the Target Application 'com.gasparottoviajes.app'
+    t =   100.81s Find the Target Application 'com.gasparottoviajes.app'
+    t =   101.66s Find the Target Application 'com.gasparottoviajes.app'
+    t =   102.51s Find the Target Application 'com.gasparottoviajes.app'
+    t =   103.34s Find the Target Application 'com.gasparottoviajes.app'
+    t =   104.12s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA ✗ aviso sin conexión
+    t =   105.23s Added attachment named '09-falta'
+    t =   105.26s Tear Down
+PRUEBA FALLAS: no apareció Voucher | el voucher abre sin conexión | no apareció Voltar|Volver | no apareció Palacio Tango.* | aviso sin conexión
+/Users/runner/work/Gasparoto-viajes/Gasparoto-viajes/app-ios/Pruebas/Recorrido.swift:47: error: -[Pruebas.Local testSinRed] : XCTAssertTrue failed - no apareció Voucher
+el voucher abre sin conexión
+no apareció Voltar|Volver
+no apareció Palacio Tango.*
+aviso sin conexión
+Test Case '-[Pruebas.Local testSinRed]' failed (106.026 seconds).
+Test Suite 'Local' failed at 2026-12-30 23:38:07.731.
+	 Executed 1 test, with 1 failure (0 unexpected) in 106.026 (106.028) seconds
+Test Suite 'Pruebas.xctest' failed at 2026-12-30 23:38:07.732.
+	 Executed 1 test, with 1 failure (0 unexpected) in 106.026 (106.028) seconds
+Test Suite 'Selected tests' failed at 2026-12-30 23:38:07.732.
+	 Executed 1 test, with 1 failure (0 unexpected) in 106.026 (106.030) seconds
+2026-12-30 23:38:40.324 xcodebuild[74924:196584] [MT] IDETestOperationsObserverDebug: 149.913 elapsed -- Testing started completed.
+2026-12-30 23:38:40.324 xcodebuild[74924:196584] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-30 23:38:40.324 xcodebuild[74924:196584] [MT] IDETestOperationsObserverDebug: 149.913 sec, +149.913 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Gasparoto-viajes/Gasparoto-viajes/app-ios/build/sinred.xcresult
+
+Failing tests:
+	Local.testSinRed()
+
+** TEST EXECUTE FAILED **
+
+Testing started

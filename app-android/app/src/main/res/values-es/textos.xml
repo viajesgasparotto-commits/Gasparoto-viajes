@@ -5,8 +5,6 @@
     <string name="paseos">Paseos</string>
     <string name="favoritos">Favoritos</string>
     <string name="mas">Más</string>
-    <string name="titulo_paseos">Paseos y paquetes</string>
-    <string name="buscar">Buscar paseos</string>
     <string name="volver">Volver</string>
     <string name="compartir">Compartir</string>
     <string name="guardar">Guardar en favoritos</string>
@@ -81,4 +79,8 @@
     <string name="av_vispera_txt">Revisá tus reservas antes de salir.</string>
     <plurals name="faltan"><item quantity="one">Falta %d día</item><item quantity="other">Faltan %d días</item></plurals>
     <plurals name="personas"><item quantity="one">%d persona</item><item quantity="other">%d personas</item></plurals>
+    <string name="av_dejada">¿Terminás tu reserva?</string>
+    <string name="av_dejada_txt">%1$s quedó por la mitad. Tocá para seguir.</string>
+    <string name="av_resena">¿Qué tal estuvo %1$s?</string>
+    <string name="av_resena_txt">Contalo en Google. Ayuda mucho a otros viajeros.</string>
 </resources>

@@ -61,6 +61,7 @@ final class Avisos {
         canales(c);
         Intent i = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("seccion", seccion);
         if (url != null) i.setData(Uri.parse(url));
+        if (seccion < 0) i.putExtra("resena", true);
         PendingIntent t = PendingIntent.getActivity(c, id, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         NotificationManagerCompat.from(c).notify(id, new NotificationCompat.Builder(c, canal).setSmallIcon(R.drawable.ic_aviso).setColor(c.getColor(R.color.marca)).setContentTitle(titulo).setContentText(texto)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(texto)).setPriority(canal.equals(RESERVAS) ? NotificationCompat.PRIORITY_HIGH : NotificationCompat.PRIORITY_DEFAULT).setAutoCancel(true).setContentIntent(t).build());
@@ -84,10 +85,13 @@ final class Avisos {
         if (t <= ahora) return;
         Calendar v = Calendar.getInstance(java.util.TimeZone.getTimeZone("America/Argentina/Buenos_Aires")); v.setTimeInMillis(t); v.add(Calendar.DATE, -1); v.set(Calendar.HOUR_OF_DAY, 18); v.set(Calendar.MINUTE, 0);
         programar(c, "manana-" + r.id(), "manana", r.id(), BuildConfig.APURADA ? 5000 : v.getTimeInMillis() - ahora, false);
+        Context x = c.getApplicationContext(); new Thread(() -> Reserva.guardarVoucher(x, r)).start();
+        v.add(Calendar.DATE, 2); v.set(Calendar.HOUR_OF_DAY, 11);
+        programar(c, "resena-" + r.id(), "resena", r.id(), v.getTimeInMillis() - ahora, false);
         if (r.conHora()) programar(c, "hoy-" + r.id(), "hoy", r.id(), t - 3 * HORA - ahora, false);
     }
     static void olvidar(Context c, int id) {
-        WorkManager w = WorkManager.getInstance(c); w.cancelUniqueWork("manana-" + id); w.cancelUniqueWork("hoy-" + id);
+        WorkManager w = WorkManager.getInstance(c); w.cancelUniqueWork("manana-" + id); w.cancelUniqueWork("hoy-" + id); w.cancelUniqueWork("resena-" + id);
         for (int i = 0; i < 4; i++) w.cancelUniqueWork("pago-" + id + "-" + i);
         NotificationManagerCompat.from(c).cancel(id);
     }
@@ -99,6 +103,23 @@ final class Avisos {
         programar(c, "semana", "semana", 0, dia - 7 * DIA + 10 * HORA - ahora, false);
         programar(c, "vispera", "vispera", 0, dia - DIA + 10 * HORA - ahora, false);
     }
+    // ---- Reserva por la mitad: un solo aviso, a las tres horas y nunca de noche; el mismo paseo no se repite en una semana
+    static void dejada(Context c, String url, String titulo, String fecha) {
+        if (!Sitio.propia(Uri.parse(url)) || titulo.isEmpty()) return;
+        SharedPreferences p = c.getSharedPreferences("avisos", Context.MODE_PRIVATE); long ahora = System.currentTimeMillis();
+        if (url.equals(p.getString("dejada_url", "")) && ahora - p.getLong("dejada_aviso", 0) < 7 * DIA) return;
+        p.edit().putString("dejada_url", url).putString("dejada_titulo", titulo).apply();
+        Calendar t = Calendar.getInstance(); t.setTimeInMillis(ahora + 3 * HORA); int h = t.get(Calendar.HOUR_OF_DAY);
+        if (h >= 21) t.add(Calendar.DATE, 1);
+        if (h >= 21 || h < 10) { t.set(Calendar.HOUR_OF_DAY, 10); t.set(Calendar.MINUTE, 0); }
+        programar(c, "dejada", "dejada", 0, BuildConfig.APURADA ? 30000 : t.getTimeInMillis() - ahora, false);
+    }
+    static void termino(Context c) { WorkManager.getInstance(c).cancelUniqueWork("dejada"); }
+
+    /** Enlace para opinar en Google: el mismo que muestra la web. */
+    static void guardarResena(Context c, String url) { if (url.startsWith("https://search.google.com/local/writereview?")) c.getSharedPreferences("avisos", Context.MODE_PRIVATE).edit().putString("resena", url).apply(); }
+    static String resena(Context c) { return c.getSharedPreferences("avisos", Context.MODE_PRIVATE).getString("resena", null); }
+
     static void precios(Context c, boolean hay) {
         WorkManager w = WorkManager.getInstance(c);
         if (!hay) { w.cancelUniqueWork("precios"); return; }
@@ -118,6 +139,12 @@ final class Avisos {
                 case "semana": mostrar(c, VIAJE, 900001, c.getString(R.string.av_semana), c.getString(R.string.av_semana_txt), null, Sitio.FAVORITOS); break;
                 case "vispera": mostrar(c, VIAJE, 900002, c.getString(R.string.av_vispera), c.getString(R.string.av_vispera_txt), null, Sitio.VIAJE); break;
                 case "precios": revisarPrecios(c); break;
+                case "dejada": {
+                    SharedPreferences p = c.getSharedPreferences("avisos", Context.MODE_PRIVATE);
+                    if (enPantalla > 0) break;
+                    p.edit().putLong("dejada_aviso", System.currentTimeMillis()).apply();
+                    mostrar(c, VIAJE, 900003, c.getString(R.string.av_dejada), c.getString(R.string.av_dejada_txt, p.getString("dejada_titulo", "")), p.getString("dejada_url", null), Sitio.INICIO); break;
+                }
                 default: reserva(c, tipo, id);
             }
             return Result.success();
@@ -135,6 +162,7 @@ final class Avisos {
                 if (enPantalla <= 0) mostrar(c, RESERVAS, id, c.getString(R.string.av_pago), c.getString(R.string.av_pago_txt, r.titulo()), null, Sitio.VIAJE);
                 return;
             }
+            if (tipo.equals("resena")) { if (resena(c) != null) mostrar(c, VIAJE, id, c.getString(R.string.av_resena, r.titulo()), c.getString(R.string.av_resena_txt), null, -1); return; }
             mostrar(c, RESERVAS, id, c.getString(tipo.equals("hoy") ? R.string.av_hoy : R.string.av_manana, r.titulo()), r.conHora() ? c.getString(R.string.av_hora, r.hora()) : c.getString(R.string.av_sin_hora), null, Sitio.VIAJE);
         }
 

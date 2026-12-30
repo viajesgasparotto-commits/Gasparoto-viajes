@@ -11,8 +11,6 @@
     <string name="paseos">Tours</string>
     <string name="favoritos">Saved</string>
     <string name="mas">More</string>
-    <string name="titulo_paseos">Tours and packages</string>
-    <string name="buscar">Search tours</string>
     <string name="volver">Back</string>
     <string name="compartir">Share</string>
     <string name="guardar">Save to favorites</string>
@@ -87,4 +85,8 @@
     <string name="av_vispera_txt">Check your bookings before you leave.</string>
     <plurals name="faltan"><item quantity="one">%d day to go</item><item quantity="other">%d days to go</item></plurals>
     <plurals name="personas"><item quantity="one">%d person</item><item quantity="other">%d people</item></plurals>
+    <string name="av_dejada">Finish your booking?</string>
+    <string name="av_dejada_txt">You left %1$s halfway. Tap to continue.</string>
+    <string name="av_resena">How was %1$s?</string>
+    <string name="av_resena_txt">Tell others on Google. It really helps fellow travelers.</string>
 </resources>

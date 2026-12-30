@@ -48,7 +48,8 @@ public class DetalleActivity extends AppCompatActivity implements PaginaWeb.Casa
         url = getIntent().getStringExtra("url");
         barra = findViewById(R.id.barra); raya = findViewById(R.id.raya); titulo = findViewById(R.id.titulo); corazon = findViewById(R.id.favorito);
         FrameLayout cuerpo = findViewById(R.id.cuerpo);
-        Pantalla.bordes(findViewById(R.id.raiz), (abajo, teclado) -> cuerpo.setPadding(0, 0, 0, abajo));
+        View raiz = findViewById(R.id.raiz);
+        Pantalla.bordes(raiz, (arriba, abajo, teclado) -> { raiz.setPadding(raiz.getPaddingLeft(), arriba, raiz.getPaddingRight(), raiz.getPaddingBottom()); cuerpo.setPadding(0, 0, 0, abajo); });
         pagina = new PaginaWeb(this, this, true, false);
         cuerpo.addView(pagina, new FrameLayout.LayoutParams(-1, -1));
         findViewById(R.id.volver).setOnClickListener(v -> finish());

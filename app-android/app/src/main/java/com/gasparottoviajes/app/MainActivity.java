@@ -23,6 +23,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.os.LocaleListCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.splashscreen.SplashScreen;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -33,11 +34,12 @@ import java.util.ArrayList;
 import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONException;
+import org.json.JSONObject;
 
 /** Pantalla principal: cinco secciones con su menú abajo. Cada sección guarda dónde quedó el visitante. */
 public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
     private static final int[] BOTONES = {R.id.nav_inicio, R.id.nav_paseos, R.id.nav_favoritos, R.id.nav_viaje, R.id.nav_mas};
-    private static final int[] TITULOS = {0, R.string.titulo_paseos, R.string.favoritos, R.string.mi_viaje, R.string.mas};
+    private static final int[] TITULOS = {0, 0, R.string.favoritos, R.string.mi_viaje, R.string.mas};
     private static final String[] MONEDAS = {"BRL", "ARS", "USD"}, MONEDAS_TXT = {"R$ · Real", "$ · Peso argentino", "US$ · Dólar"};
     private static final String[] IDIOMAS = {"pt", "es", "en"}, IDIOMAS_TXT = {"Português", "Español", "English"};
 
@@ -45,14 +47,15 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
     private final PaginaWeb[] paginas = new PaginaWeb[2];
     private FrameLayout cuerpo;
     private BottomNavigationView nav;
-    private View barra, logo, buscar, raya;
+    private View raiz, barra, raya;
+    private int alto; // lo que ocupa la hora
     private TextView titulo, monedaTxt;
     private View filaMoneda;
     private Lista favoritos;
     private VistaViaje viaje;
     final ActivityResultLauncher<String> permiso = registerForActivityResult(new ActivityResultContracts.RequestPermission(), si -> {});
     private int actual = -1;
-    private boolean listo, buscarAlCargar;
+    private boolean listo, buscarAlCargar, horaOscura;
     String wa = "https://wa.me/541164199083"; // se actualiza con el número que muestra la web
 
     @Override protected void onCreate(Bundle antes) {
@@ -62,12 +65,11 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
         setContentView(R.layout.principal);
         long t0 = SystemClock.uptimeMillis();
         inicio.setKeepOnScreenCondition(() -> !listo && SystemClock.uptimeMillis() - t0 < 3500);
-        cuerpo = findViewById(R.id.cuerpo); nav = findViewById(R.id.nav); barra = findViewById(R.id.barra); logo = findViewById(R.id.logo);
-        titulo = findViewById(R.id.titulo); buscar = findViewById(R.id.buscar); raya = findViewById(R.id.raya);
-        Pantalla.bordes(findViewById(R.id.raiz), (abajo, teclado) -> { nav.setPadding(0, 0, 0, abajo); nav.setVisibility(teclado ? View.GONE : View.VISIBLE); raya.setVisibility(nav.getVisibility()); });
+        cuerpo = findViewById(R.id.cuerpo); nav = findViewById(R.id.nav); barra = findViewById(R.id.barra); raiz = findViewById(R.id.raiz);
+        titulo = findViewById(R.id.titulo); raya = findViewById(R.id.raya);
+        Pantalla.bordes(raiz, (arriba, abajo, teclado) -> { alto = arriba; hora(); nav.setPadding(0, 0, 0, abajo); nav.setVisibility(teclado ? View.GONE : View.VISIBLE); raya.setVisibility(nav.getVisibility()); });
         nav.setOnItemSelectedListener(i -> { for (int s = 0; s < 5; s++) if (BOTONES[s] == i.getItemId()) tocar(s); return true; });
         for (int b : BOTONES) nav.findViewById(b).setOnLongClickListener(v -> true); // sin el cartelito con el nombre repetido
-        buscar.setOnClickListener(v -> buscar());
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 if (actual <= Sitio.PASEOS && paginas[actual].atras()) return;
@@ -80,7 +82,7 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
 
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("seccion", actual); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); entrada(i); }
-    @Override protected void onResume() { super.onResume(); if (favoritos != null) favoritos.leer(); if (viaje != null) viaje.leer(); }
+    @Override protected void onResume() { super.onResume(); marcar(); if (actual >= 0 && actual <= Sitio.PASEOS) paginas[actual].js("window.gvMostrar&&gvMostrar()"); if (favoritos != null) favoritos.leer(); if (viaje != null) viaje.leer(); }
     @Override protected void onStart() { super.onStart(); Avisos.enPantalla++; }
     @Override protected void onStop() { super.onStop(); Avisos.enPantalla--; }
     @Override protected void onDestroy() { for (PaginaWeb p : paginas) if (p != null) p.cerrar(); super.onDestroy(); }
@@ -89,6 +91,7 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
     private void entrada(Intent i) {
         Uri u = i.getData();
         if (Sitio.propia(u)) { int s = Sitio.seccion(u); if (s >= 0) irA(s, u.toString()); else DetalleActivity.abrir(this, u.toString()); return; }
+        if (i.getBooleanExtra("resena", false)) { String r = Avisos.resena(this); if (r != null) Fuera.abrir(this, Uri.parse(r)); return; }
         String camino = i.getStringExtra("camino");
         if (camino != null && camino.startsWith("/paquetes/categoria/")) { irA(Sitio.PASEOS, Sitio.url(this, camino)); return; }
         Object s = i.getExtras() == null ? null : i.getExtras().get("seccion");
@@ -98,56 +101,77 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
     private void tocar(int s) {
         nav.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         if (s != actual) { irA(s, null); return; }
-        // Tocar la sección donde ya está: vuelve arriba, o al principio de la sección si se había metido en una categoría.
-        if (s > Sitio.PASEOS) return;
-        Uri u = Uri.parse(paginas[s].direccion());
-        if (Sitio.camino(u).equals(Sitio.camino(Uri.parse(Sitio.raiz(this, s))))) paginas[s].js("scrollTo({top:0,behavior:'smooth'})"); else paginas[s].abrir(Sitio.raiz(this, s));
+        // Tocar la sección donde ya está: vuelve arriba; si ya estaba arriba, los paseos vuelven a "Todo".
+        if (s <= Sitio.PASEOS) paginas[s].js("scrollY>4?scrollTo({top:0,behavior:'smooth'}):window.elegir&&elegir('')");
     }
 
     void irA(int s, String url) {
         if (vistas[s] == null) {
-            if (s <= Sitio.PASEOS) { paginas[s] = new PaginaWeb(this, this, false, true); vistas[s] = paginas[s]; paginas[s].abrir(url == null ? Sitio.raiz(this, s) : url); }
+            if (s <= Sitio.PASEOS) { paginas[s] = new PaginaWeb(this, this, false, true); vistas[s] = paginas[s]; paginas[s].abrir(Sitio.raiz(this, s) + (url == null || s == Sitio.INICIO ? "" : "#c=" + Uri.encode(Sitio.categoria(Uri.parse(url))))); }
             else vistas[s] = s == Sitio.FAVORITOS ? hacerFavoritos() : s == Sitio.VIAJE ? (viaje = new VistaViaje(this)) : hacerMas();
             cuerpo.addView(vistas[s], new FrameLayout.LayoutParams(-1, -1));
-        } else if (url != null && s <= Sitio.PASEOS && !url.equals(paginas[s].direccion())) paginas[s].abrir(url);
+        } else if (url != null && s == Sitio.PASEOS) paginas[s].js("location.replace('#c=" + Uri.encode(Sitio.categoria(Uri.parse(url))) + "')");
         if (s == actual) return;
         for (int i = 0; i < 5; i++) if (vistas[i] != null) vistas[i].setVisibility(i == s ? View.VISIBLE : View.GONE);
         if (actual >= 0) { vistas[s].setAlpha(0); vistas[s].animate().alpha(1).setDuration(160); }
         actual = s;
         nav.getMenu().getItem(s).setChecked(true);
-        logo.setVisibility(s == Sitio.INICIO ? View.VISIBLE : View.GONE);
-        titulo.setVisibility(s == Sitio.INICIO ? View.GONE : View.VISIBLE);
-        if (s != Sitio.INICIO) titulo.setText(TITULOS[s]);
-        buscar.setVisibility(s <= Sitio.PASEOS ? View.VISIBLE : View.INVISIBLE);
+        barra.setVisibility(s <= Sitio.PASEOS ? View.GONE : View.VISIBLE);
+        if (s > Sitio.PASEOS) titulo.setText(TITULOS[s]);
+        else { marcar(); paginas[s].js("window.gvMostrar&&gvMostrar()"); }
+        hora();
         if (s == Sitio.FAVORITOS) favoritos.leer();
         if (s == Sitio.VIAJE) viaje.leer();
         if (s == Sitio.MAS) leerMoneda();
     }
 
-    // ---- Páginas de la web
+    /** La portada y los paseos llegan hasta el borde de arriba: la hora se lee en blanco sobre la foto y oscura en el resto. */
+    private void hora() {
+        boolean propia = actual <= Sitio.PASEOS;
+        raiz.setPadding(raiz.getPaddingLeft(), propia ? 0 : alto, raiz.getPaddingRight(), raiz.getPaddingBottom());
+        float dp = getResources().getDisplayMetrics().density;
+        for (PaginaWeb p : paginas) if (p != null) p.js("window.gvArriba&&gvArriba(" + Math.round(alto / dp) + ")");
+        horaOscura = actual != Sitio.INICIO || paginas[Sitio.INICIO] == null || paginas[Sitio.INICIO].web.getScrollY() > 168 * dp;
+        WindowCompat.getInsetsController(getWindow(), raiz).setAppearanceLightStatusBars(horaOscura);
+    }
+
+    /** Les cuenta a las pantallas propias qué paseos tienen el corazón. */
+    private void marcar() {
+        JSONArray l = new JSONArray();
+        for (Favoritos.Paseo f : Favoritos.todos(this)) l.put(String.valueOf(Uri.parse(f.url).getLastPathSegment()));
+        for (PaginaWeb p : paginas) if (p != null) p.js("window.gvFavoritos&&gvFavoritos(" + l + ")");
+    }
+
+    // ---- Pantallas propias (assets/pantallas)
     @Override public boolean enlace(PaginaWeb p, Uri u) {
-        int s = Sitio.seccion(u), aca = p == paginas[Sitio.INICIO] ? Sitio.INICIO : Sitio.PASEOS;
-        if (s < 0) { DetalleActivity.abrir(this, u.toString()); return true; }
-        if (s == aca) return false; // filtros del listado: en la misma pantalla
-        irA(s, u.toString());
+        int s = Sitio.seccion(u);
+        if (s < 0) DetalleActivity.abrir(this, u.toString()); else irA(s, u.toString());
         return true;
     }
     @Override public void datos(PaginaWeb p, String url, String t, String foto, double precio, String w) { if (w.startsWith("https://wa.me/")) wa = w; }
-    @Override public void ventana(PaginaWeb p, boolean abierta) { barra.setVisibility(abierta ? View.GONE : View.VISIBLE); nav.setVisibility(abierta ? View.GONE : View.VISIBLE); }
-    @Override public void lista(PaginaWeb p) { listo = true; if (buscarAlCargar && p == paginas[Sitio.PASEOS]) { buscarAlCargar = false; p.postDelayed(this::enfocar, 350); } }
-
-    private void buscar() {
-        boolean lista = paginas[Sitio.PASEOS] != null && Sitio.camino(Uri.parse(paginas[Sitio.PASEOS].direccion())).equals("/paquetes/");
-        if (!lista) buscarAlCargar = true;
-        irA(Sitio.PASEOS, lista ? null : Sitio.raiz(this, Sitio.PASEOS));
-        if (lista) enfocar();
+    @Override public void bajada(PaginaWeb p, int y) { if (p == paginas[Sitio.INICIO] && actual == Sitio.INICIO && horaOscura != y > 168 * getResources().getDisplayMetrics().density) hora(); }
+    @Override public void lista(PaginaWeb p) {
+        listo = true; hora(); marcar();
+        if (buscarAlCargar && p == paginas[Sitio.PASEOS]) { buscarAlCargar = false; p.postDelayed(this::enfocar, 300); }
+    }
+    @Override public void pedido(PaginaWeb p, String que, JSONObject j) {
+        if (que.equals("whatsapp")) { Fuera.abrir(this, Uri.parse(wa)); return; }
+        if (que.equals("buscar")) { buscarAlCargar = paginas[Sitio.PASEOS] == null; irA(Sitio.PASEOS, null); if (!buscarAlCargar) enfocar(); return; }
+        String url = j.optString("url");
+        if (!Sitio.propia(Uri.parse(url))) return;
+        boolean estaba = Favoritos.esta(this, url);
+        nav.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        if (estaba) Favoritos.sacar(this, url); else { Favoritos.poner(this, new Favoritos.Paseo(url, j.optString("titulo"), j.optString("foto"), j.optDouble("precio", 0)), 0); Fotos.bajar(this, j.optString("foto")); }
+        marcar();
+        Snackbar s = Snackbar.make(cuerpo, estaba ? R.string.quitado : R.string.guardado, Snackbar.LENGTH_SHORT).setAnchorView(nav);
+        if (!estaba) s.setAction(R.string.ver, v -> irA(Sitio.FAVORITOS, null));
+        s.show();
+        if (!estaba) Avisos.permiso(this, permiso);
     }
     private void enfocar() {
         PaginaWeb p = paginas[Sitio.PASEOS];
-        p.web.requestFocus();
-        p.web.evaluateJavascript("(function(){var i=document.querySelector('[data-gv-filter] input');if(!i)return 0;scrollTo(0,0);i.focus();i.select();return 1})()", r -> {
-            if ("1".equals(r)) p.web.postDelayed(() -> ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(p.web, 0), 120);
-        });
+        p.web.requestFocus(); p.js("window.gvBuscar&&gvBuscar()");
+        p.web.postDelayed(() -> ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(p.web, 0), 150);
     }
 
     // ---- Favoritos
@@ -207,7 +231,7 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
         fila(c, R.drawable.ic_idioma, R.string.idioma, getString(R.string.idioma_actual), this::elegirIdioma);
         fila(c, R.drawable.ic_campana, R.string.avisos, getString(R.string.avisos_txt), this::ajustesAvisos);
         filaMoneda = fila(c, R.drawable.ic_moneda, R.string.moneda, " ", this::elegirMoneda); monedaTxt = filaMoneda.findViewById(R.id.texto); filaMoneda.setVisibility(View.GONE);
-        fila(c, R.drawable.ic_compartir, R.string.indicar, null, () -> compartir(this, getString(R.string.indicar_txt) + " " + Sitio.raiz(this, Sitio.INICIO)));
+        fila(c, R.drawable.ic_compartir, R.string.indicar, null, () -> compartir(this, getString(R.string.indicar_txt) + " " + Sitio.url(this, "/")));
         pagina(c, R.drawable.ic_privacidad, R.string.privacidad, null, "/privacidade/");
         TextView v = new TextView(this); v.setText(getString(R.string.version, BuildConfig.VERSION_NAME)); v.setTextColor(getColor(R.color.gris)); v.setTextSize(13);
         int m = (int) (20 * getResources().getDisplayMetrics().density); v.setPadding(m, m, m, m); c.addView(v);

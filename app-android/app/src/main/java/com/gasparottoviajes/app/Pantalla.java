@@ -12,7 +12,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 /** Hora, botones del celular y teclado: iguales en todas las versiones de Android. */
 final class Pantalla {
-    interface AlCambiar { void bordes(int abajo, boolean teclado); }
+    interface AlCambiar { void bordes(int arriba, int abajo, boolean teclado); }
 
     private Pantalla() {}
 
@@ -26,8 +26,8 @@ final class Pantalla {
         ViewCompat.setOnApplyWindowInsetsListener(raiz, (v, i) -> {
             Insets b = i.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()), t = i.getInsets(WindowInsetsCompat.Type.ime());
             boolean teclado = i.isVisible(WindowInsetsCompat.Type.ime());
-            v.setPadding(b.left, b.top, b.right, teclado ? t.bottom : 0);
-            c.bordes(teclado ? 0 : b.bottom, teclado);
+            v.setPadding(b.left, v.getPaddingTop(), b.right, teclado ? t.bottom : 0);
+            c.bordes(b.top, teclado ? 0 : b.bottom, teclado);
             return WindowInsetsCompat.CONSUMED;
         });
     }

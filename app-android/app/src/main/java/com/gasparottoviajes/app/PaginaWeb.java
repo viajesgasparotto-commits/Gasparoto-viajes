@@ -17,6 +17,7 @@ import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -44,6 +45,8 @@ final class PaginaWeb extends FrameLayout {
         boolean enlace(PaginaWeb p, Uri u);
         default void datos(PaginaWeb p, String url, String titulo, String foto, double precio, String wa) {}
         default void pagada(PaginaWeb p) {}
+        /** Mensajes de las pantallas propias. */
+        default void pedido(PaginaWeb p, String que, JSONObject j) {}
         default void ventana(PaginaWeb p, boolean abierta) {}
         default void lista(PaginaWeb p) {}
         default void bajada(PaginaWeb p, int y) {}
@@ -71,11 +74,13 @@ final class PaginaWeb extends FrameLayout {
             tirar = new SwipeRefreshLayout(a);
             tirar.setColorSchemeColors(a.getColor(R.color.marca));
             tirar.addView(web, new LayoutParams(-1, -1));
-            tirar.setOnRefreshListener(this::recargar);
+            // Al tirar para abajo se piden los precios de nuevo aunque sean recientes.
+            tirar.setOnRefreshListener(() -> { web.evaluateJavascript("(function(){var k='lista_'+LG,g=guardado(k);if(g){g.t=0;guardar(k,g)}})()", r -> recargar()); });
             addView(tirar, new LayoutParams(-1, -1));
         } else { tirar = null; addView(web, new LayoutParams(-1, -1)); }
         silueta = new Esqueleto(a, ficha);
         addView(silueta, new LayoutParams(-1, -1));
+        silueta.setVisibility(GONE);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -119,7 +124,10 @@ final class PaginaWeb extends FrameLayout {
                     // Desde Android 13 el propio celular muestra qué se copió.
                     if (Build.VERSION.SDK_INT < 33) Toast.makeText(a, R.string.copiado, Toast.LENGTH_SHORT).show();
                     break;
-                case "reserva": { Reserva r = Reserva.nueva(a, j); if (r != null) Avisos.esperarPago(a, r.id()); break; }
+                case "buscar": case "favorito": case "whatsapp": casa.pedido(this, j.optString("t"), j); break;
+                case "resena": Avisos.guardarResena(a, j.optString("url")); break;
+                case "empezo": Avisos.dejada(a, j.optString("url"), j.optString("titulo"), j.optString("fecha")); break;
+                case "reserva": { Reserva r = Reserva.nueva(a, j); if (r != null) { Avisos.termino(a); Avisos.esperarPago(a, r.id()); } break; }
                 case "estado": {
                     int id = j.optInt("id"); String v = j.optString("v");
                     if (id == 0 || !Reserva.estado(a, id, v)) break;
@@ -133,7 +141,7 @@ final class PaginaWeb extends FrameLayout {
         } catch (JSONException e) { /* mensaje que no es de app.js */ }
     }
 
-    void abrir(String u) { url = u; fallo = false; mostrarSilueta(); web.loadUrl(u); }
+    void abrir(String u) { url = u; fallo = false; if (!u.startsWith(BuildConfig.WEB + "/_app/")) mostrarSilueta(); web.loadUrl(u); }
     void recargar() { if (fallo || web.getUrl() == null) abrir(url); else web.reload(); }
     void js(String c) { web.evaluateJavascript(c, null); }
     String direccion() { return fallo || web.getUrl() == null ? url : web.getUrl(); }
@@ -161,7 +169,18 @@ final class PaginaWeb extends FrameLayout {
         casa.lista(this);
     }
 
+    /** Las pantallas propias viven dentro de la app y comparten origen con la web, así pueden leer sus páginas. */
+    private static WebResourceResponse propia(Context c, Uri u) {
+        if (!Sitio.propia(u) || u.getPath() == null || !u.getPath().startsWith("/_app/")) return null;
+        String f = String.valueOf(u.getLastPathSegment());
+        if (f.equals("inicio") || f.equals("paseos")) f += ".html";
+        String tipo = f.endsWith(".html") ? "text/html" : f.endsWith(".css") ? "text/css" : f.endsWith(".js") ? "text/javascript" : f.endsWith(".webp") ? "image/webp" : f.endsWith(".woff2") ? "font/woff2" : null;
+        if (tipo == null || !f.matches("[a-z0-9-]+\\.[a-z0-9]+")) return null;
+        try { return new WebResourceResponse(tipo, tipo.startsWith("text") ? "utf-8" : null, 200, "OK", Collections.singletonMap("Cache-Control", "no-store"), c.getAssets().open("pantallas/" + f)); } catch (IOException e) { return null; }
+    }
+
     private final class Cliente extends WebViewClient {
+        @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return propia(a, r.getUrl()); }
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
             if (!r.isForMainFrame()) return !("https".equals(u.getScheme()) || "http".equals(u.getScheme()) || "about".equals(u.getScheme()));
@@ -173,6 +192,8 @@ final class PaginaWeb extends FrameLayout {
         @Override public void onPageFinished(WebView v, String u) { if (!fallo && silueta.getVisibility() == VISIBLE) mostrarPagina(); }
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
             if (!r.isForMainFrame()) return;
+            String guardado = Reserva.voucherGuardado(a, r.getUrl());
+            if (guardado != null) { web.loadDataWithBaseURL(r.getUrl().toString(), guardado, "text/html", "utf-8", null); return; } // voucher sin conexión
             fallo = true; url = r.getUrl().toString(); mostrarAviso();
         }
         // Si Android le saca la memoria a la página, se vuelve a armar la pantalla en vez de cerrarse la app.

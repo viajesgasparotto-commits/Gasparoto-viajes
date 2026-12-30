@@ -24,6 +24,7 @@ final class Sitio {
     /** Sección del menú de abajo, o -1 si es una página que se abre por encima. */
     static int seccion(Uri u) {
         String p = camino(u);
+        if (p.startsWith("/_app/")) return p.endsWith("/paseos") ? PASEOS : INICIO;
         if (p.equals("/")) return INICIO;
         if (p.equals("/paquetes/") || p.startsWith("/paquetes/categoria/") || p.equals("/servicios/")) return PASEOS;
         return -1;
@@ -38,5 +39,12 @@ final class Sitio {
         return BuildConfig.WEB + (una ? "" : c.getString(R.string.ruta)) + camino;
     }
 
-    static String raiz(Context c, int seccion) { return url(c, seccion == PASEOS ? "/paquetes/" : "/"); }
+    /** Pantalla propia (assets/pantallas) de una sección. No existe en la web: la contesta la app (PaginaWeb). */
+    static String raiz(Context c, int seccion) { String r = c.getString(R.string.ruta); return BuildConfig.WEB + "/_app/" + (r.isEmpty() ? "pt" : r.substring(1)) + (seccion == PASEOS ? "/paseos" : "/inicio"); }
+
+    /** Categoría de una dirección de la web, para abrirla en la pantalla de paseos: "show-de-tango", "k:paquete" o vacío. */
+    static String categoria(Uri u) {
+        String p = camino(u);
+        return p.startsWith("/paquetes/categoria/") ? p.substring(20).replace("/", "") : "paquete".equals(u.getQueryParameter("tipo")) ? "k:paquete" : "";
+    }
 }

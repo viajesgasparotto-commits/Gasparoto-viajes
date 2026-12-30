@@ -3,6 +3,10 @@ package com.gasparottoviajes.app;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import java.io.DataInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.text.DateFormat;
 import java.text.NumberFormat;
@@ -82,7 +86,23 @@ final class Reserva {
         for (Reserva r : l) if (r.id() == id && !r.j.optString("estado").equals(v)) { try { r.j.put("estado", v); } catch (JSONException e) { return false; } escribir(c, l); return true; }
         return false;
     }
-    static synchronized void quitar(Context c, int id) { List<Reserva> l = todas(c); if (l.removeIf(x -> x.id() == id)) escribir(c, l); }
+    private static File archivo(Context c, int id) { return new File(c.getFilesDir(), "voucher-" + id + ".html"); }
+    /** Guarda el voucher para mostrarlo sin conexión. No llamar desde la pantalla. */
+    static void guardarVoucher(Context c, Reserva r) {
+        try (FileOutputStream f = new FileOutputStream(archivo(c, r.id()))) { f.write(Red.leer(r.voucher()).getBytes("UTF-8")); } catch (IOException e) { archivo(c, r.id()).delete(); }
+    }
+    static String voucherGuardado(Context c, Uri u) {
+        if (!"/api/book/voucher".equals(u.getPath())) return null;
+        try {
+            Reserva r = una(c, Integer.parseInt(String.valueOf(u.getQueryParameter("id"))));
+            if (r == null || !r.token().equals(u.getQueryParameter("token")) || archivo(c, r.id()).length() == 0) return null;
+            byte[] b = new byte[(int) archivo(c, r.id()).length()];
+            try (DataInputStream in = new DataInputStream(new FileInputStream(archivo(c, r.id())))) { in.readFully(b); }
+            return new String(b, "UTF-8");
+        } catch (NumberFormatException | IOException e) { return null; }
+    }
+
+    static synchronized void quitar(Context c, int id) { archivo(c, id).delete(); List<Reserva> l = todas(c); if (l.removeIf(x -> x.id() == id)) escribir(c, l); }
 
     /** Le pregunta a la web cómo está. No llamar desde la pantalla. */
     static String consultar(Context c, Reserva r) throws IOException {

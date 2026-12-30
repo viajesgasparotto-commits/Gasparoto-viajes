@@ -3,23 +3,17 @@
 (function () {
   if (window.top !== window || window.__gvApp) return;
   window.__gvApp = 1;
+  if (/^\/_app\//.test(location.pathname)) return; // las pantallas propias (assets/pantallas) no son páginas de la web
   var css = "[data-site-header],body>footer,[href='#contenido']{display:none!important}" +
     "html{-webkit-tap-highlight-color:transparent;scroll-padding-top:12px!important}" +
     "body{overscroll-behavior-y:contain;-webkit-touch-callout:none}" +
     "a,button,label,summary,nav,h1,h2{-webkit-user-select:none;user-select:none}" +
     "a:active,button:active,article:active{transition:opacity .08s;opacity:.72}" +
-    // En los listados la barra de la app ya dice dónde estás: se va el encabezado azul y se empieza por los paseos.
-    "html[data-gvapp-lista] main>.tw-page>section.bg-night:first-child,main .tw-cta-bg,[data-gvapp-fuera]{display:none!important}" +
-    // Portada: foto más corta, un solo botón y enseguida los paseos.
-    "html[data-gvapp-inicio] [data-hero-photo]{min-height:19rem!important}" +
-    "html[data-gvapp-inicio] [data-hero-photo] a[data-gv-wa],html[data-gvapp-inicio] [data-hero-photo] div[data-fx]~p{display:none!important}" +
-    "html[data-gvapp-inicio] .tw-section{padding-top:2.25rem!important;padding-bottom:2.25rem!important}";
+    "main .tw-cta-bg{display:none!important}";
   function send(o) { try { window.GVApp.postMessage(JSON.stringify(o)); } catch (e) { /* celular viejo: la app sigue sin estos datos */ } }
   function style() {
     var r = document.documentElement;
     if (!r) return false;
-    if (/^(\/(es|en))?\/paquetes\/$/.test(location.pathname)) r.setAttribute("data-gvapp-lista", "");
-    if (/^\/(es\/|en\/)?$/.test(location.pathname)) r.setAttribute("data-gvapp-inicio", "");
     var s = document.createElement("style"); s.textContent = css; (document.head || r).appendChild(s);
     return true;
   }
@@ -30,14 +24,6 @@
   if (window.GVApp) {
     window.print = function () { send({ t: "imprimir" }); }; // el voucher: imprimir o guardar en PDF con la pantalla de Android
     try { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: function (s) { send({ t: "copiar", s: String(s) }); return Promise.resolve(); } } }); } catch (e) { /* queda la de siempre */ }
-  }
-  // En la portada de la app quedan los paseos, las categorías y las reseñas; "cómo funciona", equipo, clientes, notas y preguntas se ven en la web.
-  function podar() {
-    if (!document.documentElement.hasAttribute("data-gvapp-inicio")) return;
-    Array.prototype.forEach.call(document.querySelectorAll("main section"), function (x) {
-      var queda = x.matches("[data-hero],#paquetes,[aria-labelledby=intents-h],[aria-labelledby=mix-h]") || x.querySelector(".gvr,[class*=gvg-r],[data-gv-google],[class*=google]");
-      if (!queda) x.setAttribute("data-gvapp-fuera", "");
-    });
   }
   // Precio en reales que la página le informa a Google: sirve para avisar si un favorito baja de precio.
   function precio() {
@@ -69,8 +55,20 @@
     var a = e.target && e.target.closest && e.target.closest('a[download$=".ics"]');
     if (a && window.GVApp) { e.preventDefault(); e.stopPropagation(); send({ t: "calendario", id: Number((/(\d+)\.ics$/.exec(a.getAttribute("download")) || [])[1]) || 0 }); }
   }, true);
+  // Pasó a cargar sus datos: si no termina, la app se lo recuerda una vez.
+  document.addEventListener("click", function (e) {
+    if (!(e.target.closest && e.target.closest("[data-next-step]"))) return;
+    setTimeout(function () {
+      var s = document.querySelector('#pedir [data-step="2"]'), d = document.querySelector('#pedir input[name="date"]'), h = document.querySelector("main h1");
+      if (s && !s.hidden && h) send({ t: "empezo", url: location.origin + location.pathname, titulo: h.textContent.trim(), fecha: d ? d.value : "" });
+    }, 250);
+  });
+  function visto() { // "Vistos hace poco" de la portada
+    var m = /\/paquetes\/([^\/]+)\/$/.exec(location.pathname); if (!m || m[1] === "categoria" || /\/categoria\//.test(location.pathname)) return;
+    try { var l = JSON.parse(localStorage.getItem("gvapp_vistos") || "[]").filter(function (x) { return x !== m[1]; }); l.unshift(m[1]); localStorage.setItem("gvapp_vistos", JSON.stringify(l.slice(0, 12))); } catch (e) { /* sin lugar */ }
+  }
   function ready() {
-    podar();
+    visto();
     var h = document.querySelector("main h1") || document.querySelector("h1"), i = document.querySelector('meta[property="og:image"]'), w = document.querySelector('a[href*="wa.me/"]');
     send({ t: "pagina", url: location.href, titulo: h ? h.textContent.trim() : document.title, foto: i ? i.content : "", precio: precio(), wa: w ? w.href.split("?")[0] : "" });
     var last = null;

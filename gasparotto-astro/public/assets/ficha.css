@@ -141,7 +141,14 @@ html.gvbk-lock, html.gvbk-lock body { overflow: hidden; }
 .gvben b { font-size: .9375rem; color: var(--color-ink); }
 .gvben small { margin-top: .15rem; font-size: .8125rem; color: var(--color-mute); }
 .gvben li.is-hi b, .gvben li.is-hi small { color: #fff; }
-@media (max-width: 639px) { .gvben { grid-template-columns: 1fr 1fr; gap: .5rem; } .gvben li { flex-direction: column; align-items: flex-start; gap: .5rem; padding: .8rem; } .gvben li.is-hi { grid-column: 1 / -1; flex-direction: row; align-items: center; } }
+@media (max-width: 639px) {
+  .gvben { grid-template-columns: 1fr; gap: 0; margin-top: 1.25rem; padding: .35rem 1rem; border-radius: .85rem; background: var(--color-mist); }
+  .gvben li { padding: .7rem 0; background: none; border-radius: 0; }
+  .gvben li + li { border-top: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); }
+  .gvben li.is-hi { margin: -.35rem -1rem 0; padding: .8rem 1rem; border-radius: .85rem .85rem 0 0; }
+  .gvben li.is-hi + li { border-top: 0; }
+  .gvben-ic { width: 2.25rem; height: 2.25rem; }
+}
 
 /* Políticas del formulario: solo las de la opción elegida, separadas por coma */
 .gvp-form[hidden], .gvp-form [data-pol-opt][hidden] { display: none; }
@@ -232,3 +239,34 @@ form:has(.gv-ft-t) [data-recap] [data-rc-row="total"] { display: none; }
 .gvs-pk b { font-size: 1rem; }
 .gvs-pk small { font-size: .875rem; color: var(--color-mute); }
 .gvs-pk:hover b { text-decoration: underline; }
+
+/* ---- Celular: la foto primero ----
+   3 de cada 4 personas no bajan del primer 20 % de la ficha, y ahí no había ninguna foto: aparecía recién en la segunda pantalla.
+   Orden en el celular: foto, título, opiniones, precio con las próximas fechas y después el texto. El HTML no cambia de orden. */
+.gvbar-wa { display: grid; place-items: center; width: 3rem; height: 3rem; flex-shrink: 0; border-radius: var(--radius-lg, .5rem); background: var(--color-cta); color: #fff; }
+.gvbar-wa svg { width: 1.6rem; height: 1.6rem; }
+.gvbar-wa:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+@media (max-width: 1023px) {
+  .gvcr-w { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 2.75rem; }
+  .gvcr-w > span { flex: none; }
+}
+@media (max-width: 639px) {
+  .gvcr { flex: 1; flex-wrap: nowrap; min-width: 0; padding-block: .5rem; font-size: .8125rem; white-space: nowrap; overflow: hidden; mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent); }
+  .gvcr [aria-current="page"], .gvcr a:last-of-type + span { display: none; }
+  .gvcr a:first-child:not(:last-of-type), .gvcr a:first-child:not(:last-of-type) + span { display: none; }
+  .gvart { display: flex; flex-direction: column; }
+  .gvart > * { min-width: 0; }
+  .gvart > .gvben + * { margin-top: 2.25rem; }
+  .gvart > .gvg-hero { order: -1; margin-bottom: 1.1rem; }
+  .gvg-hero .gvg .gvg-t { aspect-ratio: 16/10; }
+  .gvg-hero .gvg-n1 { padding-inline: 0; }
+  .gvg-hero .gvg-n1 .gvg-t { flex-basis: 100%; aspect-ratio: 16/9; border-radius: 0; }
+  .gvh { display: flex; flex-direction: column; align-items: flex-start; padding: 0; }
+  .gvh > * { max-width: 100%; }
+  .gvh-t { font-size: 1.75rem; }
+  .gvg-l { margin-top: .5rem; }
+  .gvh-q { margin-top: .5rem; gap: .3rem 1.1rem; font-size: .9063rem; }
+  .gvh-buy { align-self: stretch; margin-top: .9rem; }
+  .gvh-buy-t { display: none; } /* lo mismo está en la franja de beneficios, justo debajo */
+  .gvh-e { order: 9; margin-top: 1.1rem; font-size: 1.0625rem; }
+}

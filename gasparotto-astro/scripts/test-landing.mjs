@@ -105,8 +105,8 @@ r = await page("/paquetes/categoria/uruguay/"); assert.equal(r.status, 301); ass
 r = await page("/paquetes/categoria/colonia-del-sacramento/"); assert.match(r.h, /<h1[^>]*>Colonia del Sacramento saindo de Buenos Aires</);
 r = await page("/paquetes/categoria/paseos-tigre/"); assert.ok(r.to.endsWith("/buenos-aires/?sub=tigre-e-delta")); assert.equal((await page("/paquetes/categoria/buenos-aires/?sub=tigre-e-delta")).status, 200);
 r = await page("/sitemap.xml"); assert.ok(r.h.includes("/categoria/show-de-tango/") && r.h.includes("/categoria/paseos/") && !r.h.includes("/categoria/uruguay/") && !r.h.includes("/categoria/city-tour/"));
-for (const [u, t] of [["", "Mais destinos"], ["/es", "Más destinos"], ["/en", "More destinations"]]) { const h = (await page(u + "/paquetes/")).h; assert.ok(h.includes(t + " (") && /aria-current="page">(Tudo|Todo|Todos|Todas|All)</.test(h), "muchos destinos " + u); }
-console.log("✓ catálogo por destino: páginas de venta vivas, redirecciones, sitemap y botón 'Mais destinos'");
+for (const u of ["", "/es", "/en"]) { const h = (await page(u + "/paquetes/")).h, nav = (h.match(/<nav class="tw-dest".*?<\/nav>/) || [""])[0]; assert.ok((nav.match(/<a /g) || []).length > 7 && /aria-current="page">(Tudo|Todo|Todos|Todas|All)</.test(nav), "todos los destinos a la vista " + u); }
+console.log("✓ catálogo por destino: páginas de venta vivas, redirecciones, sitemap y fila de destinos");
 
 // 7) Aviso a Bing: solo desde el sitio real, solo páginas de contenido, y la clave coincide con su archivo
 const { avisarBuscadores, INDEXNOW_KEY } = await import("../functions/lib/indexnow.js"), f0 = globalThis.fetch; let sent = [];

@@ -168,20 +168,17 @@ export function chipsRow(items, activePath = "") {
 }
 
 // Botones de destino de Passeios y Serviços: pensados para muchas categorías. En la computadora se ven todas, en las filas que hagan falta;
-// en el celular, las primeras y un botón que abre el resto (sin JavaScript: una casilla oculta). La activa se ve siempre.
-const DEST_MOV = 6;
+// en el celular, una sola fila que se desliza, con la activa al principio (tw.css, .tw-dest).
 export function destinos(items, activePath, L) {
   if (items.length < 2) return "";
-  const more = items.length - DEST_MOV, many = more > 1; // por un solo destino de más no vale la pena esconder nada
-  const a = (c, i) => `<a href="${esc(c.path)}"${c.path === activePath ? ' aria-current="page"' : ""}${many && i >= DEST_MOV ? " data-x" : ""}>${esc(c.label)}</a>`;
-  const T = pick(L.lang, ["Destinos", "Mais destinos", "Ver menos"], ["Destinos", "Más destinos", "Ver menos"], ["Destinations", "More destinations", "Show less"]);
-  return `<nav class="tw-dest" aria-label="${T[0]}">${many ? `<input type="checkbox" id="dest-mas" aria-label="${T[1]}">` : ""}${items.map(a).join("")}${many ? `<label for="dest-mas"><span>${T[1]} (${more - (items.findIndex((c) => c.path === activePath) >= DEST_MOV ? 1 : 0)})</span><span>${T[2]}</span></label>` : ""}</nav>`;
+  const a = (c) => `<a href="${esc(c.path)}"${c.path === activePath ? ' aria-current="page"' : ""}>${esc(c.label)}</a>`;
+  return `<nav class="tw-dest" aria-label="${pick(L.lang, "Destinos", "Destinos", "Destinations")}">${items.map(a).join("")}</nav>`;
 }
 
 // Contenedor de las páginas de listado (paquetes, blog, categorías): banda azul noche con título y bajada, y el contenido debajo.
 // tight = en el celular la banda azul ocupa menos, para que la primera tarjeta con precio se vea antes (categorías que venden).
 export const listShell = (h1, lead, inner, tight = false) =>
-  `<div class="tw tw-page bg-white"><section data-hero class="bg-night text-white"><div class="tw-wrap ${tight ? "py-8" : "py-14"} sm:py-20"><h1 data-fx="hero" class="m-0 max-w-4xl font-display text-title font-semibold text-white">${esc(h1)}</h1>${lead ? `<p data-fx="hero" class="m-0 ${tight ? "mt-3 sm:mt-6" : "mt-6"} max-w-xl text-lead text-white/80">${esc(lead)}</p>` : ""}</div></section><div class="tw-wrap pb-24 ${tight ? "pt-3" : "pt-12"} sm:pt-16">${inner}</div></div>`;
+  `<div class="tw tw-page bg-white"><section data-hero class="bg-night text-white"><div class="tw-wrap ${tight ? "py-6 sm:py-12" : "py-14 sm:py-20"}"><h1 data-fx="hero" class="m-0 max-w-4xl font-display ${tight ? "text-[2.125rem] leading-[1.08] sm:text-[3.25rem]" : "text-title"} font-semibold text-white">${esc(h1)}</h1>${lead ? `<p data-fx="hero" class="m-0 ${tight ? "mt-3 text-base sm:mt-4 sm:text-lead" : "mt-6 text-lead"} max-w-xl text-white/80">${esc(lead)}</p>` : ""}</div></section><div class="tw-wrap pb-24 ${tight ? "pt-4 sm:pt-10" : "pt-12 sm:pt-16"}">${inner}</div></div>`;
 
 // Grilla común de tarjetas (paquetes y blog).
 export const CARD_GRID = "grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-x-8 gap-y-14";

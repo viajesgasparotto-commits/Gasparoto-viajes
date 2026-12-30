@@ -47,6 +47,7 @@ Astro (páginas fijas) + Cloudflare Pages Functions + D1 (base) + R2 (fotos) + T
 - **Cancelar una reserva** con Pix sin pagar: primero `syncPayment` (puede haber pagado recién) y después `cancelPix`.
 - **HTML compartido**: la página guardada es la misma para todos. Nada propio del visitante (país, moneda) en el servidor; eso va en el navegador.
 - **Primera pantalla**: nada de lo que se ve al entrar puede depender de que cargue el JavaScript (`data-fx="hero"` solo se desliza, con CSS). La foto principal se pide por adelantado con los mismos tamaños que el `<img>`.
+- **Celular, primera pantalla de la ficha**: foto, título, precio y fechas, en ese orden (se ordena con CSS en `ficha.css`, `.gvart`). 3 de cada 4 personas no bajan del primer 20 %. Nada flotante puede tapar "Reservar" ni las fechas: el selector de moneda va en un lugar marcado con `data-fx-slot` y el aviso de cookies, por encima de la barra.
 - **Versiones de archivos**: usar `asset("archivo.js")`; la versión se calcula sola.
 - **Moneda**: los precios se cargan en reales ("R$"). "$" o "AR$" son pesos argentinos: no se cobran con Pix. La web en portugués arranca siempre en reales. Hay un solo intérprete de precios: `priceCents`.
 - **Precio total o por persona**: `unitLabel` lo resuelve; no escribir "por pessoa" a mano en una tarjeta.

@@ -284,22 +284,18 @@
   }
   @media (min-width: 1024px) { .tw-tabs { flex-wrap: wrap; row-gap: 0; overflow: visible; } }
 
-  /* Destinos (Passeios y Serviços): botones en las filas que hagan falta. En el celular, los primeros y "Mais destinos". */
-  .tw-dest { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.5rem; position: relative; }
-  .tw-dest a, .tw-dest label { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.05rem; border: 1px solid color-mix(in srgb, var(--color-ink) 22%, transparent); border-radius: 999px; font-size: .9375rem; font-weight: 600; line-height: 1.2; color: var(--color-ink); text-decoration: none; transition: border-color .2s, background-color .2s; }
+  /* Destinos (Passeios y Serviços): botones en las filas que hagan falta. */
+  .tw-dest { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.5rem; }
+  .tw-dest a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.05rem; border: 1px solid color-mix(in srgb, var(--color-ink) 22%, transparent); border-radius: 999px; font-size: .9375rem; font-weight: 600; line-height: 1.2; color: var(--color-ink); text-decoration: none; transition: border-color .2s, background-color .2s; }
   .tw-dest a:hover { border-color: var(--color-ink); }
   .tw-dest a[aria-current="page"] { background: var(--color-night); border-color: var(--color-night); color: #fff; }
-  .tw-dest input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-  .tw-dest label { display: none; border-color: transparent; background: var(--color-mist); color: var(--color-primary); cursor: pointer; }
-  .tw-dest label span:last-child { display: none; }
+  /* En el celular, una sola fila que se desliza (antes eran 3 filas y el primer paseo quedaba fuera de la pantalla). La activa, al principio. */
   @media (max-width: 639.98px) {
-    .tw-dest label { display: inline-flex; }
-    .tw-dest input:not(:checked) ~ a[data-x]:not([aria-current]) { display: none; }
-    .tw-dest input:checked ~ label span:first-child { display: none; }
-    .tw-dest input:checked ~ label span:last-child { display: inline; }
-    .tw-dest input:focus-visible ~ label { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+    .tw-dest { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -1.25rem; margin-bottom: .75rem; padding: .25rem 3rem .25rem 1.25rem; mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
+    .tw-dest::-webkit-scrollbar { display: none; }
+    .tw-dest a { flex-shrink: 0; }
+    .tw-dest a[aria-current="page"] { order: -1; }
   }
-  @media (min-width: 640px) { .tw-dest input { display: none; } }
 
   /* Todo / Paquetes / Servicios: un solo control, distinto de los botones de destino. */
   .tw-seg { display: inline-flex; max-width: 100%; margin-bottom: 1.25rem; padding: .25rem; border-radius: 999px; background: var(--color-mist); }

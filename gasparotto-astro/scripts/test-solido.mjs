@@ -125,4 +125,10 @@ await caso("la reserva por WhatsApp y la pasada automática entran cómodas en e
   for (let i = 0; i < 6; i++) n("INSERT INTO ia_messages (chat_id, role, text) VALUES (?,'user','oi')", n("INSERT INTO ia_chats (channel, contact, name, handoff, handoff_reason) VALUES ('whatsapp',?,'X',1,'Error de la IA: x')", "551193330000" + i));
   resetCatalogo(); consultas = 0; const t = await reintentos(env, { enviar: async () => {} }); assert.equal(t.reintentados, 2); assert.ok(consultas <= 40, `reintentos usó ${consultas}`);
 });
+await caso("celular: WhatsApp junto a Reservar, moneda con lugar propio y aviso de cookies por encima de la barra", async () => {
+  const { onRequest: web } = await import("../functions/_middleware.js"), { readFile } = await import("node:fs/promises"), lee = (f) => readFile(new URL("../public/assets/" + f, import.meta.url), "utf8");
+  const h = await (await web({ request: new Request("https://x.test/paquetes/city/"), env: { ...env, WHATSAPP_NUMBER: "5491100000000" }, next: async () => new Response("", { status: 404 }), waitUntil() {} })).text();
+  const barra = (h.match(/data-gv-sticky.*?<\/div><a.*?#pedir/s) || [""])[0]; assert.match(barra, /wa\.me\/5491100000000/); assert.ok(h.includes("data-fx-slot"));
+  assert.match(await lee("ficha.css"), /\.gvart > \.gvg-hero \{ order: -1/); assert.match(await lee("consent.js"), /body:has\(\[data-gv-sticky\]\) #gv-consent\{bottom/);
+});
 if (fallos.length) { console.log(`\nFallan ${fallos.length}`); process.exit(1); }

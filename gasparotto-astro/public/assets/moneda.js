@@ -47,7 +47,7 @@
     var lab = { pt: ["Moeda", "Valores aproximados. Você paga em reais com Pix ou em pesos com Mercado Pago."], es: ["Moneda", "Valores aproximados. Pagás en reales con Pix o en pesos con Mercado Pago."], en: ["Currency", "Approximate amounts. You pay in Brazilian reais with Pix or in Argentine pesos with Mercado Pago."] }[G.lang === "es" ? "es" : G.lang === "en" ? "en" : "pt"];
     var d = document.createElement("label");
     d.className = "gv-fx"; d.title = lab[1];
-    d.setAttribute("style", "position:fixed;left:12px;bottom:12px;z-index:40;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.15);font:600 13px/1 system-ui,sans-serif;color:#1d2b3a");
+    var BASE = "display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:#fff;font:600 13px/1 system-ui,sans-serif;color:#1d2b3a;";;
     var s = document.createElement("select");
     s.setAttribute("aria-label", lab[0]);
     s.setAttribute("style", "border:0;background:transparent;font:inherit;color:inherit;cursor:pointer");
@@ -59,6 +59,14 @@
     // nunca sobre el precio (antes lo tapaba).
     function place() {
       try {
+        // En el celular flotando tapaba textos y enlaces ("Ver outras datas"): va quieto, junto al precio si la página tiene un lugar
+        // marcado (data-fx-slot) y si no al final, en el pie. En la computadora sigue abajo a la izquierda.
+        if (window.matchMedia && window.matchMedia("(max-width: 1023.98px)").matches) {
+          var home = document.querySelector("[data-fx-slot]") || document.querySelector("footer .tw-wrap") || document.querySelector("footer");
+          if (home) { d.setAttribute("style", BASE + "border:1px solid rgba(7,26,51,.18)"); if (d.parentNode !== home) home.appendChild(d); return; }
+        }
+        d.setAttribute("style", BASE + "position:fixed;left:12px;bottom:12px;z-index:40;box-shadow:0 2px 10px rgba(0,0,0,.15)");
+        if (d.parentNode !== document.body) document.body.appendChild(d);
         var bars = document.querySelectorAll(".fixed.inset-x-0.bottom-0"), h = 0;
         for (var i = 0; i < bars.length; i++) { var b = bars[i], cs = getComputedStyle(b); if (b !== d && b.offsetHeight && cs.display !== "none" && cs.visibility !== "hidden") h = Math.max(h, b.offsetHeight); }
         d.style.bottom = (h ? h + 10 : 12) + "px";

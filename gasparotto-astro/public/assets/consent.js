@@ -9,10 +9,10 @@
   var KEY = "gv_consent";
   var lg = document.documentElement.lang || "";
   var T = /^en/i.test(lg)
-    ? { text: "We use cookies to measure visits, show you tours that match what you viewed and improve our ads. We only turn them on if you accept.", accept: "Accept", reject: "Decline", policy: "Privacy policy", label: "Cookies" }
+    ? { text: "We use cookies to measure visits, suggest similar tours and improve our ads, only if you accept.", accept: "Accept", reject: "Decline", policy: "Privacy policy", label: "Cookies" }
     : /^es/i.test(lg)
-    ? { text: "Usamos cookies para medir las visitas, mostrarte paseos parecidos a los que miraste y mejorar nuestros anuncios. Solo las activamos si aceptás.", accept: "Aceptar", reject: "Rechazar", policy: "Política de privacidad", label: "Cookies" }
-    : { text: "Usamos cookies para medir as visitas, mostrar passeios parecidos com os que você viu e melhorar nossos anúncios. Só as ativamos se você aceitar.", accept: "Aceitar", reject: "Recusar", policy: "Política de privacidade", label: "Cookies" };
+    ? { text: "Usamos cookies para medir visitas, sugerirte paseos parecidos y mejorar los anuncios, solo si aceptás.", accept: "Aceptar", reject: "Rechazar", policy: "Política de privacidad", label: "Cookies" }
+    : { text: "Usamos cookies para medir visitas, sugerir passeios parecidos e melhorar os anúncios, só se você aceitar.", accept: "Aceitar", reject: "Recusar", policy: "Política de privacidade", label: "Cookies" };
 
   // p: 1 = aceptó con el texto que menciona los paseos parecidos (interes.js no hace nada con una aceptación anterior).
   function read() {
@@ -59,10 +59,12 @@
     // Mientras se reserva o se paga no se muestra: en el celular tapaba el total y el botón de continuar. Vuelve al cerrar la ventana.
     "html.gvbk-lock #gv-consent,html.gv-ps-lock #gv-consent{display:none}" +
     "#gv-consent p{margin:0 0 12px}#gv-consent a{color:var(--gv-primary,#003195);text-decoration:underline}" +
-    ".gvc-b{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}" +
-    "#gv-consent button{font:inherit;font-weight:600;padding:9px 16px;border-radius:999px;cursor:pointer;border:1px solid #c9d1e3;background:#fff;color:#1c2333}" +
+    ".gvc-b{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap}.gvc-b a{margin-right:auto;padding:10px 0}" +
+    "#gv-consent button{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:999px;cursor:pointer;border:1px solid #c9d1e3;background:#fff;color:#1c2333}" +
     "#gv-consent .gvc-yes{background:var(--gv-primary,#003195);border-color:var(--gv-primary,#003195);color:#fff}" +
-    "#gv-consent button:focus-visible{outline:3px solid #93c5ea;outline-offset:2px}";
+    "#gv-consent button:focus-visible{outline:3px solid #93c5ea;outline-offset:2px}" +
+    // Celular: bajito y por encima de la barra "Reservar" de la ficha. Antes ocupaba un tercio de la pantalla y la tapaba en la primera visita.
+    "@media(max-width:1023px){#gv-consent{left:8px;right:8px;bottom:8px;padding:10px 14px;font-size:13px;line-height:1.35}#gv-consent p{margin:0 0 4px}body:has([data-gv-sticky]) #gv-consent{bottom:calc(5.1rem + env(safe-area-inset-bottom,0px))}}";
 
   // Solo enlaces internos o https, y sin comillas (el valor sale del servidor, pero se vuelve a comprobar).
   var privOk = /^(\/(?!\/)|https:\/\/)[^\s"'<>]*$/.test(PRIV) ? PRIV : "";
@@ -76,8 +78,8 @@
     el.id = "gv-consent";
     el.setAttribute("role", "dialog");
     el.setAttribute("aria-label", T.label);
-    el.innerHTML = "<p>" + T.text + (privOk ? ' <a href="' + privOk + '">' + T.policy + "</a>" : "") + "</p>" +
-      '<div class="gvc-b"><button type="button" data-c="0">' + T.reject + '</button><button type="button" class="gvc-yes" data-c="1">' + T.accept + "</button></div>";
+    el.innerHTML = "<p>" + T.text + "</p>" +
+      '<div class="gvc-b">' + (privOk ? '<a href="' + privOk + '">' + T.policy + "</a>" : "") + '<button type="button" data-c="0">' + T.reject + '</button><button type="button" class="gvc-yes" data-c="1">' + T.accept + "</button></div>";
     el.addEventListener("click", function (e) {
       var b = e.target && e.target.closest && e.target.closest("[data-c]");
       if (!b) return;

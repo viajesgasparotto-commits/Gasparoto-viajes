@@ -213,13 +213,13 @@ ${bk.enabled ? `<div data-psheet hidden class="gv-ps" role="dialog" aria-modal="
 
   const crumbLink = (href, text) => `<a href="${esc(href)}" class="no-underline"><span class="transition duration-200 hover:text-ink">${text}</span></a><span aria-hidden="true">›</span>`;
   const catHref = cat ? cat.listing || `/paquetes/categoria/${cat.slug}/` : "";
-  const crumb = `<nav aria-label="${esc(L.crumb)}" class="flex flex-wrap items-center gap-x-2 gap-y-1 py-5 text-sm text-mute">${crumbLink("/", L.home)}${cat ? crumbLink(catHref, esc(cat.label)) : ""}${cat && extra.sub ? crumbLink(extra.sub.path || `${catHref}?sub=${encodeURIComponent(extra.sub.slug)}`, esc(extra.sub.label)) : ""}<span aria-current="page" class="text-ink">${esc(p.title)}</span></nav>`;
+  const crumb = `<div class="gvcr-w"><nav aria-label="${esc(L.crumb)}" class="gvcr flex flex-wrap items-center gap-x-2 gap-y-1 py-5 text-sm text-mute">${crumbLink("/", L.home)}${cat ? crumbLink(catHref, esc(cat.label)) : ""}${cat && extra.sub ? crumbLink(extra.sub.path || `${catHref}?sub=${encodeURIComponent(extra.sub.slug)}`, esc(extra.sub.label)) : ""}<span aria-current="page" class="text-ink">${esc(p.title)}</span></nav><span data-fx-slot></span></div>`;
 
   // Barra fija en móvil: precio + botón que lleva al formulario de reserva (data-gv-sticky).
   const barPrice = p.price
     ? `<small class="block text-xs text-mute">${esc(L.from)}</small><strong class="block truncate font-display text-xl font-semibold text-primary">${esc(p.price)}</strong>`
     : `<strong class="font-display text-base font-semibold text-primary">${esc(L.askPrice)}</strong>`;
-  const bar = `<div data-gv-sticky class="fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-ink/15 bg-white/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-md lg:hidden"><div class="mr-auto min-w-0 leading-tight">${barPrice}</div><a href="#pedir" class="tw-btn tw-btn--primary min-h-12"><span>${esc(L.formCta)}</span></a></div>`;
+  const bar = `<div data-gv-sticky class="fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-ink/15 bg-white/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-md lg:hidden"><div class="mr-auto min-w-0 leading-tight">${barPrice}</div><a href="${esc(waFor(p))}" data-gv-wa="${esc(p.title)}" data-gv-bar target="_blank" rel="noopener" class="gvbar-wa" aria-label="${esc(pick(L.lang, "Dúvidas? Fale no WhatsApp", "¿Dudas? Escribinos por WhatsApp", "Questions? Message us on WhatsApp"))}">${WA_ICON}</a><a href="#pedir" class="tw-btn tw-btn--primary min-h-12"><span>${esc(L.formCta)}</span></a></div>`;
 
   // "Otras experiencias"
   const rel = related.length
@@ -312,7 +312,7 @@ ${bk.enabled ? `<div data-psheet hidden class="gv-ps" role="dialog" aria-modal="
 <div class="tw-wrap">
 ${crumb}
 <div class="gvcols">
-<article class="min-w-0">
+<article class="gvart min-w-0">
 <header class="gvh">
 ${kindOf(p) === "paquete" ? `<p data-fx="hero" class="gvh-k">${esc(K.paquete)}${partsOf(p).length ? ` · ${esc(K.includesN(extra.parts.length || partsOf(p).length))}` : ""}</p>` : ""}
 <h1 data-fx="hero" class="gvh-t">${esc(p.title)}</h1>

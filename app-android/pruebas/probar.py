@@ -14,7 +14,7 @@ def adb(*a, bin=False):
         if not re.search(rb"device offline|no devices/emulators|device '.*' not found|error: closed", r.stderr): break
         # El simulador se desconectó (no es la app): se vuelve a enganchar y se repite.
         cortes += 1; print(f"  (se cortó el simulador, corte {cortes})", flush=True); subprocess.run(["adb", "reconnect", "offline"], capture_output=True)
-        try: subprocess.run(["adb", "wait-for-device"], timeout=60)
+        try: subprocess.run(["adb", "wait-for-device"], timeout=20)
         except subprocess.TimeoutExpired: pass
         time.sleep(3)
     else: print("EL SIMULADOR SE CAYÓ (no es la app): repetir la prueba. Fallas hasta acá:", fallas, flush=True); sys.exit(3)

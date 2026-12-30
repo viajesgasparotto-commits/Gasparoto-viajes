@@ -7,6 +7,11 @@
   // (Apple exige un permiso aparte para seguir a las personas entre apps.)
   try { localStorage.setItem("gv_consent", JSON.stringify({ v: 1, a: 0, p: 0, ts: Date.now() })); } catch (e) { /* sin lugar */ }
   document.addEventListener("touchstart", function () {}, { passive: true }); // para que :active responda al tocar
+  // Con el teclado abierto queda poco lugar: el campo que se está completando va al medio de lo que se ve, no debajo del botón de pagar.
+  document.addEventListener("focusin", function (e) {
+    var c = e.target; if (!/^(INPUT|TEXTAREA)$/.test(c.tagName) || /^(checkbox|radio|hidden|search)$/.test(c.type)) return;
+    setTimeout(function () { if (document.activeElement === c) c.scrollIntoView({ block: "center", behavior: "smooth" }); }, 420);
+  });
   function listo() {
     var v = document.querySelector('meta[name="viewport"]'); // al tocar un campo, Safari agranda la página: en la app no
     if (v && !/maximum-scale/.test(v.content)) v.content += ",maximum-scale=1";

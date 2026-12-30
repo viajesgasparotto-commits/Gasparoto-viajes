@@ -49,7 +49,7 @@ class Recorrido: XCTestCase {
 
 final class Real: Recorrido {
     func testMirar() {
-        abrir(9); foto("inicio"); ver("Os mais procurados", "portada propia con los paseos", 30); abrir(5); foto("ofrecer"); permitir()
+        abrir(9); foto("inicio"); ver("Os mais procurados", "portada propia con los paseos", 30); abrir(5); foto("ofrecer"); permitir(); esperar(2)
         for i in 1...4 { bajar(); foto("inicio-\(i)") }
         pestana("Passeios", y: 4); foto("paseos"); tocar("Tango", y: 3); foto("tango"); tocar("Tango Porteño.*", y: 8); foto("paseo"); ver("Voltar", "barra con volver")
         if buscar("Aceitar", 1) != nil { mal("aparece el aviso de cookies") }
@@ -75,7 +75,7 @@ final class Local: Recorrido {
         tocar("Reservar", y: 2, ultimo: true); ver("Data e pessoas", "se abre la reserva"); foto("reservar"); tocar(dia, ultimo: true); tocar("Continuar.*", y: 2, ultimo: true); foto("datos")
         XCUIDevice.shared.press(.home); aviso("Quer terminar a sua reserva", "recuerda la reserva por la mitad", 60, tocarlo: true); foto("vuelve"); ver("Reservar", "el recordatorio vuelve al paseo")
         tocar("Reservar", y: 2, ultimo: true); tocar(dia, ultimo: true); tocar("Continuar.*", y: 2, ultimo: true)
-        for (i, t) in ["Teste", "+5511988880000"].enumerated() { let c = campos(); p("  campos \(c.count)"); if c.count > i { tocar(c[i]); esperar(1.5); app.typeText(t); esperar(0.6) } else { mal("no están los campos") } }
+        for (i, t) in ["Teste", "+5511988880000"].enumerated() { let c = campos(); p("  campos \(c.count)"); if c.count > i { tocar(c[i]); esperar(2); app.typeText(t); esperar(0.6); foto("campo-\(i + 1)"); tocar("Dados de contato", y: 1.5) } else { mal("no están los campos") } }
         foto("teclado"); tocar(".*(pagar|garantir|reservar meu|gerar|confirmar).*", y: 5, ultimo: true); foto("pix"); tocar(".*copiar.*", y: 1); foto("pix-copiado"); ver(".*copiad.*", "copia el código Pix")
         XCUIDevice.shared.press(.home); esperar(2); web("/__pay"); aviso("Pagamento confirmado", "avisa que entró el pago con la app de fondo", 60); aviso("Amanhã: City Tour", "recuerda el paseo", 40, tocarlo: true)
         foto("mi-viaje"); ver("Paga e confirmada", "la reserva pagada está en Minha viagem")
@@ -88,7 +88,7 @@ final class Local: Recorrido {
     }
     /// Se corre con la copia de la web apagada: es lo más parecido a quedarse sin señal en el simulador.
     func testSinRed() {
-        abrir(6); foto("sin-red-portada"); ver("Os mais procurados|Los más buscados", "la portada abre sin conexión")
+        abrir(6); foto("sin-red-arranque"); ver("Os mais procurados|Los más buscados", "la portada abre sin conexión"); foto("sin-red-portada")
         tocar("Viagem|Viaje", y: 2, ultimo: true); tocar("Voucher", y: 5); foto("sin-red-voucher"); ver(".*City Tour.*", "el voucher abre sin conexión"); tocar("Voltar|Volver", y: 2)
         tocar("Passeios|Paseos", y: 3, ultimo: true); tocar("Palacio Tango.*", y: 6); foto("sin-red-paseo"); ver("Sem conexão|Sin conexión", "aviso sin conexión")
     }

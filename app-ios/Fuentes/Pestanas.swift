@@ -67,12 +67,11 @@ import UIKit
 
     override func viewDidLoad() {
         super.viewDidLoad(); view.backgroundColor = .white; delegate = self; view.tintColor = .marca; tabBar.tintColor = .marca; tabBar.unselectedItemTintColor = .gris
-        let f = UIFont(name: "GvFamiljen-SemiBold", size: 11) ?? .systemFont(ofSize: 11)
         let nativas: [UIViewController] = [Anfitrion(rootView: FavoritosVista(tabs: self)), Anfitrion(rootView: ViajeVista(tabs: self)), Anfitrion(rootView: MasVista(tabs: self, modelo: modelo))]
         viewControllers = [portada, paseos] + nativas
         let nombres = ["inicio", "paseos", "favoritos", "viaje", "mas"], iconos = ["house", "ticket", "heart", "suitcase", "ellipsis"]
         for (i, v) in viewControllers!.enumerated() {
-            v.tabBarItem = UITabBarItem(title: L(nombres[i]), image: UIImage(systemName: iconos[i]), selectedImage: UIImage(systemName: i < 4 ? iconos[i] + ".fill" : iconos[i])); v.tabBarItem.setTitleTextAttributes([.font: f], for: .normal)
+            v.tabBarItem = UITabBarItem(title: L(nombres[i]), image: UIImage(systemName: iconos[i]), selectedImage: UIImage(systemName: i < 4 ? iconos[i] + ".fill" : iconos[i])) // con la letra de iOS: una propia le corta los nombres
         }
         // La misma imagen de arranque, hasta que la portada está dibujada.
         let t = UIView(frame: view.bounds), i = UIImageView(image: UIImage(named: "Arranque")); t.backgroundColor = .white; t.autoresizingMask = [.flexibleWidth, .flexibleHeight]

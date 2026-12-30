@@ -20,6 +20,7 @@ jobs:
           set -o pipefail
           xcodebuild archive -project Gasparotto.xcodeproj -scheme Gasparotto -destination 'generic/platform=iOS' -archivePath build/Gasparotto.xcarchive CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|warning: .*\.swift|\.swift:[0-9]+:[0-9]+: (error|warning)|ARCHIVE|BUILD" | sort -u | head -60
           mkdir -p build/Payload && cp -R build/Gasparotto.xcarchive/Products/Applications/Gasparotto.app build/Payload/
+          codesign --force --sign - build/Payload/Gasparotto.app # firma vacía: la reemplaza quien la instala con su Apple ID
           cd build && zip -qry gasparotto-sin-firmar.ipa Payload && ls -la gasparotto-sin-firmar.ipa && plutil -p Payload/Gasparotto.app/Info.plist | grep -E "GV|Version|MinimumOS|DTSDK"
       - name: Dejarlo en una rama aparte (se pisa cada vez)
         env: { GH_TOKEN: "${{ github.token }}" }

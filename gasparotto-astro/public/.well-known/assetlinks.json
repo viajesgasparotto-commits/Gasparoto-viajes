@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.gasparottoviajes.app",
+      "sha256_cert_fingerprints": ["8E:15:B4:BD:E7:A2:B6:FE:D2:D9:F3:3D:35:B9:28:EE:A9:4A:E4:39:1B:62:76:69:4A:4D:0B:51:9B:E7:04:9B"]
+    }
+  }
+]

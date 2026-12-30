@@ -56,6 +56,7 @@ Astro (páginas fijas) + Cloudflare Pages Functions + D1 (base) + R2 (fotos) + T
 - **Esquema** (`schema.js`): se revisa entero solo si cambió su huella. Una columna o tabla nueva va en ese archivo y la huella cambia sola. En Workers no compartir una promesa con consultas entre pedidos.
 - **Guardar fichas**: el `PUT` acepta cambios parciales; mandar solo lo que cambia, no la fila entera del listado.
 - **Mensajes de WhatsApp**: Meta puede repetir un aviso; `guardarMensaje` devuelve 0 si ya estaba.
+- **App de Android** (rama `app-android`): abre la web a pantalla completa. `public/.well-known/assetlinks.json` lleva la huella de la firma; si se borra o cambia, a todos les aparece la barra con la dirección. Al subirla a Play Store hay que sumar la huella que da Google. La firma la guarda el dueño, nunca en el repositorio.
 - No inventar horarios, precios ni lo que incluye un producto: sale del panel o se pregunta.
 - Después de publicar, recorrer el sitemap en vivo y confirmar que todo responda 200.
 

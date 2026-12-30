@@ -61,7 +61,7 @@
     <string name="no">No</string>
     <string name="donde">Dónde estamos</string>
     <string name="avisos">Notificaciones</string>
-    <string name="avisos_txt">Recordatorios de tus paseos y bajas de precio</string>
+    <string name="avisos_txt">Recordatorios, bajas de precio y novedades</string>
     <string name="canal_reservas">Mis reservas</string>
     <string name="canal_viaje">Mi viaje</string>
     <string name="canal_precios">Bajas de precio en favoritos</string>
@@ -83,4 +83,5 @@
     <string name="av_dejada_txt">%1$s quedó por la mitad. Tocá para seguir.</string>
     <string name="av_resena">¿Qué tal estuvo %1$s?</string>
     <string name="av_resena_txt">Contalo en Google. Ayuda mucho a otros viajeros.</string>
+    <string name="canal_novedades">Novedades y ofertas</string>
 </resources>

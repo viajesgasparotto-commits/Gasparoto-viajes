@@ -47,7 +47,7 @@ jobs:
         working-directory: gasparotto-astro
         run: |
           npm ci --silent && npm run build --silent
-          nohup node --no-warnings scripts/local/servidor.mjs > /tmp/servidor.log 2>&1 &
+          ORIGEN=http://10.0.2.2:8788 nohup node --no-warnings scripts/local/servidor.mjs > /tmp/servidor.log 2>&1 &
           sleep 6; curl -sf -o /dev/null http://localhost:8788/paquetes/ && echo lista
       - name: Permitir el simulador rápido
         run: |

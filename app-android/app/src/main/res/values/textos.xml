@@ -67,7 +67,7 @@
     <string name="no">No</string>
     <string name="donde">Where we are</string>
     <string name="avisos">Notifications</string>
-    <string name="avisos_txt">Tour reminders and price drops</string>
+    <string name="avisos_txt">Reminders, price drops and news</string>
     <string name="canal_reservas">My bookings</string>
     <string name="canal_viaje">My trip</string>
     <string name="canal_precios">Price drops on saved tours</string>
@@ -89,4 +89,5 @@
     <string name="av_dejada_txt">You left %1$s halfway. Tap to continue.</string>
     <string name="av_resena">How was %1$s?</string>
     <string name="av_resena_txt">Tell others on Google. It really helps fellow travelers.</string>
+    <string name="canal_novedades">News and offers</string>
 </resources>

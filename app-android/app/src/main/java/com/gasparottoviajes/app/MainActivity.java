@@ -78,6 +78,8 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
         });
         irA(antes == null ? Sitio.INICIO : antes.getInt("seccion"), null);
         if (antes == null) entrada(getIntent());
+        Avisos.novedades(this);
+        if (antes == null) raiz.postDelayed(() -> { if (!isFinishing()) Avisos.segundaVez(this, permiso); }, 2500);
     }
 
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("seccion", actual); }
@@ -89,6 +91,7 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
 
     /** Se abrió desde un enlace, un acceso directo del ícono o una página de la app. */
     private void entrada(Intent i) {
+        int novedad = i.getIntExtra("novedad", 0); if (novedad > 0) { i.removeExtra("novedad"); Avisos.abierta(novedad); }
         Uri u = i.getData();
         if (Sitio.propia(u)) { int s = Sitio.seccion(u); if (s >= 0) irA(s, u.toString()); else DetalleActivity.abrir(this, u.toString()); return; }
         if (i.getBooleanExtra("resena", false)) { String r = Avisos.resena(this); if (r != null) Fuera.abrir(this, Uri.parse(r)); return; }

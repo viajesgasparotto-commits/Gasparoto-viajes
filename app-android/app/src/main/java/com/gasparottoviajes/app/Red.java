@@ -27,6 +27,16 @@ final class Red {
         } finally { h.disconnect(); }
     }
 
+    /** Mensaje corto a la web; si no llega, no pasa nada. */
+    static void mandar(String url, String json) {
+        HttpURLConnection h = null;
+        try {
+            h = (HttpURLConnection) new URL(url).openConnection();
+            h.setConnectTimeout(8000); h.setReadTimeout(8000); h.setRequestMethod("POST"); h.setDoOutput(true); h.setRequestProperty("Content-Type", "application/json");
+            h.getOutputStream().write(json.getBytes("UTF-8")); h.getResponseCode();
+        } catch (IOException e) { /* es solo una cuenta */ } finally { if (h != null) h.disconnect(); }
+    }
+
     /** Precio en reales que la página le informa a Google (el mismo dato que lee assets/app.js), o 0. */
     static double precio(String html) {
         String abre = "<script type=\"application/ld+json\">";

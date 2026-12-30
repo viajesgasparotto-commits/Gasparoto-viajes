@@ -46,6 +46,7 @@ def arriba(): m = re.search(r"topResumedActivity=.*? (\S+/\S+)", sh("dumpsys act
 def atras(): sh("input keyevent 4"); time.sleep(1.5)
 def cerrar(): sh(f"am force-stop {APP}")
 def abrir(y=4): cerrar(); sh(f"am start -W -n {APP}/.LauncherActivity"); time.sleep(y)
+def red(si): sh("svc wifi %s; svc data %s" % (("enable",) * 2 if si else ("disable",) * 2)); time.sleep(8 if si else 3)
 def aviso(q, que, espera=70):
     fin = time.time() + espera
     while time.time() < fin:
@@ -57,15 +58,17 @@ p("Android", sh("getprop ro.build.version.release").strip(), "|", (re.search(r"C
 time.sleep(20); nodos(); adb("logcat", "-c")
 def portugues(): sh(f"am start -W -n {APP}/.LauncherActivity"); time.sleep(3); p("  idioma:", sh(f"cmd locale set-app-locales {APP} --user 0 --locales pt-BR").strip(), sh(f"cmd locale get-app-locales {APP} --user 0").strip()); time.sleep(3)
 if sys.argv[1] == "local":
-    p("1) Compra completa con la copia local", adb("install", "-r", sys.argv[2]).strip()); adb("reverse", "tcp:8788", "tcp:8788"); portugues(); abrir(5)
-    ver("^Os mais procurados$", "portada propia con los paseos"); foto("inicio"); sh("input swipe 540 1700 540 600 250"); time.sleep(1.5); foto("inicio-abajo")
+    p("1) Compra completa con la copia local", adb("install", "-r", sys.argv[2]).strip()); portugues(); time.sleep(16); web("/__aviso?t=Oferta%20de%20ver%C3%A3o&c=/paquetes/palacio-tango/"); abrir(7)
+    foto("permiso"); tocar("^Allow$|^Permitir$", espera=8); ver("^Os mais procurados$", "portada propia con los paseos"); foto("inicio"); aviso("Oferta de ver", "llega la notificación escrita en el panel", 40)
+    sh("cmd statusbar expand-notifications"); time.sleep(2); foto("novedad"); tocar("Oferta de ver", y=6); sh("cmd statusbar collapse"); foto("novedad-abierta"); ver("Palacio Tango", "la notificación del panel abre su paseo"); atras()
+    sh("input swipe 540 1700 540 600 250"); time.sleep(1.5); foto("inicio-abajo")
     tocar("^Passeios$", y=3); foto("paseos"); tocar("^City Tour Clássico", y=4); tocar("^Recusar$", espera=6, opcional=True); ver("^Voltar$", "barra con volver"); foto("paseo")
-    tocar("^Salvar nos favoritos$"); web("/__precio?s=city-tour-classico&p=R$%20120"); foto("permiso"); tocar("^Allow$|^Permitir$", espera=6, opcional=True); foto("favorito-guardado")
+    tocar("^Salvar nos favoritos$"); web("/__precio?s=city-tour-classico&p=R$%20120"); foto("favorito-guardado")
     tocar("^Reservar$", ultimo=True, y=2); ver("Data e pessoas", "se abre la reserva"); foto("reservar")
     atras(); ver("^Voltar$", "atrás cierra la reserva y no sale del paseo")
     tocar("^Reservar$", ultimo=True, y=2); tocar(r"^(seg|ter|qua|qui|sex|sáb|dom)\b.*\d"); tocar("^Continuar", ultimo=True, y=2); foto("datos")
     sh("input keyevent 3"); aviso("Quer terminar a sua reserva", "recuerda la reserva por la mitad", 60); sh("cmd statusbar expand-notifications"); time.sleep(2); foto("aviso-reserva"); tocar("Quer terminar a sua reserva", y=5); sh("cmd statusbar collapse"); foto("vuelve")
-    if not buscar("^Reservar$", 8): sh(f"am start -W -a android.intent.action.VIEW -d http://localhost:8788/paquetes/city-tour-classico/ -n {APP}/.MainActivity"); time.sleep(4)
+    if not buscar("^Reservar$", 8): sh(f"am start -W -a android.intent.action.VIEW -d http://10.0.2.2:8788/paquetes/city-tour-classico/ -n {APP}/.MainActivity"); time.sleep(4)
     tocar("^Reservar$", ultimo=True, y=2); tocar(r"^(seg|ter|qua|qui|sex|sáb|dom)\b.*\d"); tocar("^Continuar", ultimo=True, y=2)
     campos = [x for x in nodos() if x.get("class") == "android.widget.EditText"]
     if len(campos) < 2: fallas.append("no están los campos de nombre y teléfono")
@@ -79,8 +82,8 @@ if sys.argv[1] == "local":
     tocar("^Mais$"); foto("mas"); tocar("Falar no WhatsApp", y=4); a = arriba(); p("  WhatsApp abre", a); (APP in a) and fallas.append("WhatsApp no abrió afuera")
     abrir(); ver("^Vistos há pouco$", "vistos hace poco"); foto("vistos"); tocar("^Mais$"); tocar("^Moeda$"); foto("moneda"); tocar("Peso argentino", y=3); tocar("^Passeios$", y=3); foto("pesos")
     tocar("^Início$"); tocar("Buscar tango", y=3); sh("input text tigre"); time.sleep(1.5); foto("buscar"); ver("Tigre e Delta", "encuentra al escribir")
-    p("3) Sin conexión"); adb("reverse", "--remove-all"); abrir(); foto("sin-conexion-portada"); ver("^Os mais procurados$", "la portada abre sin conexión"); tocar("^Viagem$"); tocar("^Voucher$", y=4); foto("voucher-sin-conexion"); ver("(?i)voucher de reserva", "el voucher abre sin conexión"); atras()
-    tocar("^Passeios$", y=2); tocar("^Palacio Tango", y=4); ver("Sem conexão", "aviso sin conexión"); foto("sin-conexion"); adb("reverse", "tcp:8788", "tcp:8788"); tocar("^Tentar de novo$", y=3); ver("^Reservar$", "vuelve al reintentar"); atras()
+    p("3) Sin conexión"); red(False); abrir(); foto("sin-conexion-portada"); ver("^Os mais procurados$", "la portada abre sin conexión"); tocar("^Viagem$"); tocar("^Voucher$", y=4); foto("voucher-sin-conexion"); ver("(?i)voucher de reserva", "el voucher abre sin conexión"); atras()
+    tocar("^Passeios$", y=2); tocar("^Palacio Tango", y=4); ver("Sem conexão", "aviso sin conexión"); foto("sin-conexion"); red(True); tocar("^Tentar de novo$", y=3); ver("^Reservar$", "vuelve al reintentar"); atras()
     tocar("^Mais$"); tocar("^Idioma$"); tocar("^Español$", y=5); ver("^Paseos$", "cambia a español"); foto("espanol")
 else:
     p("La web real, solo mirar", adb("install", "-r", sys.argv[2]).strip()); portugues(); abrir(9); foto("inicio"); ver("^Os mais procurados$", "portada propia con los paseos")

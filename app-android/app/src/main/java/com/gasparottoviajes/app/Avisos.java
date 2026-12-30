@@ -29,10 +29,16 @@ import androidx.work.WorkerParameters;
 import java.io.IOException;
 import java.util.Calendar;
 import java.util.concurrent.TimeUnit;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
-/** Notificaciones. Las arma el propio celular con lo que el cliente hizo en la app: no hay servidor de avisos ni se mandan promociones. */
+/**
+ * Notificaciones. Las de reservas, viaje y precios las arma el propio celular con lo que el cliente hizo en la app. Las novedades las escribe
+ * el dueño en el panel de la web: la app pregunta cada media hora (/api/app) y no manda ningún dato del celular ni de la persona.
+ */
 final class Avisos {
-    private static final String RESERVAS = "reservas", VIAJE = "viaje", PRECIOS = "precios";
+    private static final String RESERVAS = "reservas", VIAJE = "viaje", PRECIOS = "precios", NOVEDADES = "novedades";
     private static final long MIN = 60000, HORA = 60 * MIN, DIA = 24 * HORA;
     static int enPantalla; // pantallas de la app a la vista
 
@@ -44,8 +50,15 @@ final class Avisos {
         m.createNotificationChannel(new NotificationChannel(RESERVAS, c.getString(R.string.canal_reservas), NotificationManager.IMPORTANCE_HIGH));
         m.createNotificationChannel(new NotificationChannel(VIAJE, c.getString(R.string.canal_viaje), NotificationManager.IMPORTANCE_DEFAULT));
         m.createNotificationChannel(new NotificationChannel(PRECIOS, c.getString(R.string.canal_precios), NotificationManager.IMPORTANCE_DEFAULT));
+        m.createNotificationChannel(new NotificationChannel(NOVEDADES, c.getString(R.string.canal_novedades), NotificationManager.IMPORTANCE_DEFAULT));
     }
 
+    /** La segunda vez que abre la app ya sabe para qué sirve: si todavía no se le preguntó, se le pide permiso. */
+    static void segundaVez(Context c, ActivityResultLauncher<String> pedir) {
+        SharedPreferences p = c.getSharedPreferences("avisos", Context.MODE_PRIVATE); int n = p.getInt("veces", 0) + 1;
+        if (n <= 2) p.edit().putInt("veces", n).apply();
+        if (n >= 2) permiso(c, pedir);
+    }
     /** Pide permiso una sola vez y cuando tiene sentido: al pagar una reserva, guardar un favorito o poner la fecha del viaje. */
     static void permiso(Context c, ActivityResultLauncher<String> pedir) {
         SharedPreferences p = c.getSharedPreferences("avisos", Context.MODE_PRIVATE);
@@ -55,13 +68,18 @@ final class Avisos {
     }
     private static boolean puede(Context c) { return Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED; }
 
+    /** Cuenta que se tocó una novedad, para que el dueño vea en el panel cuáles funcionan. */
+    static void abierta(int novedad) { new Thread(() -> Red.mandar(BuildConfig.WEB + "/api/app", "{\"abierta\":" + novedad + "}")).start(); }
+
+    private static void mostrar(Context c, String canal, int id, String titulo, String texto, String url, int seccion) { mostrar(c, canal, id, titulo, texto, url, seccion, 0); }
     @SuppressLint("MissingPermission")
-    private static void mostrar(Context c, String canal, int id, String titulo, String texto, String url, int seccion) {
+    private static void mostrar(Context c, String canal, int id, String titulo, String texto, String url, int seccion, int novedad) {
         if (!puede(c)) return;
         canales(c);
         Intent i = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("seccion", seccion);
         if (url != null) i.setData(Uri.parse(url));
         if (seccion < 0) i.putExtra("resena", true);
+        if (novedad > 0) i.putExtra("novedad", novedad);
         PendingIntent t = PendingIntent.getActivity(c, id, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         NotificationManagerCompat.from(c).notify(id, new NotificationCompat.Builder(c, canal).setSmallIcon(R.drawable.ic_aviso).setColor(c.getColor(R.color.marca)).setContentTitle(titulo).setContentText(texto)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(texto)).setPriority(canal.equals(RESERVAS) ? NotificationCompat.PRIORITY_HIGH : NotificationCompat.PRIORITY_DEFAULT).setAutoCancel(true).setContentIntent(t).build());
@@ -103,6 +121,13 @@ final class Avisos {
         programar(c, "semana", "semana", 0, dia - 7 * DIA + 10 * HORA - ahora, false);
         programar(c, "vispera", "vispera", 0, dia - DIA + 10 * HORA - ahora, false);
     }
+    // ---- Novedades del panel
+    static void novedades(Context c) {
+        WorkManager w = WorkManager.getInstance(c); Constraints red = new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(); Data d = new Data.Builder().putString("tipo", "novedades").build();
+        w.enqueueUniquePeriodicWork("novedades", ExistingPeriodicWorkPolicy.KEEP, new PeriodicWorkRequest.Builder(Trabajo.class, 30, TimeUnit.MINUTES).setInputData(d).setConstraints(red).build());
+        programar(c, "novedades-ya", "novedades", 0, BuildConfig.APURADA ? 15000 : 3000, true); // y también al abrir la app
+    }
+
     // ---- Reserva por la mitad: un solo aviso, a las tres horas y nunca de noche; el mismo paseo no se repite en una semana
     static void dejada(Context c, String url, String titulo, String fecha) {
         if (!Sitio.propia(Uri.parse(url)) || titulo.isEmpty()) return;
@@ -139,6 +164,7 @@ final class Avisos {
                 case "semana": mostrar(c, VIAJE, 900001, c.getString(R.string.av_semana), c.getString(R.string.av_semana_txt), null, Sitio.FAVORITOS); break;
                 case "vispera": mostrar(c, VIAJE, 900002, c.getString(R.string.av_vispera), c.getString(R.string.av_vispera_txt), null, Sitio.VIAJE); break;
                 case "precios": revisarPrecios(c); break;
+                case "novedades": buscarNovedades(c); break;
                 case "dejada": {
                     SharedPreferences p = c.getSharedPreferences("avisos", Context.MODE_PRIVATE);
                     if (enPantalla > 0) break;
@@ -164,6 +190,26 @@ final class Avisos {
             }
             if (tipo.equals("resena")) { if (resena(c) != null) mostrar(c, VIAJE, id, c.getString(R.string.av_resena, r.titulo()), c.getString(R.string.av_resena_txt), null, -1); return; }
             mostrar(c, RESERVAS, id, c.getString(tipo.equals("hoy") ? R.string.av_hoy : R.string.av_manana, r.titulo()), r.conHora() ? c.getString(R.string.av_hora, r.hora()) : c.getString(R.string.av_sin_hora), null, Sitio.VIAJE);
+        }
+
+        private static void buscarNovedades(Context c) {
+            SharedPreferences p = c.getSharedPreferences("avisos", Context.MODE_PRIVATE);
+            Calendar t = Calendar.getInstance(); int h = t.get(Calendar.HOUR_OF_DAY); String hoy = t.get(Calendar.YEAR) + "-" + t.get(Calendar.DAY_OF_YEAR);
+            if ((h < 9 || h >= 21) && !BuildConfig.APURADA) return; // de noche no: queda para la mañana
+            try {
+                boolean primera = !hoy.equals(p.getString("uso", ""));
+                JSONArray l = new JSONObject(Red.leer(BuildConfig.WEB + "/api/app" + (primera ? "?hoy=1" : ""))).optJSONArray("avisos");
+                if (primera) p.edit().putString("uso", hoy).apply();
+                int visto = p.getInt("novedad", -1), ultimo = Math.max(visto, 0); String ruta = c.getString(R.string.ruta), idioma = ruta.isEmpty() ? "pt" : ruta.substring(1);
+                for (int i = 0; l != null && i < l.length(); i++) {
+                    JSONObject a = l.getJSONObject(i); int id = a.getInt("id"); ultimo = Math.max(ultimo, id);
+                    // Al instalar la app no salen las que ya estaban dando vueltas; después, cada una se muestra una sola vez.
+                    if (visto < 0 || id <= visto) continue;
+                    JSONArray x = a.getJSONArray(idioma); String camino = a.optString("camino");
+                    mostrar(c, NOVEDADES, 700000 + id, x.getString(0), x.getString(1), camino.startsWith("/") ? Sitio.url(c, camino) : null, Sitio.INICIO, id);
+                }
+                p.edit().putInt("novedad", ultimo).apply();
+            } catch (IOException | JSONException e) { /* sin red o la web no contestó: se prueba en la próxima vuelta */ }
         }
 
         private static void revisarPrecios(Context c) {

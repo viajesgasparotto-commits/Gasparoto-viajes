@@ -1,5 +1,6 @@
 /* Ficha de servicio/paquete: cabecera, galería de arriba, destacados, tarjeta de precio y ventana de reserva.
-   Usa los colores del sitio (tw.css). Sin dependencias del build de Tailwind. */
+   Usa los colores del sitio (tw.css). Sin dependencias del build de Tailwind.
+   30/12/2026: dirección nueva para quien guardó una copia a medias durante la publicación. */
 .gvh { padding: .25rem 0 1.75rem; max-width: 52rem; }
 .gvh-k { display: inline-block; margin: 0 0 .9rem; padding: .4rem .75rem; border-radius: 999px; background: var(--color-mist); color: var(--color-primary); font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; line-height: 1; }
 .gvh-t { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: clamp(2rem, 3.6vw, 3rem); line-height: 1.08; letter-spacing: -.015em; color: var(--color-ink); }

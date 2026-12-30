@@ -675,8 +675,18 @@
         });
       });
       syncOpt(); if (kidsOn) { scopeTiers(); renderAges(); }
+      // Los precios de las opciones (y de los paseos sugeridos al final) van en la misma moneda que el total: antes el total salía en pesos
+      // y las opciones en reales. Vuelven a reales si se elige Pix.
+      function paintPrices() {
+        var x = fxPay();
+        Array.prototype.forEach.call(f.querySelectorAll(".gvo-p > *, [data-after] small"), function (t) {
+          if (t.__gvO === undefined) t.__gvO = t.textContent;
+          var v = x ? t.__gvO.replace(/R\$\s?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)/g, function (m, a) { return money(Number(a.replace(/\./g, "").replace(",", ".")), "BRL"); }) : t.__gvO;
+          if (t.textContent !== v) t.textContent = v;
+        });
+      }
       function updSummary() {
-        syncVia();
+        syncVia(); paintPrices();
         var sl = f.querySelector("[data-submit-l]"), online0 = calApi && f.getAttribute("data-paymode") === "pix";
         if (sl && online0) sl.textContent = fxPay() ? X.goMp : X.goPix;
         if (!sumBox || !unit) return;

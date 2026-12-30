@@ -280,3 +280,13 @@ console.log("\nTodo OK");
   assert.equal(priceCents("A partir de R$ 99 / 2 pessoas"), 9900);
   console.log("✓ precio por cantidad con texto de más: toma el primer número");
 }
+
+// Con pesos elegidos, las opciones y el total tienen que estar en la misma moneda (30/12: el total salía en pesos y las opciones en reales).
+{
+  const { readFileSync } = await import("node:fs"), as = (await import("node:assert/strict")).default;
+  const conv = readFileSync(new URL("../public/assets/conv.js", import.meta.url), "utf8"), ficha = readFileSync(new URL("../functions/lib/pagina-ficha.js", import.meta.url), "utf8");
+  as.ok(ficha.includes('<span class="gvo-p">') && conv.includes('".gvo-p > *, [data-after] small"') && /syncVia\(\); paintPrices\(\);/.test(conv), "las opciones del formulario no cambian de moneda con el total");
+  const re = new RegExp(conv.match(/t\.__gvO\.replace\(\/(.+?)\/g, function/)[1], "g"), val = (t) => [...t.matchAll(re)].map((m) => Number(m[1].replace(/\./g, "").replace(",", ".")));
+  as.deepEqual(val("R$ 475"), [475]); as.deepEqual(val("R$ 1.250,50 por pessoa"), [1250.5]); as.deepEqual(val("AR$ 70.000".replace("AR$", "$")), []);
+  console.log("✓ opciones y total en la misma moneda");
+}

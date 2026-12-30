@@ -48,6 +48,13 @@ export const stripTags = (h = "") =>
   String(h).replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 
 // Recorta en límite de palabra, para descripciones de ~155 caracteres.
+// Como clip, pero si entran frases completas corta ahí y no deja "…" a mitad de una idea.
+export function clipFrase(s, n = 155) {
+  const t = stripTags(s);
+  if (t.length <= n) return t;
+  const fin = Math.max(...[". ", "! ", "? "].map((x) => t.lastIndexOf(x, n - 1)));
+  return fin >= 70 ? t.slice(0, fin + 1) : clip(t, n);
+}
 export function clip(s, n = 155) {
   s = stripTags(s);
   if (s.length <= n) return s;
@@ -63,6 +70,10 @@ export const pageTitle = (t) => {
   if (t.toLowerCase().includes(key) || t.length > 60 - BRAND.length - 3) return t;
   return `${t} | ${BRAND}`;
 };
+
+// Título de una nota para Google: el lugar de la marca lo usa el contenido (precio, horario, "grátis"), que es lo que hace tocar el resultado; el
+// nombre del sitio Google lo muestra arriba. La marca solo acompaña a los títulos muy cortos. El 30/12/2026, 279 notas la repetían.
+export const tituloNota = (t) => { t = String(t || "").trim(); return t.length > 32 ? t : pageTitle(t); };
 
 // Título de una ficha para Google: el lugar que ocupaba la marca (Google ya la muestra aparte) lo usa el precio, que es lo que se busca
 // ("precio palacio tango", "tango porteño price"). El monto sale del panel, así nunca queda viejo. En español e inglés va la palabra sin el
@@ -312,9 +323,11 @@ export function orgLd(env) {
   };
 }
 
+// Otros nombres del sitio: Google muestra arriba de cada resultado el nombre o, si no lo reconoce, la dirección pelada.
+const nombreCorto = (site) => { const corto = BRAND.split(/\s+/)[0], host = new URL(site).hostname; return BRAND.includes(" ") && host.startsWith(corto.toLowerCase()) ? [corto, host] : null; };
 export function websiteLd(env) {
   const site = siteUrl(env);
-  return { "@type": "WebSite", "@id": `${site}/#website`, url: site + "/", name: BRAND, inLanguage: ["pt-BR", "es", "en"], publisher: { "@id": `${site}/#organization` },
+  return { "@type": "WebSite", "@id": `${site}/#website`, url: site + "/", name: BRAND, ...(nombreCorto(site) ? { alternateName: nombreCorto(site) } : {}), inLanguage: ["pt-BR", "es", "en"], publisher: { "@id": `${site}/#organization` },
     // Caja de búsqueda del blog (habilita el buscador en los resultados de Google).
     potentialAction: { "@type": "SearchAction", target: { "@type": "EntryPoint", urlTemplate: `${site}/blog/buscar/?q={search_term_string}` }, "query-input": "required name=search_term_string" } };
 }

@@ -123,3 +123,17 @@ assert.match(h, /<meta property="og:image:alt" content="Vista de la portada del 
 console.log("✓ foto principal primero en la vista previa, sin duplicados, con su propio alt");
 
 console.log("\nSEO de paquetes y servicios: todo OK");
+
+// Notas del blog: el título no repite la marca (ese lugar lo usa el dato que hace tocar el resultado); solo acompaña a los títulos muy cortos.
+{
+  const { tituloNota, websiteLd, initBrand, clipFrase } = await import("../functions/lib/seo.js");
+  initBrand({ BRAND_NAME: "Gasparotto Viajes" });
+  assert.equal(tituloNota("Natal em Buenos Aires: ceia, volta ao hotel e o dia 25"), "Natal em Buenos Aires: ceia, volta ao hotel e o dia 25");
+  assert.ok(!/\|/.test(tituloNota("Uber, táxi ou metrô em Buenos Aires")), "un título de 33 o más va sin la marca");
+  assert.ok(/ \| /.test(tituloNota("Palermo")), "un título muy corto sí la lleva");
+  // Nombre del sitio para Google: con otros nombres posibles, así no muestra la dirección pelada.
+  const w = websiteLd({ SITE_URL: "https://gasparottoviajes.com" });
+  assert.equal(w.name, "Gasparotto Viajes"); assert.deepEqual(w.alternateName, ["Gasparotto", "gasparottoviajes.com"]);
+  // Descripciones: si entran frases completas, no se corta a mitad de una.
+  assert.equal(clipFrase("Vive em Buenos Aires desde 2006 e acompanha viajantes brasileiros todos os dias. " + "x".repeat(200), 155), "Vive em Buenos Aires desde 2006 e acompanha viajantes brasileiros todos os dias.");
+}

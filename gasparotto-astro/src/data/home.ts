@@ -1,8 +1,8 @@
 // Contenido de la portada (en portugués de Brasil: el 99% del público es brasileño). Para cambiar textos de la home se edita solo este archivo.
 export const meta = {
-  title: "Gasparotto Viajes | Tango, city tour e passeios em Buenos Aires",
+  title: "Gasparotto Viajes | Tango e passeios em Buenos Aires",
   description:
-    "Reserve shows de tango, city tour, Delta do Tigre e passeios em Buenos Aires online, com pagamento por Pix em reais e atendimento pelo WhatsApp. Agência em Buenos Aires desde 2006.",
+    "Shows de tango, city tour, Tigre e Colonia com preço em reais, Pix e atendimento em português pelo WhatsApp. Agência em Buenos Aires desde 2006.",
 };
 
 export const hero = {

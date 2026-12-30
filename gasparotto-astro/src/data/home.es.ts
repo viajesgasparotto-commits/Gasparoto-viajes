@@ -1,6 +1,6 @@
 // Portada en español (/es/). Misma estructura que home.ts (portugués). Para cambiar textos de la portada en español se edita solo este archivo.
 export const meta = {
-  title: "Gasparotto Viajes | Tango, city tour y paseos en Buenos Aires",
+  title: "Gasparotto Viajes | Tango y paseos en Buenos Aires",
   description:
     "Reservá shows de tango, city tour, Delta del Tigre y paseos en Buenos Aires online, con atención por WhatsApp. Agencia en Buenos Aires desde 2006.",
 };

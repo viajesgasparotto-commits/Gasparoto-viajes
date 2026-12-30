@@ -2,7 +2,7 @@ import { privacyPage } from "./lib/privacy.js";
 import { esc, labels, pkgSection, chipsRow, destinos, listShell, CARD_GRID, pkgCard, waLink, kindSwitch, responsiveImgs } from "./lib/html.js";
 import { injectTheme } from "./lib/brand.js";
 import { googleBlock, googlePhoto, placesData, googleLine } from "./lib/google.js";
-import { siteUrl, isProdHost, absUrl, clip, pageTitle, sanitizeHtml, ldScript, postLd, blogIndexLd, personLd, buildRobots, breadcrumbLd, orgLd, websiteLd, BRAND, LOGO, initBrand } from "./lib/seo.js";
+import { siteUrl, isProdHost, absUrl, clip, clipFrase, pageTitle, tituloNota, sanitizeHtml, ldScript, postLd, blogIndexLd, personLd, buildRobots, breadcrumbLd, orgLd, websiteLd, BRAND, LOGO, initBrand } from "./lib/seo.js";
 import { compareTable, filterBar, kindOf, partsOf } from "./lib/ficha.js";
 import { bundleItems, bundleQuote, isBundle, loadParts } from "./lib/bundle.js";
 import { SITE, legacyTarget, staticRedirect } from "./lib/site.js";
@@ -70,7 +70,7 @@ function postPage(env, shellHtml, p, related = [], cat = null, pkgs = [], catMap
   const lcp = p.image ? `<link rel="preload" as="image" href="${esc(p.image)}" fetchpriority="high">` : "";
   const meta = [lcp, `<meta property="article:published_time" content="${esc(day)}">`, mod ? `<meta property="article:modified_time" content="${esc(mod)}">` : "", cat ? `<meta property="article:section" content="${esc(cat.label)}">` : ""].join("");
   return renderPage(shellHtml, { env,
-    title: pageTitle(p.seo_title || p.title),
+    title: tituloNota(p.seo_title || p.title),
     desc,
     body,
     canonical,
@@ -276,7 +276,7 @@ async function handlePt(ctx) {
     const fotos = await rows(env, PHOTOS_SQL + " LIMIT 600");
     const t = clientesText(L.lang), canonical = siteUrl(env) + CLIENTES_PATH;
     const ld = ldScript({ "@context": "https://schema.org", ...breadcrumbLd(env, [{ name: pick(L.lang, "Início", "Inicio", "Home"), path: "/" }, { name: t.title, path: CLIENTES_PATH }]) });
-    return html(renderPage("", { env, title: pageTitle(t.title), desc: t.desc, body: clientesBody(fotos, L.lang), canonical, ld, ...(fotos.length ? {} : { robots: "noindex,follow" }) }), 200, env);
+    return html(renderPage("", { env, title: t.seo, desc: t.desc, body: clientesBody(fotos, L.lang), canonical, ld, ...(fotos.length ? {} : { robots: "noindex,follow" }) }), 200, env);
   }
   // Páginas fijas
   const fixedPage = Object.entries(SITE.pages).find(([k]) => k === path);
@@ -447,7 +447,7 @@ async function handlePt(ctx) {
         breadcrumbLd(env, [{ name: T.home, path: "/" }, { name: a.name, path }]),
       ] };
       const hl = String(a.headline || "").split(/[,.;]/)[0].trim(); // el título usa solo la primera frase del cargo (antes ponía la biografía entera: 156 caracteres)
-      return html(renderPage("", { env, title: pageTitle(hl && a.name.length + hl.length < 58 ? `${a.name} · ${hl}` : a.name), desc: clip(a.bio || a.headline || a.name, 155), body: authorBody(env, { a, posts, catMap }), canonical, image: a.avatar ? absUrl(env, a.avatar) : "", ld: ldScript(ld) }), 200, env);
+      return html(renderPage("", { env, title: pageTitle(hl && a.name.length + hl.length < 58 ? `${a.name} · ${hl}` : a.name), desc: clipFrase(a.bio || a.headline || a.name, 155), body: authorBody(env, { a, posts, catMap }), canonical, image: a.avatar ? absUrl(env, a.avatar) : "", ld: ldScript(ld) }), 200, env);
     }
     // Blog: índice y categorías
     const bc = path.match(/^\/blog\/categoria\/([^/]+)\/(?:pagina\/(\d+)\/)?$/);
@@ -476,7 +476,7 @@ async function handlePt(ctx) {
       const tabs = publicCats(cats, counts, "posts", c?.slug || "").map((x) => ({ label: x.label, path: `/blog/categoria/${x.slug}/` }));
       const T = blogText(env), lang = langOf(env), canonical = siteUrl(env) + path;
       const pageTag = page > 1 ? ` | ${T.page} ${page}` : "";
-      const title = (c ? `${c.label} | Blog` : T.title) + pageTag, desc = c?.description || (c ? pick(lang, `${c.label}: guias, roteiros e dicas práticas escritos pela equipe da ${BRAND}, agência de viagens em Buenos Aires desde 2006.`, `${c.label}: guías, itinerarios y consejos prácticos del equipo de ${BRAND}, agencia de viajes en Buenos Aires desde 2006.`, `${c.label}: guides, itineraries and practical tips from the team at ${BRAND}, a Buenos Aires travel agency since 2006.`) : T.desc);
+      const title = (c ? pick(lang, `${c.label}: guias e dicas de viagem`, `${c.label}: guías y consejos de viaje`, `${c.label}: travel guides and tips`) : T.title) + pageTag, desc = c?.description || (c ? pick(lang, `${c.label}: guias, roteiros e dicas práticas escritos pela equipe da ${BRAND}, agência de viagens em Buenos Aires desde 2006.`, `${c.label}: guías, itinerarios y consejos prácticos del equipo de ${BRAND}, agencia de viajes en Buenos Aires desde 2006.`, `${c.label}: guides, itineraries and practical tips from the team at ${BRAND}, a Buenos Aires travel agency since 2006.`) : T.desc);
       const ld = blogIndexLd(env, { url: canonical, title, desc, lang, posts: list, crumbs: [{ name: "Blog", path: "/blog/" }, ...(c ? [{ name: c.label, path: base }] : []), ...(page > 1 ? [{ name: `${T.page} ${page}`, path }] : [])] });
       return listPage(env, title, desc, path, blogIndexBody(env, { list, cat: c || null, catMap, tabs, active: base, wa: waUrl(env, "Hola, quiero consultar por sus experiencias"), page, pages, base, total }), "blog", ld);
     }

@@ -52,9 +52,9 @@ const catUrl=(kind,c)=>c.listing||(kind==='posts'?'/blog/categoria/':'/paquetes/
 const catOpts=(kind,cur)=>{const l=Object.values(CATS[kind]||{}),def=cur||(kind==='posts'&&CATS.posts?.blog?'blog':l[0]?.slug);return l.map(c=>`<option value="${esc(c.slug)}" ${c.slug===def?'selected':''}>${esc(c.label)}</option>`).join('')};
 
 /* ---------- SEO: reglas de revisión ---------- */
-const full=t=>{const k=(BR.brand||'').split(/\s+/)[0].toLowerCase();return !k||t.toLowerCase().includes(k)?t:`${t} | ${BR.brand}`};
+const full=(t,nota)=>{if(nota&&t.length>32)return t;const k=(BR.brand||'').split(/\s+/)[0].toLowerCase();return !k||t.toLowerCase().includes(k)?t:`${t} | ${BR.brand}`};
 function issues(k,r){const o=[],add=(l,m)=>o.push({l,m});
-  const t=full(r.seo_title||r.title||''),d=r.seo_description||strip(r.excerpt),body=strip(r.content);
+  const t=full(r.seo_title||r.title||'',k==='posts'),d=r.seo_description||strip(r.excerpt),body=strip(r.content);
   if(t.length>62)add('warn',`Título de Google largo (${t.length}/60): se corta`);
   if(!d)add('bad','Sin descripción para Google');else if(d.length<70)add('warn',`Descripción corta (${d.length}/70–160)`);else if(d.length>160)add('warn',`Descripción larga (${d.length}/160)`);
   if(!r.image)add('warn','Sin imagen');else if(!r.image_alt)add('warn','Imagen sin texto alternativo');
@@ -973,12 +973,12 @@ ta('m_gal','Galería de imágenes','(una foto por línea. Podés poner "direcci�
   const g=key=>($(`[data-k=${key}]`).value||'').trim(),ed=$('#ed');
   const cnt=(el,n,lo,hi)=>{el.textContent=`${n}/${hi}`;el.className='cnt '+(n===0?'bad':n<lo?'warn':n>hi?'warn':'ok')};
   // Checklist SEO en vivo: se recalcula con lo que hay escrito (sin guardar).
-  const seoRows=()=>{const t=full(g('seo_title')||g('title')||''),d=g('seo_description')||strip(g('excerpt')),words=strip(ed.innerHTML).split(' ').filter(Boolean).length,
+  const seoRows=()=>{const t=full(g('seo_title')||g('title')||'',isP),d=g('seo_description')||strip(g('excerpt')),words=strip(ed.innerHTML).split(' ').filter(Boolean).length,
     h2=ed.querySelectorAll('h2').length,
     internal=[...ed.querySelectorAll('a[href]')].filter(a=>{const h=a.getAttribute('href')||'';return h.startsWith('/')||h.includes(location.host)}).length,
     external=[...ed.querySelectorAll('a[href^="http"]')].filter(a=>!a.href.includes(location.host)).length,
     others=(DATA[k]||[]).filter(x=>x.id!==r.id),
-    tdup=!!t&&others.some(x=>full(x.seo_title||x.title||'').toLowerCase()===t.toLowerCase()),
+    tdup=!!t&&others.some(x=>full(x.seo_title||x.title||'',isP).toLowerCase()===t.toLowerCase()),
     ddup=!!d&&others.some(x=>(x.seo_description||'').trim().toLowerCase()===d.toLowerCase()),
     slug=g('slug')||slugify(g('title')||''),minW=isP?600:150;
     return [
@@ -995,7 +995,7 @@ ta('m_gal','Galería de imágenes','(una foto por línea. Podés poner "direcci�
     ];};
   const renderSeo=()=>{const el=$('#seo-live');if(!el)return;const rs=seoRows(),okN=rs.filter(x=>x[0]==='ok').length,pct=Math.round(okN*100/rs.length);
     el.innerHTML=`<div class="seo-head"><h3>Checklist SEO</h3><span class="seo-score ${pct>=80?'ok':pct>=50?'warn':'bad'}">${okN}/${rs.length}</span></div><div class="seo-meter" aria-hidden="true"><i style="width:${pct}%"></i></div><ul class="seo-list">${rs.map(([st,l,h])=>`<li class="${st}"><span class="seo-ic" aria-hidden="true">${st==='ok'?'✓':st==='warn'?'!':'✕'}</span><div><b>${esc(l)}</b><small>${esc(h)}</small></div></li>`).join('')}</ul>`;};
-  const upd=()=>{const slug=g('slug')||slugify(g('title'))||'…',t=full(g('seo_title')||g('title')||'Título'),d=g('seo_description')||strip(g('excerpt'));
+  const upd=()=>{const slug=g('slug')||slugify(g('title'))||'…',t=full(g('seo_title')||g('title')||'Título',isP),d=g('seo_description')||strip(g('excerpt'));
     $('#slugv').textContent=slug;$('#sp-u').textContent=`${(ME.site||location.origin).replace(/^https?:\/\//,'')} › ${PREFIX[k].replace(/\//g,'')} › ${slug}`;
     $('#sp-t').textContent=t.length>60?t.slice(0,58)+'…':t;$('#sp-d').textContent=d.length>160?d.slice(0,158)+'…':d||'Sin descripción: Google elegirá un fragmento al azar del contenido.';
     if($('#rt')){const w=strip(ed.innerHTML).split(' ').filter(Boolean).length;$('#rt').textContent=`~${Math.max(1,Math.ceil(w/200))} min de lectura · ${w} palabras`}

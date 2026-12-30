@@ -62,7 +62,7 @@ final class PaginaWeb extends FrameLayout {
     private final Esqueleto silueta;
     private final SwipeRefreshLayout tirar;
     private View aviso;
-    private boolean fallo, alInicio, esperaFicha;
+    private boolean fallo, alInicio, esperaFicha, guardada; // guardada: se está mostrando el voucher que quedó en el celular
     private String url;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -139,7 +139,7 @@ final class PaginaWeb extends FrameLayout {
                 case "estado": {
                     int id = j.optInt("id"); String v = j.optString("v");
                     if (id == 0 || !Reserva.estado(a, id, v)) break;
-                    if (v.equals(Reserva.PAGADA)) { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); Avisos.recordar(a, Reserva.una(a, id)); casa.pagada(this); } else Avisos.olvidar(a, id);
+                    if (v.equals(Reserva.PAGADA)) { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); Reserva r = Reserva.una(a, id); Avisos.recordar(a, r); if (Avisos.enPantalla > 0) casa.pagada(this); else Avisos.pagada(a, r); } else Avisos.olvidar(a, id);
                     break;
                 }
                 case "calendario": { Reserva r = Reserva.una(a, j.optInt("id")); if (r != null) Fuera.calendario(a, r); break; }
@@ -149,11 +149,11 @@ final class PaginaWeb extends FrameLayout {
         } catch (JSONException e) { /* mensaje que no es de app.js */ }
     }
 
-    void abrir(String u) { url = u; fallo = false; esperaFicha = alInicio && Sitio.paseo(Uri.parse(u)); if (!u.startsWith(BuildConfig.WEB + "/_app/")) mostrarSilueta(); web.loadUrl(u); }
+    void abrir(String u) { url = u; fallo = false; guardada = false; esperaFicha = alInicio && Sitio.paseo(Uri.parse(u)); if (!u.startsWith(BuildConfig.WEB + "/_app/")) mostrarSilueta(); web.loadUrl(u); }
     void recargar() { if (fallo || web.getUrl() == null) abrir(url); else web.reload(); }
     void js(String c) { web.evaluateJavascript(c, null); }
     String direccion() { return fallo || web.getUrl() == null ? url : web.getUrl(); }
-    boolean atras() { if (fallo || !web.canGoBack()) return false; web.goBack(); return true; }
+    boolean atras() { if (fallo || guardada || !web.canGoBack()) return false; web.goBack(); return true; }
     void cerrar() { removeAllViews(); web.stopLoading(); web.destroy(); }
 
     private void mostrarSilueta() { if (aviso != null) aviso.setVisibility(GONE); silueta.animate().cancel(); silueta.setAlpha(1); silueta.setVisibility(VISIBLE); }
@@ -201,7 +201,7 @@ final class PaginaWeb extends FrameLayout {
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
             if (!r.isForMainFrame()) return;
             String guardado = Reserva.voucherGuardado(a, r.getUrl());
-            if (guardado != null) { web.loadDataWithBaseURL(r.getUrl().toString(), guardado, "text/html", "utf-8", null); return; } // voucher sin conexión
+            if (guardado != null) { guardada = true; web.loadDataWithBaseURL(r.getUrl().toString(), guardado, "text/html", "utf-8", null); return; } // voucher sin conexión
             fallo = true; url = r.getUrl().toString(); mostrarAviso();
         }
         // Si Android le saca la memoria a la página, se vuelve a armar la pantalla en vez de cerrarse la app.

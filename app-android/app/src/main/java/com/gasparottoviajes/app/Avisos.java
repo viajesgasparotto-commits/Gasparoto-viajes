@@ -58,9 +58,10 @@ final class Avisos {
     /** Cuenta las veces que se abrió la app. */
     static void abrio(Context c) { SharedPreferences p = c.getSharedPreferences("avisos", Context.MODE_PRIVATE); int n = p.getInt("veces", 0); if (n < 9) p.edit().putInt("veces", n + 1).apply(); }
     /** Desde la segunda vez, y una sola vez: se explica para qué son los avisos y recién si dice que sí aparece el permiso de Android. Si dice que no, queda para cuando reserve o guarde un favorito. */
-    static void ofrecer(Activity a, ActivityResultLauncher<String> pedir) {
+    static void ofrecer(Activity a, ActivityResultLauncher<String> pedir, int vez) {
         SharedPreferences p = a.getSharedPreferences("avisos", Context.MODE_PRIVATE);
-        if (puede(a) || p.getInt("veces", 0) < 2 || p.getBoolean("ofrecido", false) || p.getBoolean("pedido", false) || !a.hasWindowFocus()) return;
+        if (puede(a) || p.getInt("veces", 0) < 2 || p.getBoolean("ofrecido", false) || p.getBoolean("pedido", false)) return;
+        if (!a.hasWindowFocus()) { if (vez < 5) a.getWindow().getDecorView().postDelayed(() -> { if (!a.isDestroyed()) ofrecer(a, pedir, vez + 1); }, 3000); return; } // hay otra cosa adelante
         p.edit().putBoolean("ofrecido", true).apply();
         new MaterialAlertDialogBuilder(a).setIcon(R.drawable.ic_aviso).setTitle(R.string.ofrecer).setMessage(R.string.ofrecer_txt).setNegativeButton(R.string.ahora_no, null).setPositiveButton(R.string.activar, (x, n) -> permiso(a, pedir)).show();
     }
@@ -86,8 +87,9 @@ final class Avisos {
         if (seccion < 0) i.putExtra("resena", true);
         if (novedad > 0) i.putExtra("novedad", novedad);
         PendingIntent t = PendingIntent.getActivity(c, id, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        // Cada una con su grupo: si Android las junta, tocar el montón abre la portada en vez de la reserva o el paseo.
         NotificationManagerCompat.from(c).notify(id, new NotificationCompat.Builder(c, canal).setSmallIcon(R.drawable.ic_aviso).setColor(c.getColor(R.color.marca)).setContentTitle(titulo).setContentText(texto)
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(texto)).setPriority(canal.equals(RESERVAS) ? NotificationCompat.PRIORITY_HIGH : NotificationCompat.PRIORITY_DEFAULT).setAutoCancel(true).setContentIntent(t).build());
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(texto)).setPriority(canal.equals(RESERVAS) ? NotificationCompat.PRIORITY_HIGH : NotificationCompat.PRIORITY_DEFAULT).setAutoCancel(true).setGroup("a" + id).setContentIntent(t).build());
     }
 
     // ---- Cuándo
@@ -113,6 +115,8 @@ final class Avisos {
         programar(c, "resena-" + r.id(), "resena", r.id(), v.getTimeInMillis() - ahora, false);
         if (r.conHora()) programar(c, "hoy-" + r.id(), "hoy", r.id(), t - 3 * HORA - ahora, false);
     }
+    /** Entró el pago y la app no está a la vista (por ejemplo, está en la app del banco). */
+    static void pagada(Context c, Reserva r) { mostrar(c, RESERVAS, r.id(), c.getString(R.string.av_pago), c.getString(R.string.av_pago_txt, r.titulo()), null, Sitio.VIAJE); }
     static void olvidar(Context c, int id) {
         WorkManager w = WorkManager.getInstance(c); w.cancelUniqueWork("manana-" + id); w.cancelUniqueWork("hoy-" + id); w.cancelUniqueWork("resena-" + id);
         for (int i = 0; i < 4; i++) w.cancelUniqueWork("pago-" + id + "-" + i);
@@ -190,7 +194,7 @@ final class Avisos {
             if (tipo.equals("pago")) {
                 if (r.estado().equals(Reserva.PAGADA)) return; // ya se había enterado en la pantalla
                 recordar(c, r);
-                if (enPantalla <= 0) mostrar(c, RESERVAS, id, c.getString(R.string.av_pago), c.getString(R.string.av_pago_txt, r.titulo()), null, Sitio.VIAJE);
+                if (enPantalla <= 0) pagada(c, r);
                 return;
             }
             if (tipo.equals("resena")) { if (resena(c) != null) mostrar(c, VIAJE, id, c.getString(R.string.av_resena, r.titulo()), c.getString(R.string.av_resena_txt), null, -1); return; }

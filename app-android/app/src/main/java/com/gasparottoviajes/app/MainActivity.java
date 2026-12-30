@@ -80,7 +80,7 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
         if (antes == null) entrada(getIntent());
         Avisos.novedades(this);
         if (antes == null) Avisos.abrio(this);
-        raiz.postDelayed(() -> { if (!isFinishing() && !isDestroyed()) Avisos.ofrecer(this, permiso); }, 2500);
+        raiz.postDelayed(() -> { if (!isFinishing() && !isDestroyed()) Avisos.ofrecer(this, permiso, 0); }, 2500);
     }
 
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("seccion", actual); }

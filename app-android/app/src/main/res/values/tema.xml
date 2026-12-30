@@ -24,6 +24,10 @@
         <item name="colorSurfaceContainerHighest">@color/fondo</item>
         <item name="colorSurfaceContainer">@color/fondo</item>
         <item name="colorSurfaceContainerLow">@color/fondo</item>
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="colorSurfaceInverse">@color/tinta</item>
+        <item name="colorOnSurfaceInverse">@color/fondo</item>
+        <item name="colorPrimaryInverse">#9CD0F5</item>
         <item name="colorOnSurface">@color/tinta</item>
         <item name="colorOnSurfaceVariant">@color/gris</item>
         <item name="android:colorBackground">@color/fondo</item>

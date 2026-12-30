@@ -76,6 +76,8 @@ moneda();
 var TX = { desde: ["a partir de", "desde", "from"], guardar: ["Salvar nos favoritos", "Guardar en favoritos", "Save to favorites"] }, FAV = {};
 function precio(x) { return x.p ? '<p class="precio">' + (x.o ? "<s>" + esc(plata(x.o)) + "</s>" : esc(T(TX.desde)) + " ") + "<b>" + esc(plata(x.p)) + "</b> " + esc(x.u) + "</p>" : ""; }
 function corazon(x) { return '<button class="corazon" data-fav="' + esc(x.s) + '" aria-label="' + esc(T(TX.guardar) + ": " + x.t) + '" aria-pressed="' + !!FAV[x.s] + '">' + I.corazon + "</button>"; }
+// Sin conexión y sin la foto guardada: queda el fondo celeste en lugar de un hueco blanco.
+addEventListener("error", function (e) { var i = e.target; if (i && i.tagName === "IMG" && i.src.slice(0, 5) !== "data:") i.src = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="; }, true);
 function img(x) { return '<img src="' + esc(x.i) + '" alt="" loading="lazy" decoding="async">'; }
 function enlace(x) { return PRE + "/paquetes/" + esc(x.s) + "/"; }
 function tarjeta(x) { return '<li class="paseo"><a href="' + enlace(x) + '"><div class="foto">' + img(x) + (x.d ? '<span class="oferta">-' + x.d + "%</span>" : "") + '</div><div class="dato"><h3>' + esc(x.t) + "</h3>" + precio(x) + "</div></a>" + corazon(x) + "</li>"; }

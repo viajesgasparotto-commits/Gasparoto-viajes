@@ -7,7 +7,7 @@ import { avisarBuscadores } from "../lib/indexnow.js";
 import { anotarError } from "../lib/errores.js";
 
 // ---------- Historial: cada cambio hecho desde el panel queda registrado con quién lo hizo ----------
-const LOG_ENT = { versiones: "copia", posts: "entrada", packages: "paquete", categories: "categoría", subcategories: "subcategoría", prices: "precio", leads: "consulta", bookings: "reserva", slots: "disponibilidad", "booking-config": "disponibilidad", users: "usuario", tasks: "actividad", favorites: "favoritos", "claude-keys": "conexión de Claude", clientes: "foto de cliente" };
+const LOG_ENT = { versiones: "copia", posts: "entrada", packages: "paquete", categories: "categoría", subcategories: "subcategoría", prices: "precio", leads: "consulta", bookings: "reserva", slots: "disponibilidad", "booking-config": "disponibilidad", users: "usuario", tasks: "actividad", favorites: "favoritos", "claude-keys": "conexión de Claude", clientes: "foto de cliente", "avisos-app": "notificación de la app" };
 const PURGE = new Set(["versiones", "posts", "packages", "categories", "subcategories", "prices", "favorites", "booking-config", "clientes", "translations"]);
 export async function onRequest(ctx) {
   const m = ctx.request.method, [res0, id0] = ctx.params.path || [];

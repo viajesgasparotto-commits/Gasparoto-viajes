@@ -32,6 +32,7 @@ Astro (páginas fijas) + Cloudflare Pages Functions + D1 (base) + R2 (fotos) + T
 - `functions/lib/datos-sitio.js`: consultas de las páginas públicas y notas relacionadas. `feeds.js`: sitemap, RSS, catálogo de Meta. `seo.js`: datos estructurados.
 - `functions/lib/api/`: API del panel y de reservas. `booking.js`: cupos. `pix.js`, `pix-manual.js`, `mpar.js`: cobros. `fx.js`: monedas.
 - `functions/lib/asistente.js`, `herramientas.js`, `ai.js`, `whatsapp.js`: Gaspi.
+- `functions/lib/api/avisos-app.js`: notificaciones de la app de Android escritas en el panel. La app pregunta en `/api/app` (público, sin datos de clientes) cada tanto; no hay envío inmediato. Cada aviso vive 48 horas.
 - `functions/lib/mcp*.js`: conector para el blog y los productos.
 - `public/assets/conv.js`: formulario, calendario y pago. `ficha.js`: fechas rápidas. `moneda.js`: conversión en el navegador (`fx.js` es otra cosa: animaciones, se genera).
 - `public/admin/admin.js`: panel. `cron/`: aviso programado de Gaspi.
@@ -56,6 +57,7 @@ Astro (páginas fijas) + Cloudflare Pages Functions + D1 (base) + R2 (fotos) + T
 - **Esquema** (`schema.js`): se revisa entero solo si cambió su huella. Una columna o tabla nueva va en ese archivo y la huella cambia sola. En Workers no compartir una promesa con consultas entre pedidos.
 - **Guardar fichas**: el `PUT` acepta cambios parciales; mandar solo lo que cambia, no la fila entera del listado.
 - **Mensajes de WhatsApp**: Meta puede repetir un aviso; `guardarMensaje` devuelve 0 si ya estaba.
+- **App de Android** (rama `app-android`): abre la web a pantalla completa. `public/.well-known/assetlinks.json` lleva la huella de la firma; si se borra o cambia, a todos les aparece la barra con la dirección. Al subirla a Play Store hay que sumar la huella que da Google. La firma la guarda el dueño, nunca en el repositorio.
 - No inventar horarios, precios ni lo que incluye un producto: sale del panel o se pregunta.
 - Después de publicar, recorrer el sitemap en vivo y confirmar que todo responda 200.
 

@@ -65,3 +65,14 @@ console.log("✓ el historial registra los cambios hechos desde el panel");
 r = await call("POST", "logout", null, admin); assert.equal(r.status, 200);
 
 console.log("\nTodo OK");
+
+// App de Android: la web tiene que reconocer su firma en /.well-known/assetlinks.json (si falta, la app muestra la barra con la dirección).
+{
+  const { readFileSync } = await import("node:fs"), as = (await import("node:assert/strict")).default, { onRequest } = await import("../functions/_middleware.js");
+  const j = JSON.parse(readFileSync(new URL("../public/.well-known/assetlinks.json", import.meta.url), "utf8"));
+  as.equal(j[0].target.package_name, "com.gasparottoviajes.app"); as.deepEqual(j[0].relation, ["delegate_permission/common.handle_all_urls"]);
+  for (const h of j[0].target.sha256_cert_fingerprints) as.match(h, /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+  const r = await onRequest({ request: new Request("https://x.test/.well-known/assetlinks.json"), env: {}, next: async () => new Response("archivo"), waitUntil() {} });
+  as.equal(await r.text(), "archivo", "la dirección tiene que llegar al archivo, sin pasar por las páginas");
+  console.log("✓ la web reconoce la app de Android");
+}

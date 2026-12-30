@@ -33,7 +33,7 @@ async function api(path,method='GET',body){
   const r=await fetch('/api/'+path,{method,headers:{'content-type':'application/json'},body:body&&JSON.stringify(body)});
   const d=await r.json().catch(()=>({}));
   if(r.status===401&&path!=='login'){login();throw 0}
-  if(!r.ok){if(path!=='login'&&d.code!=='stale')toast(esc(d.error||'Error'),'err');throw d}
+  if(!r.ok){if(path!=='login'&&d.code!=='stale'&&d.code!=='cerca')toast(esc(d.error||'Error'),'err');throw d}
   return d}
 const load=async(k,force)=>{if(force||!DATA[k])DATA[k]=await api(k);return DATA[k]};
 // Categorías: CATS[kind][slug] = fila (kind: 'posts' | 'packages'), en el orden definido en el panel
@@ -130,7 +130,7 @@ async function login(msg){
     if(!r2.ok)return fail(r2.out);
     enter(m)}}
 
-const NAV=[['Operación',[['home','Inicio','home'],['leads','Consultas','inbox'],['ia','Asistente IA','chat'],['bookings','Reservas','receipt'],['avail','Disponibilidad','calendar'],['tasks','Actividades','check']]],['Contenido',[['posts','Blog','pen'],['packages','Paquetes y servicios','box'],['translations','Traducciones','globe'],['favs','Favoritos de la portada','star'],['categories','Categorías','tag'],['prices','Precios','dollar'],['clientes','Nuestros clientes','image'],['claude','Conectar Claude','spark']]],['Crecimiento',[['stats','Medición','chart'],['heat','Mapa de calor','eye'],['seo','SEO','search']]],['Cuenta',[['profile','Mi perfil','users']]],['Equipo',[['team','Rendimiento','chart'],['actrep','Reporte de actividades','check'],['history','Historial','clock'],['users','Usuarios','users']]]];
+const NAV=[['Operación',[['home','Inicio','home'],['leads','Consultas','inbox'],['ia','Asistente IA','chat'],['bookings','Reservas','receipt'],['avisos','Notificaciones de la app','bell'],['avail','Disponibilidad','calendar'],['tasks','Actividades','check']]],['Contenido',[['posts','Blog','pen'],['packages','Paquetes y servicios','box'],['translations','Traducciones','globe'],['favs','Favoritos de la portada','star'],['categories','Categorías','tag'],['prices','Precios','dollar'],['clientes','Nuestros clientes','image'],['claude','Conectar Claude','spark']]],['Crecimiento',[['stats','Medición','chart'],['heat','Mapa de calor','eye'],['seo','SEO','search']]],['Cuenta',[['profile','Mi perfil','users']]],['Equipo',[['team','Rendimiento','chart'],['actrep','Reporte de actividades','check'],['history','Historial','clock'],['users','Usuarios','users']]]];
 const isAdmin=()=>!ME.user||ME.user.role==='admin';
 const isFotos=()=>!!(ME.user&&ME.user.role==='fotos');
 const ROLE_LBL={admin:'Administrador',editor:'Editor',fotos:'Fotos de clientes'};
@@ -138,7 +138,7 @@ const MENU_SVG='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="non
 const navBadge=k=>k==='seo'?'<span class="n" id="nb" hidden></span>':k==='bookings'?'<span class="n" id="nr" hidden></span>':k==='leads'?'<span class="n" id="nl" hidden></span>':k==='tasks'?'<span class="n" id="nt" hidden></span>':k==='ia'?'<span class="n" id="ni" hidden></span>':'';
 // Enlace directo a una nota o paquete: #posts/123 abre su formulario (lo usa el conector de Claude al terminar).
 {const m=tab.match(/^(posts|packages)\/(\d+)$/);if(m){tab=m[1];OPEN_ID=Number(m[2])}}
-const visibleNav=()=>isFotos()?[['Clientes',[['clientes','Nuestros clientes','image']]]]:NAV.filter(([sec])=>sec!=='Equipo'||isAdmin()).map(([sec,it])=>[sec,it.filter(([k])=>k!=='claude'||isAdmin())]);
+const visibleNav=()=>isFotos()?[['Clientes',[['clientes','Nuestros clientes','image']]]]:NAV.filter(([sec])=>sec!=='Equipo'||isAdmin()).map(([sec,it])=>[sec,it.filter(([k])=>!['claude','avisos'].includes(k)||isAdmin())]);
 const initials=n=>String(n||'').trim().split(/\s+/).slice(0,2).map(p=>p[0]||'').join('').toUpperCase()||'•';
 
 // Búsqueda rápida de secciones (Ctrl/⌘ + K)
@@ -194,7 +194,7 @@ function shell(skip){
   $('#cmdk-b').onclick=cmdk;
   paintBell();$('#bell').onclick=e=>{e.stopPropagation();const o=$('#bellp').hidden;$('#bellp').hidden=!o;$('#bell').setAttribute('aria-expanded',o)};
   $('#out').onclick=async()=>{await api('logout','POST');DATA={posts:null,packages:null,categories:null};login()};
-  if(!skip)({home,leads,bookings,stats,posts:list,packages:list,translations,profile,avail,categories:cats,prices,seo,users,team,history,tasks,actrep,favs,heat,claude,ia,clientes})[tab]?.();
+  if(!skip)({home,leads,bookings,stats,posts:list,packages:list,translations,profile,avail,categories:cats,prices,seo,users,team,history,tasks,actrep,favs,heat,claude,ia,clientes,avisos})[tab]?.();
   if(isFotos()){$('#cmdk-b').hidden=true;$('.bwrap').hidden=true;return}
   loadAlerts();
   refreshTaskBadge();
@@ -1612,7 +1612,7 @@ async function iaChat(id){const box=$('#ia-det');if(!box)return;let d;try{d=awai
 // La usan todos los usuarios; el rol "fotos" solo ve esta sección y solo cambia o borra lo que subió.
 async function clientes(){const v=$('#v');v.innerHTML=SK;let d;try{d=await api('clientes')}catch{return}
   const P=d.photos||[],pub=P.filter(p=>p.published).length,mine=p=>d.staff||p.created_by===d.me;
-  v.innerHTML=`<header class="pagehead"><div><h2>Nuestros clientes</h2><p class="muted">Las fotos se ven en la página <a href="/clientes/" target="_blank" rel="noopener">Nossos clientes</a> y, desde 4 fotos, también en la portada.</p></div></header>
+  v.innerHTML=`<div class="pagehead"><div><h2>Nuestros clientes</h2><p class="muted">Las fotos se ven en la página <a href="/clientes/" target="_blank" rel="noopener">Nossos clientes</a> y, desde 4 fotos, también en la portada.</p></div></div>
   <section class="card"><h3>Subir fotos</h3>
     <div class="cl-drop" id="cl-drop"><input type="file" id="cl-f" accept="image/jpeg,image/png,image/webp" multiple hidden>
       <button type="button" class="p" id="cl-pick">${ic('plus')}Elegir fotos</button><span class="muted">o arrastralas acá. Podés subir varias a la vez (JPG, PNG o WEBP).</span></div>
@@ -1650,6 +1650,36 @@ async function clientes(){const v=$('#v');v.innerHTML=SK;let d;try{d=await api('
   $$('[data-vis]',v).forEach(b=>b.onclick=async()=>{try{await api('clientes/'+b.dataset.vis,'PUT',{published:b.dataset.on==='1'});toast(b.dataset.on==='1'?'La foto se ve otra vez en el sitio':'Foto oculta: ya no se ve en el sitio');clientes()}catch{}});
   $$('[data-del]',v).forEach(b=>b.onclick=async()=>{if(!(await confirmBox('Borrar foto','La foto deja de verse en el sitio. No se puede deshacer.','Borrar',true)))return;try{await api('clientes/'+b.dataset.del,'DELETE');toast('Foto borrada');clientes()}catch{}});
 }
+/* ---------- notificaciones de la app (/api/avisos-app) ---------- */
+async function avisos(){const v=$('#v');v.innerHTML=SK;let d,pk;try{[d,pk]=await Promise.all([api('avisos-app'),load('packages')])}catch{return}
+  const L=d.largo,pub=pk.filter(p=>p.published).sort((a,b)=>a.title.localeCompare(b.title)),cats=Object.values(CATS.packages||{});
+  const cuando=s=>new Date(parseUTC(s)).toLocaleString('es-AR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const lleva=c=>!c?'La portada de la app':(pub.find(p=>`/paquetes/${p.slug}/`===c)||{}).title||(cats.find(x=>`/paquetes/categoria/${x.slug}/`===c)||{}).label||c;
+  const campo=(k,l,ph,max,area)=>`<label for="an-${k}">${l} <small class="muted" data-c="${k}">0/${max}</small></label>${area?`<textarea id="an-${k}" rows="3" maxlength="${max}" placeholder="${ph}"></textarea>`:`<input id="an-${k}" maxlength="${max}" placeholder="${ph}">`}`;
+  const TAG={programada:['Programada','warn'],saliendo:['Saliendo','ok'],terminada:['Terminada','neutral'],frenada:['Frenada','bad']};
+  v.innerHTML=`<div class="pagehead"><div><h2>Notificaciones de la app</h2><p class="muted">Les llegan a los celulares que tienen la app y aceptaron recibir avisos. ${d.celulares?`En los últimos 7 días la usaron hasta <b>${d.celulares}</b> celular${d.celulares===1?'':'es'} por día.`:'Todavía no hay celulares con la app en los últimos 7 días.'}</p></div></div>
+  <div class="an-g"><section class="card"><h3>Nueva notificación</h3>
+    ${campo('titulo','Título, en portugués','Ej: Tango Porteño com 16% de desconto',L.titulo)}
+    ${campo('texto','Mensaje, en portugués','Ej: Só nesta semana, com traslado incluído. Escolha a sua noite.',L.texto,1)}
+    <details class="an-l"><summary>Agregar en español e inglés <small class="muted">(opcional: si no, les llega en portugués)</small></summary>
+      ${campo('titulo_es','Título en español','',L.titulo)}${campo('texto_es','Mensaje en español','',L.texto,1)}${campo('titulo_en','Título en inglés','',L.titulo)}${campo('texto_en','Mensaje en inglés','',L.texto,1)}</details>
+    <label for="an-camino">Al tocarla se abre</label>
+    <select id="an-camino"><option value="">La portada de la app</option><optgroup label="Categorías">${cats.map(c=>`<option value="/paquetes/categoria/${esc(c.slug)}/">${esc(c.label)}</option>`).join('')}</optgroup><optgroup label="Paquetes y servicios">${pub.map(p=>`<option value="/paquetes/${esc(p.slug)}/">${esc(p.title)}</option>`).join('')}</optgroup></select>
+    <label for="an-desde">Cuándo <small class="muted">(vacío = ahora)</small></label><input id="an-desde" type="datetime-local">
+    <p class="muted" style="margin:4px 0 14px">Cada celular pregunta cada media hora, así que puede tardar un rato. De noche (21 a 9 h) espera a la mañana. A las ${d.horas} horas deja de salir.</p>
+    <button type="button" class="p" id="an-ok">${ic('bell')}<span>Enviar a todos</span></button></section>
+  <section class="card an-v"><h3>Así se ve en el celular</h3><div class="an-cel" aria-hidden="true"><div class="an-n"><img src="${esc(BR.logo)}" alt=""><div><small>Gasparotto · ahora</small><b id="an-pt"></b><p id="an-px"></p></div></div></div></section></div>
+  <section class="card"><h3>Enviadas y programadas</h3>${d.lista.length?`<div class="an-t"><table><thead><tr><th>Notificación</th><th>Abre</th><th>Sale</th><th>La tocaron</th><th></th></tr></thead><tbody>${d.lista.map(x=>`<tr><td><b>${esc(x.titulo)}</b><br><small class="muted">${esc(x.texto)}</small></td><td>${esc(lleva(x.camino))}</td><td>${esc(cuando(x.desde))}<br><span class="chip ${TAG[x.estado][1]}">${TAG[x.estado][0]}</span></td><td>${x.abiertas}</td><td>${x.estado==='programada'||x.estado==='saliendo'?`<button type="button" class="s d" data-fr="${x.id}">Frenar</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Todavía no mandaste ninguna.</p>'}</section>`;
+  const val=k=>$('#an-'+k).value.trim();
+  const pintar=()=>{$('#an-pt').textContent=val('titulo')||'Título de la notificación';$('#an-px').textContent=val('texto')||'Acá va el mensaje.';$$('[data-c]',v).forEach(e=>e.textContent=$('#an-'+e.dataset.c).value.length+'/'+(e.dataset.c.startsWith('titulo')?L.titulo:L.texto));$('#an-ok span').textContent=val('desde')?'Programar':'Enviar a todos';dirty=!!(val('titulo')||val('texto'))};
+  v.oninput=pintar;pintar();dirty=false;
+  $('#an-ok').onclick=async()=>{if(!val('titulo')||!val('texto'))return toast('Escribí el título y el mensaje en portugués','err');
+    const f=val('desde'),b={camino:$('#an-camino').value};['titulo','texto','titulo_es','texto_es','titulo_en','texto_en'].forEach(k=>b[k]=val(k));if(f)b.desde=new Date(f).toISOString();
+    if(!(await confirmBox(f?'Programar notificación':'Enviar notificación',`<b>${esc(b.titulo)}</b><br>${esc(b.texto)}<br><br>${f?'Sale el '+esc(new Date(f).toLocaleString('es-AR',{dateStyle:'long',timeStyle:'short'})):'Sale ahora'} a todos los que tienen la app. Abre: ${esc(lleva(b.camino))}.`,f?'Programar':'Enviar')))return;
+    const btn=$('#an-ok');btn.disabled=true;
+    try{await api('avisos-app','POST',b)}catch(e){btn.disabled=false;if(!e||e.code!=='cerca'||!(await confirmBox('Otra notificación el mismo día',esc(e.error),'Mandar igual',true)))return;try{await api('avisos-app','POST',{...b,igual:true})}catch{return}}
+    dirty=false;toast(f?'Notificación programada':'Notificación enviada: empieza a llegar en la próxima media hora');avisos()};
+  $$('[data-fr]',v).forEach(b=>b.onclick=async()=>{if(!(await confirmBox('Frenar notificación','Deja de salir para los celulares que todavía no la recibieron. A los que ya les llegó no se les borra.','Frenar',true)))return;try{await api('avisos-app/'+b.dataset.fr,'DELETE');toast('Notificación frenada');avisos()}catch{}})}
 async function favs(){const v=$('#v');v.innerHTML=SK;let d;try{d=await api('favorites')}catch{return}
   FV={all:d.packages,posts:d.posts,slots:d.home_slots,pk:d.packages.filter(p=>p.featured).map(p=>p.id),po:d.posts.filter(p=>p.featured).map(p=>p.id),q:''};dirty=false;paintFavs()}
 function paintFavs(){const v=$('#v'),by=new Map(FV.all.map(p=>[p.id,p])),sel=FV.pk.map(i=>by.get(i)).filter(Boolean),q=FV.q.toLowerCase();

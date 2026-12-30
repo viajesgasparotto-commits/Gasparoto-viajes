@@ -65,6 +65,8 @@
 @layer base {
   html { scroll-padding-top: 5.25rem; }
   @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  /* Con la letra del celular muy grande algo podía ser más ancho que la pantalla: la página se estiraba y la barra fija dejaba "Reservar" afuera. */
+  html, body { overflow-x: clip; }
   body { margin: 0; background: #fff; color: var(--color-ink); font-family: var(--font-sans); font-size: 1.0625rem; line-height: 1.65; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
   h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
   ::selection { background: var(--color-celeste); color: var(--color-night); }

@@ -124,6 +124,13 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS client_photos (
     id INTEGER PRIMARY KEY AUTOINCREMENT, image TEXT NOT NULL, caption TEXT DEFAULT '', published INTEGER NOT NULL DEFAULT 1,
     created_by INTEGER DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`,
+  // App de Android (lib/api/avisos-app.js): notificaciones escritas en el panel y cuántos celulares preguntan por día (sin datos de nadie). desde en UTC.
+  `CREATE TABLE IF NOT EXISTS app_avisos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, titulo TEXT NOT NULL, texto TEXT NOT NULL, titulo_es TEXT DEFAULT '', texto_es TEXT DEFAULT '',
+    titulo_en TEXT DEFAULT '', texto_en TEXT DEFAULT '', camino TEXT DEFAULT '', desde TEXT NOT NULL, anulado INTEGER NOT NULL DEFAULT 0,
+    abiertas INTEGER NOT NULL DEFAULT 0, by_name TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE INDEX IF NOT EXISTS app_avisos_desde ON app_avisos (desde)`,
+  `CREATE TABLE IF NOT EXISTS app_uso (dia TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0)`,
   // Sugerencias (lib/recomendar.js): cuántas veces se vio y se tocó cada una, por mes. desde: producto de la ficha (0 = portada o lista); hacia: el sugerido.
   // lugar: f ficha · d después de reservar · k paquete en la tarjeta · p "para você". Solo cantidades, nada de la persona.
   `CREATE TABLE IF NOT EXISTS reco_toques (

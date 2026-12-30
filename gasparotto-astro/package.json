@@ -56,6 +56,7 @@
     "test:mcp": "node --no-warnings scripts/test-mcp.mjs",
     "test:ia": "node --no-warnings scripts/test-ia.mjs",
     "test:ia-reservas": "node scripts/test-ia-reservas.mjs",
+    "test:avisos-app": "node --no-warnings scripts/test-avisos-app.mjs",
     "test:clientes": "node --no-warnings scripts/test-clientes.mjs",
     "test": "npm run assets && npm run lint && node scripts/test-all.mjs",
     "new-agency": "node scripts/new-agency.mjs",

@@ -1,0 +1,4 @@
+POST categories 409 {"error":"Ya existe una categoría con ese nombre"}
+POST categories 409 {"error":"Ya existe una categoría con ese nombre"}
+fx {"on":true,"cur":"USD","rates":{"BRL":1,"ARS":295,"USD":0.18},"at":1798663780343,"mp":true} city-tour-classico R$ 150, passeio-a-tigre-e-delta R$ 200, palacio-tango R$ 180, colonia-del-sacramento R$ 485, pacote-classico R$ 314, senor-tango-2x1 R$ 200, transfer-aep R$ 145, transfer-sob-consulta R$ 145
+UP

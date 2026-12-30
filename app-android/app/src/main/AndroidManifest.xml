@@ -52,7 +52,7 @@
             <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="https://gasparottoviajes.com/" />
         </activity>
         <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
-        <activity android:name="com.google.androidbrowserhelper.trusted.WebViewFallbackActivity" android:configChanges="orientation|screenSize" />
+        <activity android:name="com.google.androidbrowserhelper.trusted.WebViewFallbackActivity" android:configChanges="orientation|screenSize" android:theme="@style/SinChrome" />
 
         <!-- Le pasa a Chrome la imagen de inicio. -->
         <provider

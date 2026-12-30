@@ -6,4 +6,5 @@
     <color name="fondo">#FFFFFF</color>
     <color name="barra">#FFFFFF</color>
     <style name="Lanzador" parent="@android:style/Theme.Translucent.NoTitleBar" />
+    <style name="SinChrome" parent="@android:style/Theme.Material.Light.NoActionBar" />
 </resources>

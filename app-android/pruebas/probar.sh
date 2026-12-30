@@ -8,6 +8,7 @@ opciones() { adb shell "echo '_ --disable-fre --no-default-browser-check --no-fi
 adb root; sleep 3; adb wait-for-device
 adb shell getprop ro.build.version.release | sed 's/^/Android /' | tee $F/registro.txt
 adb shell dumpsys package com.android.chrome | grep -m1 versionName | tee -a $F/registro.txt
+adb shell settings put global hide_error_dialogs 1; sleep 45 # recién encendido va muy lento
 adb shell am set-debug-app --persistent com.android.chrome
 adb install -r "$1" | tee -a $F/registro.txt
 adb logcat -c
@@ -15,7 +16,8 @@ opciones ""; abrir; sleep 1; foto 1-inicio; sleep 30; foto 2-portada-sin-verific
 opciones "--disable-digital-asset-link-verification-for-url=https://gasparottoviajes.com"
 abrir; sleep 30; foto 3-portada
 abrir -a android.intent.action.VIEW -d https://gasparottoviajes.com/paquetes/tango-porteno/; sleep 25; foto 4-paseo
-adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell input keyevent 284; sleep 4; foto 5-icono
+adb shell input tap 684 2040; sleep 3; adb shell input tap 887 2245; sleep 6; foto 7-reservar
+adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell input swipe 540 1300 540 300 300; sleep 6; foto 5-icono
 adb shell pm disable-user --user 0 com.android.chrome; abrir; sleep 30; foto 6-sin-chrome; adb shell pm enable com.android.chrome
 adb logcat -d -s AndroidRuntime:E TWALauncherActivity:* DigitalAssetLinks:* OriginVerifier:* | tail -60 >> $F/registro.txt
 ! grep -A3 "FATAL EXCEPTION" $F/registro.txt | grep -q $APP

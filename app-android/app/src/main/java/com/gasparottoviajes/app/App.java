@@ -3,6 +3,7 @@ package com.gasparottoviajes.app;
 import android.app.Activity;
 import android.app.Application;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import androidx.core.graphics.Insets;
@@ -19,6 +20,9 @@ public class App extends Application implements Application.ActivityLifecycleCal
         if (!(a instanceof WebViewFallbackActivity)) return;
         View v = a.findViewById(android.R.id.content);
         v.setBackgroundColor(Color.WHITE);
+        // Hasta Android 14 las barras se pintan acá; desde Android 15 son transparentes y se ve el blanco de atrás.
+        a.getWindow().setStatusBarColor(Color.WHITE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) a.getWindow().setNavigationBarColor(Color.WHITE);
         WindowCompat.getInsetsController(a.getWindow(), v).setAppearanceLightStatusBars(true);
         WindowCompat.getInsetsController(a.getWindow(), v).setAppearanceLightNavigationBars(true);
         ViewCompat.setOnApplyWindowInsetsListener(v, (w, i) -> {

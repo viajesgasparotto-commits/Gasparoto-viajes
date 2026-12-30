@@ -9,7 +9,7 @@ android {
         targetSdk 36 // Lo que pide Google Play desde el 31/08/2026.
         versionCode 2 // Sube de a uno con cada versión que se entrega.
         versionName "2.0.0"
-        resourceConfigurations += ["pt", "es", "en"]
+        resourceConfigurations += ["pt", "pt-rBR", "es", "es-rUS", "en"]
         buildConfigField "String", "WEB", '"https://gasparottoviajes.com"'
         buildConfigField "boolean", "APURADA", "false" // en la versión de prueba los avisos llegan en segundos y no en días
     }

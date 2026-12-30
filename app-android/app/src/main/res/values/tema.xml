@@ -25,7 +25,6 @@
         <item name="android:windowBackground">@color/fondo</item>
         <item name="android:textColorPrimary">@color/tinta</item>
         <item name="android:fontFamily">@font/familjen_media</item>
-        <item name="fontFamily">@font/familjen_media</item>
         <item name="android:forceDarkAllowed" tools:targetApi="29" xmlns:tools="http://schemas.android.com/tools">false</item>
     </style>
     <style name="Tema.Inicio" parent="Theme.SplashScreen">

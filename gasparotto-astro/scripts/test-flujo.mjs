@@ -4,6 +4,8 @@ import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import { onRequest as pages } from "../functions/_middleware.js";
 import { onRequest as api } from "../functions/api/[[path]].js";
+// Las sugerencias prueban otro paseo en el tercer lugar una de cada tres veces (cambia cada 6 horas): acá se fija un turno sin prueba, así el resultado no depende de la hora.
+{ const ahora = Date.now, TURNO = 216e5, TANGO_A = 3; let mas = 0; while ((Math.floor(ahora() / TURNO) + mas + TANGO_A) % 3 === 0) mas++; Date.now = () => ahora() + mas * TURNO; }
 const db = new DatabaseSync(":memory:");
 const mk = (sql, args = []) => ({ bind: (...a) => mk(sql, a), run: async () => { const r = db.prepare(sql).run(...args); return { meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; }, first: async () => db.prepare(sql).get(...args) ?? null, all: async () => ({ results: db.prepare(sql).all(...args) }) });
 const env = { DB: { prepare: (s) => mk(s), batch: async (l) => { for (const x of l) await x.run(); return []; } }, SITE_URL: "https://x.test", ADMIN_PASSWORD: "clave-general-123", SITE_LANG: "pt-BR", WHATSAPP_NUMBER: "5491155551234", MP_ACCESS_TOKEN: "T", MPAR_ACCESS_TOKEN: "APP_USR-1", ASSETS: { fetch: async () => new Response("", { status: 404 }) } };

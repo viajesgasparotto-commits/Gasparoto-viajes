@@ -4,7 +4,7 @@ const { onRequest: pages } = await import(R+"functions/_middleware.js"); const {
 const { addDays, todayBA } = await import(R+"functions/lib/booking.js");
 const db=new DatabaseSync(":memory:");
 const mk=(sql,args=[])=>({bind:(...a)=>mk(sql,a),run:async()=>{const r=db.prepare(sql).run(...args);return{meta:{changes:Number(r.changes),last_row_id:Number(r.lastInsertRowid)}}},first:async()=>db.prepare(sql).get(...args)??null,all:async()=>({results:db.prepare(sql).all(...args)})});
-const O="http://localhost:8788"; let country="AR", paid=false;
+const O=process.env.ORIGEN||"http://localhost:8788"; let country="AR", paid=false;
 const env={DB:{prepare:s=>mk(s),batch:async l=>{for(const x of l)await x.run();return[]}},SITE_URL:O,ADMIN_PASSWORD:"clave-general-123",SITE_LANG:"pt-BR",WHATSAPP_NUMBER:"5491155551234",MP_ACCESS_TOKEN:"TEST-1",MPAR_ACCESS_TOKEN:"APP_USR-1",ASSETS:{fetch:async u=>{const p=new URL(u.url||u).pathname,f=R+"dist"+p+(p.endsWith("/")?"index.html":"");return fs.existsSync(f)&&fs.statSync(f).isFile()?new Response(fs.readFileSync(f),{headers:{"content-type":"text/html"}}):new Response("",{status:404})}}};
 globalThis.fetch=async(u,o)=>{u=String(u);
  if(u.includes("er-api"))return Response.json({result:"success",rates:{ARS:295,USD:0.18}});
@@ -32,6 +32,8 @@ const T={css:"text/css",js:"text/javascript",webp:"image/webp",png:"image/png",s
 http.createServer(async(q,s)=>{const u=new URL(q.url,O);try{
  if(u.pathname=="/__c"){country=u.searchParams.get("c")||country;return s.end("ok")}
  if(u.pathname=="/__pay"){db.exec("UPDATE bookings SET status='pagada', paid_at=CURRENT_TIMESTAMP WHERE status='pendiente'");return s.end("ok")}
+ if(u.pathname=="/__precio"){const x=db.prepare("SELECT id FROM packages WHERE slug=?").get(u.searchParams.get("s"));return s.end(JSON.stringify(await call("PUT","packages/"+x.id,{price:u.searchParams.get("p")})??"ok"))}
+ if(u.pathname=="/__aviso")return s.end(JSON.stringify(await call("POST","avisos-app",{titulo:u.searchParams.get("t"),texto:"Mensagem de teste",camino:u.searchParams.get("c")||"",igual:true})))
  if(u.pathname==="/admin/"){s.setHeader("content-type","text/html");return s.end(fs.readFileSync(R+"dist/admin/index.html"))}
  const f=R+"public"+u.pathname;if(/\.\w+$/.test(u.pathname)&&fs.existsSync(f)){s.setHeader("content-type",T[f.split(".").pop()]||"application/octet-stream");return s.end(fs.readFileSync(f))}
  const ch=[];for await(const c of q)ch.push(c);const h={...q.headers,"cf-ipcountry":country,"cf-connecting-ip":"10.8."+(ip++%250)+"."+(ip%200)};delete h.connection;delete h["content-length"];

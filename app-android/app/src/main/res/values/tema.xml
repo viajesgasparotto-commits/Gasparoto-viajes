@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Los colores de la web (src/styles/tw.css y wrangler.jsonc) -->
+    <color name="fondo">#FFFFFF</color>
+    <color name="marca">#0066A9</color>
+    <color name="tinta">#0C1E38</color>
+    <color name="gris">#566378</color>
+    <color name="niebla">#E8F0F7</color>
+    <color name="linea">#1A0C1E38</color>
+    <color name="corazon">#7F1D35</color>
+    <color name="whatsapp">#1A6B43</color>
+
+    <style name="Tema" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/marca</item>
+        <item name="colorOnPrimary">@color/fondo</item>
+        <item name="colorPrimaryContainer">@color/niebla</item>
+        <item name="colorOnPrimaryContainer">@color/tinta</item>
+        <item name="colorSecondary">@color/marca</item>
+        <item name="colorSecondaryContainer">@color/niebla</item>
+        <item name="colorOnSecondaryContainer">@color/marca</item>
+        <item name="colorSurface">@color/fondo</item>
+        <item name="colorOnSurface">@color/tinta</item>
+        <item name="colorOnSurfaceVariant">@color/gris</item>
+        <item name="android:colorBackground">@color/fondo</item>
+        <item name="android:windowBackground">@color/fondo</item>
+        <item name="android:textColorPrimary">@color/tinta</item>
+        <item name="android:fontFamily">@font/familjen_media</item>
+        <item name="fontFamily">@font/familjen_media</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="29" xmlns:tools="http://schemas.android.com/tools">false</item>
+    </style>
+    <style name="Tema.Inicio" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/fondo</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_frente</item>
+        <item name="postSplashScreenTheme">@style/Tema</item>
+    </style>
+    <style name="Etiqueta" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:fontFamily">@font/familjen_semi</item>
+        <item name="fontFamily">@font/familjen_semi</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="BotonBarra">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:scaleType">center</item>
+        <item name="tint">@color/tinta</item>
+    </style>
+    <style name="Indicador" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/niebla</item>
+    </style>
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Accesos al dejar apretado el ícono de la app. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="paseos" android:enabled="true" android:icon="@drawable/acceso_paseos" android:shortcutShortLabel="@string/paseos">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.gasparottoviajes.app" android:targetClass="com.gasparottoviajes.app.MainActivity">
+            <extra android:name="seccion" android:value="1" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="tango" android:enabled="true" android:icon="@drawable/acceso_tango" android:shortcutShortLabel="@string/tango">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.gasparottoviajes.app" android:targetClass="com.gasparottoviajes.app.MainActivity">
+            <extra android:name="seccion" android:value="2" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="favoritos" android:enabled="true" android:icon="@drawable/acceso_favorito" android:shortcutShortLabel="@string/favoritos">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.gasparottoviajes.app" android:targetClass="com.gasparottoviajes.app.MainActivity">
+            <extra android:name="seccion" android:value="3" />
+        </intent>
+    </shortcut>
+</shortcuts>

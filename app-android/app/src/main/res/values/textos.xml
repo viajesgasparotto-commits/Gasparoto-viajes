@@ -3,8 +3,44 @@
     <string name="app_name" translatable="false">Gasparotto Viajes</string>
     <string name="launcher_name" translatable="false">Gasparotto</string>
     <string name="asset_statements" translatable="false">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://gasparottoviajes.com\" } }]</string>
-    <color name="fondo">#FFFFFF</color>
-    <color name="barra">#FFFFFF</color>
-    <style name="Lanzador" parent="@android:style/Theme.Translucent.NoTitleBar" />
-    <style name="SinChrome" parent="@android:style/Theme.Material.Light.NoActionBar" />
+    <string name="ruta"></string>
+    <string name="inicio">Início</string>
+    <string name="paseos">Passeios</string>
+    <string name="tango">Tango</string>
+    <string name="favoritos">Favoritos</string>
+    <string name="mas">Mais</string>
+    <string name="titulo_paseos">Passeios e pacotes</string>
+    <string name="titulo_tango">Shows de tango</string>
+    <string name="buscar">Buscar passeios</string>
+    <string name="volver">Voltar</string>
+    <string name="compartir">Compartilhar</string>
+    <string name="guardar">Salvar nos favoritos</string>
+    <string name="quitar">Tirar dos favoritos</string>
+    <string name="guardado">Salvo nos favoritos</string>
+    <string name="quitado">Removido dos favoritos</string>
+    <string name="deshacer">Desfazer</string>
+    <string name="ver">Ver</string>
+    <string name="sin_favoritos">Guarde os passeios que mais gostar</string>
+    <string name="sin_favoritos_txt">Toque no coração de um passeio e ele fica aqui, para comparar e decidir com calma.</string>
+    <string name="ver_paseos">Ver passeios</string>
+    <string name="sin_red">Sem conexão</string>
+    <string name="sin_red_txt">Confira o Wi-Fi ou os dados do celular e tente de novo.</string>
+    <string name="reintentar">Tentar de novo</string>
+    <string name="whatsapp">Falar no WhatsApp</string>
+    <string name="whatsapp_txt">Tire dúvidas e monte a sua viagem</string>
+    <string name="notas">Dicas de Buenos Aires</string>
+    <string name="notas_txt">Guias em português</string>
+    <string name="traslados">Traslados</string>
+    <string name="nosotros">Quem somos</string>
+    <string name="clientes">Nossos clientes</string>
+    <string name="contacto">Contato</string>
+    <string name="idioma">Idioma</string>
+    <string name="idioma_actual">Português</string>
+    <string name="moneda">Moeda</string>
+    <string name="indicar">Indicar para um amigo</string>
+    <string name="indicar_txt">Passeios e shows de tango em Buenos Aires com a Gasparotto Viajes:</string>
+    <string name="privacidad">Política de privacidade</string>
+    <string name="version">Versão %s</string>
+    <string name="copiado">Copiado</string>
+    <string name="sin_app">Não há um aplicativo para abrir isso</string>
 </resources>

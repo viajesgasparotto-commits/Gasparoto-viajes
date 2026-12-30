@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ruta">/es</string>
+    <string name="inicio">Inicio</string>
+    <string name="paseos">Paseos</string>
+    <string name="tango">Tango</string>
+    <string name="favoritos">Favoritos</string>
+    <string name="mas">Más</string>
+    <string name="titulo_paseos">Paseos y paquetes</string>
+    <string name="titulo_tango">Shows de tango</string>
+    <string name="buscar">Buscar paseos</string>
+    <string name="volver">Volver</string>
+    <string name="compartir">Compartir</string>
+    <string name="guardar">Guardar en favoritos</string>
+    <string name="quitar">Quitar de favoritos</string>
+    <string name="guardado">Guardado en favoritos</string>
+    <string name="quitado">Quitado de favoritos</string>
+    <string name="deshacer">Deshacer</string>
+    <string name="ver">Ver</string>
+    <string name="sin_favoritos">Guardá los paseos que más te gusten</string>
+    <string name="sin_favoritos_txt">Tocá el corazón de un paseo y queda acá, para comparar y decidir tranquilo.</string>
+    <string name="ver_paseos">Ver paseos</string>
+    <string name="sin_red">Sin conexión</string>
+    <string name="sin_red_txt">Revisá el wifi o los datos del celular y probá de nuevo.</string>
+    <string name="reintentar">Probar de nuevo</string>
+    <string name="whatsapp">Hablar por WhatsApp</string>
+    <string name="whatsapp_txt">Sacate dudas y armá tu viaje</string>
+    <string name="notas">Guías de Buenos Aires</string>
+    <string name="notas_txt">Notas en portugués</string>
+    <string name="traslados">Traslados</string>
+    <string name="nosotros">Quiénes somos</string>
+    <string name="clientes">Nuestros clientes</string>
+    <string name="contacto">Contacto</string>
+    <string name="idioma">Idioma</string>
+    <string name="idioma_actual">Español</string>
+    <string name="moneda">Moneda</string>
+    <string name="indicar">Recomendar a un amigo</string>
+    <string name="indicar_txt">Paseos y shows de tango en Buenos Aires con Gasparotto Viajes:</string>
+    <string name="privacidad">Política de privacidad</string>
+    <string name="version">Versión %s</string>
+    <string name="copiado">Copiado</string>
+    <string name="sin_app">No hay una aplicación para abrir esto</string>
+</resources>

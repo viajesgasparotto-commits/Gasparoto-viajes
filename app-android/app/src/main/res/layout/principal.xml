@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/raiz" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/fondo" android:orientation="vertical">
+
+    <LinearLayout android:id="@+id/barra" android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="16dp" android:paddingEnd="4dp">
+        <LinearLayout android:id="@+id/logo" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:contentDescription="@string/app_name" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="@font/besley_negrita" android:importantForAccessibility="no" android:includeFontPadding="false" android:letterSpacing="-0.02" android:text="Gasparotto" android:textColor="@color/tinta" android:textSize="23dp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="1dp" android:fontFamily="@font/familjen_semi" android:importantForAccessibility="no" android:includeFontPadding="false" android:letterSpacing="0.32" android:text="Viajes" android:textColor="@color/marca" android:textSize="11dp" />
+        </LinearLayout>
+        <TextView android:id="@+id/titulo" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:accessibilityHeading="true" android:ellipsize="end" android:fontFamily="@font/besley_negrita" android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/tinta" android:textSize="21sp" android:visibility="gone" />
+        <ImageButton android:id="@+id/buscar" style="@style/BotonBarra" android:contentDescription="@string/buscar" android:src="@drawable/ic_buscar" />
+    </LinearLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/linea" />
+    <FrameLayout android:id="@+id/cuerpo" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+    <View android:id="@+id/raya" android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/linea" />
+
+    <com.google.android.material.bottomnavigation.BottomNavigationView android:id="@+id/nav" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/fondo"
+        android:minHeight="64dp" app:elevation="0dp" app:itemPaddingBottom="8dp" app:itemPaddingTop="8dp" app:itemActiveIndicatorStyle="@style/Indicador" app:itemIconTint="@color/nav" app:itemTextAppearanceActive="@style/Etiqueta" app:itemTextAppearanceInactive="@style/Etiqueta"
+        app:itemTextColor="@color/nav" app:labelVisibilityMode="labeled" app:menu="@menu/menu_abajo" />
+</LinearLayout>

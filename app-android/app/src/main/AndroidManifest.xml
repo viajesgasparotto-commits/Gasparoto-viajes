@@ -1,41 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- La app abre gasparottoviajes.com a pantalla completa con el Chrome del celular ("Trusted Web Activity").
-     Para que no se vea la barra con la dirección, la web tiene que publicar /.well-known/assetlinks.json con la huella de la firma. -->
+<!-- App propia alrededor de gasparottoviajes.com: menú abajo, barra arriba, favoritos y pantalla sin conexión son de Android;
+     los paseos, precios, reservas y pagos salen de la web (ver LEEME.md). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
-        android:name=".App"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:localeConfig="@xml/idiomas"
         android:supportsRtl="true"
-        android:theme="@style/Lanzador">
+        android:theme="@style/Tema">
 
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
 
         <activity
-            android:name=".LauncherActivity"
-            android:alwaysRetainTaskState="true"
+            android:name=".MainActivity"
+            android:configChanges="keyboard|keyboardHidden|screenSize|smallestScreenSize|screenLayout|orientation"
             android:exported="true"
-            android:label="@string/launcher_name">
-            <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://gasparottoviajes.com/" />
-            <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/barra" />
-            <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR_DARK" android:resource="@color/barra" />
-            <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/barra" />
-            <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR_DARK" android:resource="@color/barra" />
-            <meta-data android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE" android:resource="@drawable/splash" />
-            <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_BACKGROUND_COLOR" android:resource="@color/fondo" />
-            <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_FADE_OUT_DURATION" android:value="300" />
-            <meta-data android:name="android.support.customtabs.trusted.FILE_PROVIDER_AUTHORITY" android:value="${applicationId}.archivos" />
-            <!-- Celular sin un navegador compatible: se abre dentro de la propia app. -->
-            <meta-data android:name="android.support.customtabs.trusted.FALLBACK_STRATEGY" android:value="webview" />
-
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <!-- Con la web verificada, los enlaces a gasparottoviajes.com (por ejemplo, los que manda Gaspi) se abren en la app. -->
+            android:launchMode="singleTop"
+            android:theme="@style/Tema.Inicio"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Con la web verificada (assetlinks.json), los enlaces que manda Gaspi se abren en la app. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -43,24 +30,24 @@
                 <data android:scheme="https" android:host="gasparottoviajes.com" />
             </intent-filter>
         </activity>
+        <!-- El nombre de la versión 1: así el ícono que ya está en la pantalla del celular sigue funcionando al actualizar. -->
+        <activity-alias android:name=".LauncherActivity" android:exported="true" android:label="@string/launcher_name" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/accesos" />
+        </activity-alias>
 
-        <!-- La librería la prende y la apaga al abrir: si falta acá, la app se cierra sola. -->
         <activity
-            android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
-            android:excludeFromRecents="true"
-            android:exported="false">
-            <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="https://gasparottoviajes.com/" />
-        </activity>
-        <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
-        <activity android:name="com.google.androidbrowserhelper.trusted.WebViewFallbackActivity" android:configChanges="orientation|screenSize" android:theme="@style/SinChrome" />
-
-        <!-- Le pasa a Chrome la imagen de inicio. -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.archivos"
+            android:name=".DetalleActivity"
+            android:configChanges="keyboard|keyboardHidden|screenSize|smallestScreenSize|screenLayout|orientation"
             android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/archivos" />
-        </provider>
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Recuerda el idioma elegido en celulares anteriores a Android 13. -->
+        <service android:name="androidx.appcompat.app.AppLocalesMetadataHolderService" android:enabled="false" android:exported="false">
+            <meta-data android:name="autoStoreLocales" android:value="true" />
+        </service>
     </application>
 </manifest>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ruta">/en</string>
+    <string name="inicio">Home</string>
+    <string name="paseos">Tours</string>
+    <string name="tango">Tango</string>
+    <string name="favoritos">Saved</string>
+    <string name="mas">More</string>
+    <string name="titulo_paseos">Tours and packages</string>
+    <string name="titulo_tango">Tango shows</string>
+    <string name="buscar">Search tours</string>
+    <string name="volver">Back</string>
+    <string name="compartir">Share</string>
+    <string name="guardar">Save to favorites</string>
+    <string name="quitar">Remove from favorites</string>
+    <string name="guardado">Saved to favorites</string>
+    <string name="quitado">Removed from favorites</string>
+    <string name="deshacer">Undo</string>
+    <string name="ver">View</string>
+    <string name="sin_favoritos">Keep the tours you like</string>
+    <string name="sin_favoritos_txt">Tap the heart on a tour and it stays here, so you can compare and decide in your own time.</string>
+    <string name="ver_paseos">See tours</string>
+    <string name="sin_red">No connection</string>
+    <string name="sin_red_txt">Check your Wi-Fi or mobile data and try again.</string>
+    <string name="reintentar">Try again</string>
+    <string name="whatsapp">Chat on WhatsApp</string>
+    <string name="whatsapp_txt">Ask questions and plan your trip</string>
+    <string name="notas">Buenos Aires guides</string>
+    <string name="notas_txt">Articles in Portuguese</string>
+    <string name="traslados">Transfers</string>
+    <string name="nosotros">About us</string>
+    <string name="clientes">Our travelers</string>
+    <string name="contacto">Contact</string>
+    <string name="idioma">Language</string>
+    <string name="idioma_actual">English</string>
+    <string name="moneda">Currency</string>
+    <string name="indicar">Tell a friend</string>
+    <string name="indicar_txt">Tours and tango shows in Buenos Aires with Gasparotto Viajes:</string>
+    <string name="privacidad">Privacy policy</string>
+    <string name="version">Version %s</string>
+    <string name="copiado">Copied</string>
+    <string name="sin_app">No app can open this</string>
+</resources>

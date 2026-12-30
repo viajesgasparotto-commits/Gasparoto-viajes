@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pantalla sin conexión y favoritos vacíos. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/fondo" android:clickable="true" android:gravity="center" android:orientation="vertical" android:padding="32dp">
+    <ImageView android:id="@+id/icono" android:layout_width="88dp" android:layout_height="88dp" android:background="@drawable/circulo" android:importantForAccessibility="no" android:padding="24dp" android:tint="@color/marca" />
+    <TextView android:id="@+id/titulo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:fontFamily="@font/besley_negrita" android:gravity="center" android:textColor="@color/tinta" android:textSize="22sp" />
+    <TextView android:id="@+id/texto" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:gravity="center" android:lineSpacingMultiplier="1.15" android:maxWidth="320dp" android:textColor="@color/gris" android:textSize="16sp" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/boton" android:layout_width="wrap_content" android:layout_height="56dp" android:layout_marginTop="24dp" android:fontFamily="@font/familjen_semi" android:paddingStart="28dp" android:paddingEnd="28dp" android:textSize="16sp" xmlns:app="http://schemas.android.com/apk/res-auto" app:cornerRadius="8dp" />
+</LinearLayout>

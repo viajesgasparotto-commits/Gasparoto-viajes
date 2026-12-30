@@ -47,7 +47,10 @@ final class PaginaWeb extends FrameLayout {
         default void pagada(PaginaWeb p) {}
         /** Mensajes de las pantallas propias. */
         default void pedido(PaginaWeb p, String que, JSONObject j) {}
-        default void ventana(PaginaWeb p, boolean abierta) {}
+        /** Reserva, pago o fotos a pantalla completa. */
+        default void ventana(PaginaWeb p, boolean abierta, boolean fotos) {}
+        /** La ficha del paseo quedó armada (o hubo que dejar la página de la web). */
+        default void ficha(PaginaWeb p, boolean armada) {}
         default void lista(PaginaWeb p) {}
         default void bajada(PaginaWeb p, int y) {}
     }
@@ -59,7 +62,7 @@ final class PaginaWeb extends FrameLayout {
     private final Esqueleto silueta;
     private final SwipeRefreshLayout tirar;
     private View aviso;
-    private boolean fallo, alInicio;
+    private boolean fallo, alInicio, esperaFicha;
     private String url;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -90,6 +93,7 @@ final class PaginaWeb extends FrameLayout {
         s.setGeolocationEnabled(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setSupportZoom(false);
+        s.setTextZoom(Math.min(s.getTextZoom(), 130)); // respeta la letra grande del celular, hasta donde el diseño aguanta
         s.setUserAgentString(s.getUserAgentString() + " GasparottoApp/" + BuildConfig.VERSION_NAME);
 
         Set<String> origen = Collections.singleton(BuildConfig.WEB);
@@ -104,12 +108,15 @@ final class PaginaWeb extends FrameLayout {
     }
 
     private static String guion(Context c) {
-        if (guion == null) try (InputStream in = c.getAssets().open("app.js")) {
-            ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] t = new byte[4096]; int n;
-            while ((n = in.read(t)) > 0) b.write(t, 0, n);
-            guion = b.toString("UTF-8");
-        } catch (IOException e) { guion = ""; }
+        if (guion == null) try { guion = "window.__gvFichaCss=" + JSONObject.quote(archivo(c, "ficha.css")) + ";" + archivo(c, "app.js") + archivo(c, "ficha.js"); } catch (IOException e) { guion = ""; }
         return guion;
+    }
+    private static String archivo(Context c, String n) throws IOException {
+        try (InputStream in = c.getAssets().open(n)) {
+            ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] t = new byte[8192]; int k;
+            while ((k = in.read(t)) > 0) b.write(t, 0, k);
+            return b.toString("UTF-8");
+        }
     }
 
     private void mensaje(String d) {
@@ -117,7 +124,8 @@ final class PaginaWeb extends FrameLayout {
             JSONObject j = new JSONObject(String.valueOf(d));
             switch (j.optString("t")) {
                 case "pagina": casa.datos(this, j.optString("url"), j.optString("titulo").replaceAll("\\s+", " ").trim(), j.optString("foto"), j.optDouble("precio", 0), j.optString("wa")); break;
-                case "ventana": casa.ventana(this, j.optBoolean("v")); if (tirar != null) tirar.setEnabled(!j.optBoolean("v")); break;
+                case "ficha": casa.ficha(this, j.optBoolean("v")); if (esperaFicha) { esperaFicha = false; postDelayed(this::mostrarPagina, 60); } break;
+                case "ventana": casa.ventana(this, j.optBoolean("v"), j.optBoolean("fotos")); if (tirar != null) tirar.setEnabled(!j.optBoolean("v")); break;
                 case "copiar":
                     ((ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText(a.getString(R.string.app_name), j.optString("s")));
                     performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
@@ -141,7 +149,7 @@ final class PaginaWeb extends FrameLayout {
         } catch (JSONException e) { /* mensaje que no es de app.js */ }
     }
 
-    void abrir(String u) { url = u; fallo = false; if (!u.startsWith(BuildConfig.WEB + "/_app/")) mostrarSilueta(); web.loadUrl(u); }
+    void abrir(String u) { url = u; fallo = false; esperaFicha = alInicio && Sitio.paseo(Uri.parse(u)); if (!u.startsWith(BuildConfig.WEB + "/_app/")) mostrarSilueta(); web.loadUrl(u); }
     void recargar() { if (fallo || web.getUrl() == null) abrir(url); else web.reload(); }
     void js(String c) { web.evaluateJavascript(c, null); }
     String direccion() { return fallo || web.getUrl() == null ? url : web.getUrl(); }
@@ -188,8 +196,8 @@ final class PaginaWeb extends FrameLayout {
             return !r.isRedirect() && casa.enlace(PaginaWeb.this, u);
         }
         @Override public void onPageStarted(WebView v, String u, Bitmap icono) { fallo = false; if (!alInicio) js(guion(a)); }
-        @Override public void onPageCommitVisible(WebView v, String u) { if (fallo) return; if (!alInicio) js(guion(a)); url = u; mostrarPagina(); }
-        @Override public void onPageFinished(WebView v, String u) { if (!fallo && silueta.getVisibility() == VISIBLE) mostrarPagina(); }
+        @Override public void onPageCommitVisible(WebView v, String u) { if (fallo) return; if (!alInicio) js(guion(a)); url = u; if (!esperaFicha) mostrarPagina(); }
+        @Override public void onPageFinished(WebView v, String u) { esperaFicha = false; if (!fallo && silueta.getVisibility() == VISIBLE) mostrarPagina(); }
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
             if (!r.isForMainFrame()) return;
             String guardado = Reserva.voucherGuardado(a, r.getUrl());

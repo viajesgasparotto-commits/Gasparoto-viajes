@@ -29,8 +29,10 @@ final class Esqueleto extends View {
         float w = getWidth(), g = 16 * dp, a = w - 2 * g;
         m.setTranslate(((System.currentTimeMillis() % 1300) / 1300f * 2.4f - 1.2f) * w, 0); brillo.setLocalMatrix(m);
         if (ficha) {
-            caja(c, g, 8 * dp, a, 200 * dp, 10); caja(c, g, 232 * dp, a * .7f, 26 * dp, 6); caja(c, g, 272 * dp, a * .5f, 14 * dp, 5);
-            caja(c, g, 308 * dp, a, 190 * dp, 12); caja(c, g, 522 * dp, a, 14 * dp, 5); caja(c, g, 546 * dp, a * .9f, 14 * dp, 5); caja(c, g, 570 * dp, a * .6f, 14 * dp, 5);
+            float f = Math.min(w * .78f, 360 * dp) + 28 * dp, y = f + 28 * dp; g = 20 * dp; a = w - 2 * g; // foto de lado a lado y el texto debajo
+            c.drawRect(0, 0, w, f, p); caja(c, g, y, a * .8f, 28 * dp, 6); caja(c, g, y + 42 * dp, a * .5f, 16 * dp, 5);
+            for (int i = 0; i < 3; i++) caja(c, g, y + (78 + i * 26) * dp, a * (i == 2 ? .6f : 1), 15 * dp, 5);
+            for (int i = 0; i < 4; i++) caja(c, g + i * 102 * dp, y + 200 * dp, 92 * dp, 68 * dp, 10);
         } else {
             for (int i = 0; i < 3; i++) caja(c, g + i * 112 * dp, 18 * dp, 100 * dp, 40 * dp, 20);
             for (float y = 80 * dp; y < getHeight(); y += 300 * dp) { caja(c, g, y, a, 200 * dp, 10); caja(c, g, y + 216 * dp, a * .6f, 20 * dp, 6); caja(c, g, y + 248 * dp, a * .4f, 14 * dp, 5); }

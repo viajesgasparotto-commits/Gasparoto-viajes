@@ -37,6 +37,7 @@
         <item name="fontFamily">@font/familjen_semi</item>
         <item name="android:textSize">12sp</item>
     </style>
+    <style name="BotonFlotante" parent="BotonBarra"><item name="android:background">@drawable/boton_flotante</item></style>
     <style name="BotonBarra">
         <item name="android:layout_width">48dp</item>
         <item name="android:layout_height">48dp</item>

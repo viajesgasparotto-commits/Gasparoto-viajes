@@ -72,8 +72,8 @@
     var h = document.querySelector("main h1") || document.querySelector("h1"), i = document.querySelector('meta[property="og:image"]'), w = document.querySelector('a[href*="wa.me/"]');
     send({ t: "pagina", url: location.href, titulo: h ? h.textContent.trim() : document.title, foto: i ? i.content : "", precio: precio(), wa: w ? w.href.split("?")[0] : "" });
     var last = null;
-    function lock() { var c = document.documentElement.classList, v = c.contains("gvbk-lock") || c.contains("gv-ps-lock"); if (v !== last) { last = v; send({ t: "ventana", v: v }); } }
-    new MutationObserver(lock).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] }); lock();
+    function lock() { var c = document.documentElement.classList, f = document.body.classList.contains("gvl-lock"), v = c.contains("gvbk-lock") || c.contains("gv-ps-lock") || f, k = v + "" + f; if (k !== last) { last = k; send({ t: "ventana", v: v, fotos: f }); } }
+    [document.documentElement, document.body].forEach(function (x) { new MutationObserver(lock).observe(x, { attributes: true, attributeFilter: ["class"] }); }); lock();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready); else ready();
 })();

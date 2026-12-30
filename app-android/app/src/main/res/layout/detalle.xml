@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/raiz" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/fondo" android:orientation="vertical">
-
-    <LinearLayout android:id="@+id/barra" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="4dp" android:paddingEnd="4dp">
-        <ImageButton android:id="@+id/volver" style="@style/BotonBarra" android:contentDescription="@string/volver" android:src="@drawable/ic_volver" />
-        <TextView android:id="@+id/titulo" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:layout_weight="1" android:alpha="0" android:ellipsize="end" android:fontFamily="@font/familjen_semi" android:maxLines="1" android:textColor="@color/tinta" android:textSize="17sp" />
-        <ImageButton android:id="@+id/favorito" style="@style/BotonBarra" android:contentDescription="@string/guardar" android:src="@drawable/ic_favorito" android:visibility="gone" />
-        <ImageButton android:id="@+id/compartir" style="@style/BotonBarra" android:contentDescription="@string/compartir" android:src="@drawable/ic_compartir" />
+<!-- En un paseo la foto llega hasta arriba y los botones flotan encima; al bajar, la barra se pone blanca con el nombre. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/raiz" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/fondo">
+    <FrameLayout android:id="@+id/cuerpo" android:layout_width="match_parent" android:layout_height="match_parent" />
+    <LinearLayout android:id="@+id/techo" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <LinearLayout android:id="@+id/barra" android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="8dp" android:paddingEnd="8dp">
+            <ImageButton android:id="@+id/volver" style="@style/BotonFlotante" android:contentDescription="@string/volver" android:src="@drawable/ic_volver" />
+            <TextView android:id="@+id/titulo" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:layout_weight="1" android:alpha="0" android:ellipsize="end" android:fontFamily="@font/familjen_semi" android:maxLines="1" android:textColor="@color/tinta" android:textSize="17sp" />
+            <ImageButton android:id="@+id/favorito" style="@style/BotonFlotante" android:contentDescription="@string/guardar" android:src="@drawable/ic_favorito" android:visibility="gone" />
+            <ImageButton android:id="@+id/compartir" style="@style/BotonFlotante" android:contentDescription="@string/compartir" android:src="@drawable/ic_compartir" />
+        </LinearLayout>
+        <View android:id="@+id/raya" android:layout_width="match_parent" android:layout_height="1dp" android:alpha="0" android:background="@color/linea" />
     </LinearLayout>
-    <View android:id="@+id/raya" android:layout_width="match_parent" android:layout_height="1dp" android:alpha="0" android:background="@color/linea" />
-    <FrameLayout android:id="@+id/cuerpo" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
-</LinearLayout>
+</FrameLayout>

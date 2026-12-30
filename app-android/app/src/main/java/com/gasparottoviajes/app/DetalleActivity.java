@@ -2,6 +2,7 @@ package com.gasparottoviajes.app;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -14,6 +15,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.WindowCompat;
 import com.google.android.material.snackbar.Snackbar;
 
 /** Un paseo, una nota o cualquier otra página: entra desde la derecha, con volver, favorito y compartir. */
@@ -23,7 +25,10 @@ public class DetalleActivity extends AppCompatActivity implements PaginaWeb.Casa
     private static long ultima;
 
     private PaginaWeb pagina;
-    private View barra, raya;
+    private View techo, raya;
+    private FrameLayout cuerpo;
+    private int alto, abajo; // lo que ocupan la hora y los botones del celular
+    private boolean sobre, ventana, fotos; // la foto va por detrás de la barra; hay una ventana abierta; son las fotos
     private TextView titulo;
     private ImageButton corazon;
     private String url, foto = "";
@@ -46,10 +51,10 @@ public class DetalleActivity extends AppCompatActivity implements PaginaWeb.Casa
         setContentView(R.layout.detalle);
         dp = getResources().getDisplayMetrics().density;
         url = getIntent().getStringExtra("url");
-        barra = findViewById(R.id.barra); raya = findViewById(R.id.raya); titulo = findViewById(R.id.titulo); corazon = findViewById(R.id.favorito);
-        FrameLayout cuerpo = findViewById(R.id.cuerpo);
-        View raiz = findViewById(R.id.raiz);
-        Pantalla.bordes(raiz, (arriba, abajo, teclado) -> { raiz.setPadding(raiz.getPaddingLeft(), arriba, raiz.getPaddingRight(), raiz.getPaddingBottom()); cuerpo.setPadding(0, 0, 0, abajo); });
+        techo = findViewById(R.id.techo); raya = findViewById(R.id.raya); titulo = findViewById(R.id.titulo); corazon = findViewById(R.id.favorito);
+        cuerpo = findViewById(R.id.cuerpo);
+        sobre = Sitio.paseo(Uri.parse(url));
+        Pantalla.bordes(findViewById(R.id.raiz), (arriba, ab, teclado) -> { alto = arriba; abajo = ab; acomodar(); });
         pagina = new PaginaWeb(this, this, true, false);
         cuerpo.addView(pagina, new FrameLayout.LayoutParams(-1, -1));
         findViewById(R.id.volver).setOnClickListener(v -> finish());
@@ -59,6 +64,7 @@ public class DetalleActivity extends AppCompatActivity implements PaginaWeb.Casa
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() { if (!pagina.atras()) finish(); } // primero cierra la ventana de reserva o la foto grande
         });
+        acomodar();
         pagina.abrir(url);
     }
 
@@ -110,11 +116,25 @@ public class DetalleActivity extends AppCompatActivity implements PaginaWeb.Casa
         return true;
     }
     @Override public void pagada(PaginaWeb p) { Avisos.permiso(this, permiso); }
-    @Override public void datos(PaginaWeb p, String u, String t, String f, double pr, String w) { url = u; foto = f; precio = pr; titulo.setText(t); pintar(); }
-    @Override public void ventana(PaginaWeb p, boolean abierta) { barra.setVisibility(abierta ? View.GONE : View.VISIBLE); raya.setVisibility(barra.getVisibility()); }
-    @Override public void bajada(PaginaWeb p, int y) {
-        // El nombre pasa a la barra cuando el título de la página ya no se ve.
-        float desde = (Sitio.paseo(Uri.parse(url)) ? 260 : 130) * dp, x = Math.max(0, Math.min(1, (y - desde) / (40 * dp)));
-        titulo.setAlpha(x); raya.setAlpha(Math.min(1, y / (24 * dp)));
+    @Override public void datos(PaginaWeb p, String u, String t, String f, double pr, String w) { url = u; foto = f; precio = pr; acomodar(); titulo.setText(t); pintar(); }
+    @Override public void ventana(PaginaWeb p, boolean abierta, boolean f) { ventana = abierta; fotos = f; acomodar(); }
+    @Override public void ficha(PaginaWeb p, boolean armada) { sobre = armada; acomodar(); }
+    @Override public void bajada(PaginaWeb p, int y) { pintarBarra(y); }
+
+    private void acomodar() {
+        techo.setPadding(0, alto, 0, 0); techo.setVisibility(ventana ? View.GONE : View.VISIBLE);
+        cuerpo.setBackgroundColor(fotos ? Color.BLACK : Color.WHITE);
+        cuerpo.setPadding(0, ventana ? alto : sobre ? 0 : alto + (int) (56 * dp), 0, abajo);
+        pagina.js("window.gvArriba&&gvArriba(" + Math.round(alto / dp) + ")");
+        pintarBarra(pagina.web.getScrollY());
+    }
+    private static float entre(float v) { return Math.max(0, Math.min(1, v)); }
+    private void pintarBarra(int y) {
+        // Sobre la foto los botones flotan en círculos blancos; al bajar, la barra se vuelve blanca y aparece el nombre.
+        float foto = Math.min(getResources().getDisplayMetrics().widthPixels * .78f, 360 * dp), a = sobre ? entre((y - foto + 90 * dp) / (60 * dp)) : 1;
+        techo.setBackgroundColor(Color.argb(Math.round(a * 255), 255, 255, 255));
+        for (int id : new int[]{R.id.volver, R.id.favorito, R.id.compartir}) findViewById(id).getBackground().mutate().setAlpha(Math.round(255 * (1 - a)));
+        titulo.setAlpha(entre((y - (sobre ? foto + 40 * dp : 130 * dp)) / (40 * dp))); raya.setAlpha(sobre ? a : entre(y / (24 * dp)));
+        WindowCompat.getInsetsController(getWindow(), techo).setAppearanceLightStatusBars(ventana ? !fotos : a > .5f);
     }
 }

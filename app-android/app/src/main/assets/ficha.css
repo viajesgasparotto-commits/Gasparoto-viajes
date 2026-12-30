@@ -1,0 +1,72 @@
+/* Ficha de un paseo dentro de la app. Se arma con los datos de la página de la web (ficha.js); la reserva y el pago son los de siempre. */
+html.fa{overflow-x:clip;--arriba:0px;--marca:#0066a9;--tinta:#0c1e38;--noche:#071a33;--gris:#566378;--niebla:#e8f0f7;--linea:rgba(12,30,56,.12);--oferta:#7f1d35;--ok:#1a6b43}
+html.fa body{overflow-x:clip;background:#fff}
+html.fa .tw-page{visibility:hidden}html.fa.fa-lista .tw-page{display:none}html.fa [data-gv-sticky]{display:none!important}
+#fa{color:var(--tinta);font:500 16.5px/1.5 "Familjen Grotesk",system-ui,sans-serif;padding-bottom:104px;overflow-wrap:break-word}
+#fa *{box-sizing:border-box}#fa a{color:inherit;text-decoration:none}#fa button{font:inherit;color:inherit;border:0;background:none;padding:0;text-align:left}
+#fa h1,#fa h2,#fa h3,#fa p,#fa ul,#fa dl,#fa dd{margin:0;padding:0}#fa ul{list-style:none}#fa svg{flex:none;display:block}
+
+/* Fotos de lado a lado, por detrás de la hora */
+.fa-fotos{position:relative;background:var(--niebla)}
+.fa-fotos ul{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;height:calc(var(--arriba) + min(78vw,360px))}
+.fa-fotos ul::-webkit-scrollbar{display:none}.fa-fotos li{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;height:100%;position:relative}
+#fa .fa-fotos button{display:block;width:100%;height:100%}.fa-fotos img,.fa-fotos video{width:100%;height:100%;object-fit:cover;display:block;background:var(--niebla)}
+.fa-fotos:before{content:"";position:absolute;z-index:1;inset:0 0 auto;height:calc(var(--arriba) + 64px);background:linear-gradient(rgba(7,26,51,.5),rgba(7,26,51,0));pointer-events:none}
+.fa-fotos span{position:absolute;right:16px;bottom:16px;padding:6px 11px;border-radius:6px;background:rgba(7,26,51,.76);color:#fff;font-weight:600;font-size:14px;line-height:1.2;pointer-events:none}
+.fa-fotos i{position:absolute;inset:0;margin:auto;width:64px;height:64px;border-radius:50%;background:rgba(7,26,51,.7);display:grid;place-items:center;color:#fff}
+
+.fa-b{padding:26px 20px 0}.fa-b+.fa-b:before{content:"";display:block;height:1px;background:var(--linea);margin-bottom:26px}
+#fa h1{font:700 28px/1.14 Besley,serif;letter-spacing:-.015em;text-wrap:balance}
+#fa h2{font:700 20px/1.25 Besley,serif;letter-spacing:-.01em;margin-bottom:14px}
+.fa-nota{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:10px;color:var(--gris)}.fa-nota b{color:var(--tinta);font-weight:700}.fa-nota i{color:#b86e00;font-style:normal}
+.fa-lead{margin-top:14px!important;color:#33425a}
+.fa-mejor{display:flex;gap:12px;align-items:center;margin-top:18px;padding:13px 16px;border-radius:10px;background:#e9f3ee;color:#124d30}.fa-mejor b{display:block;font-weight:700;line-height:1.25}.fa-mejor small{font-size:14.5px}
+
+/* Días: las mismas fechas con lugar que muestra la web */
+#fa .gv-qd{margin:0}#fa .gv-qd p{font:700 20px/1.25 Besley,serif;margin:0 0 14px}
+#fa .gv-qd>div{display:flex;gap:10px;overflow-x:auto;margin:0 -20px;padding:2px 20px;scrollbar-width:none}#fa .gv-qd>div::-webkit-scrollbar{display:none}
+#fa .gv-qd button{flex:0 0 auto;min-width:92px;min-height:68px;padding:8px 14px;border:1.5px solid var(--linea);border-radius:10px;text-align:center;display:grid;justify-items:center;align-content:center}
+#fa .gv-qd button b{font:700 17px/1.2 "Familjen Grotesk",sans-serif}#fa .gv-qd button small{color:var(--gris);font-size:14.5px}
+#fa .gv-qd button[aria-pressed=true]{background:var(--marca);border-color:var(--marca);color:#fff}#fa .gv-qd button[aria-pressed=true] small{color:#fff}
+#fa .gv-qd>a{display:flex;align-items:center;min-height:48px;margin-top:6px;color:var(--marca);font-weight:600;font-size:16.5px;text-decoration:none}
+
+.fa-op{display:grid;gap:12px}.fa-op li{border:1.5px solid var(--linea);border-radius:12px;overflow:hidden}
+#fa .fa-op button{display:block;width:100%;padding:16px}.fa-op h3{font:700 18px/1.25 "Familjen Grotesk",sans-serif}#fa .fa-op p{margin-top:4px;color:var(--gris);font-size:15.5px;line-height:1.4}
+.fa-op div{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:12px}.fa-op div span:first-child{color:var(--gris);font-size:14.5px;line-height:1.3}
+.fa-op s{display:block}.fa-op b,.fa-op s{white-space:nowrap}.fa-op b{color:var(--tinta);font:700 21px/1.15 "Familjen Grotesk",sans-serif}.fa-op em{flex:none;font-style:normal;font-weight:600;color:var(--marca);padding:9px 16px;border-radius:8px;background:var(--niebla)}
+#fa .fa-pack{display:flex;align-items:center;gap:14px;margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--niebla)}.fa-pack div{flex:1;min-width:0}.fa-pack span{color:var(--ok);font-weight:700;font-size:15px}.fa-pack b{display:block;font-weight:700;line-height:1.3}.fa-pack small{display:block;color:var(--gris);font-size:14.5px;line-height:1.35;margin-top:2px}
+
+.fa-datos{display:grid;grid-template-columns:1fr 1fr;gap:18px 20px}.fa-datos div{min-width:0}.fa-datos dt{color:var(--gris);font-size:14.5px;line-height:1.3}#fa .fa-datos dt svg{display:none}#fa .fa-datos dd{margin-top:2px;font-weight:600;line-height:1.32}
+.fa-datos .largo{grid-column:1/-1}
+.fa-si li{display:flex;gap:12px;padding:7px 0;line-height:1.4}.fa-si li svg{margin-top:1px;color:var(--ok)}.fa-si+.fa-si{margin-top:8px!important;padding-top:10px!important;border-top:1px solid var(--linea)}.fa-si.no{color:var(--gris)}.fa-si.no svg{color:var(--gris)}
+.fa-horas li{display:flex;gap:16px;align-items:baseline;padding:9px 0;border-top:1px solid var(--linea)}.fa-horas li:first-child{border:0;padding-top:0}.fa-horas time{flex:none;font-weight:700;font-size:18px;min-width:56px}.fa-horas span{color:var(--gris)}
+
+.fa-txt{position:relative;color:#33425a;line-height:1.6}#fa .fa-txt h2,#fa .fa-txt h3{font:700 17.5px/1.3 "Familjen Grotesk",sans-serif;color:var(--tinta);margin:20px 0 6px;letter-spacing:0}#fa .fa-txt>:first-child{margin-top:0}#fa .fa-txt p{margin-bottom:12px}
+#fa .fa-txt ul{padding-left:20px;margin-bottom:12px;list-style:disc}.fa-txt li{margin-bottom:6px}.fa-txt img{max-width:100%;height:auto;border-radius:10px}.fa-txt table{display:block;overflow-x:auto}
+.fa-txt.corto{max-height:236px;overflow:hidden;-webkit-mask:linear-gradient(#000 62%,transparent)}
+#fa .fa-mas{display:flex;align-items:center;min-height:48px;color:var(--marca);font-weight:600}
+
+#fa details{border-top:1px solid var(--linea)}#fa details:first-of-type{border-top:0}#fa details:last-of-type{margin-bottom:-10px}
+#fa summary{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:54px;padding:12px 0;list-style:none;font-weight:600;font-size:16.5px;line-height:1.35}#fa summary::-webkit-details-marker{display:none}
+#fa summary:after{content:"";flex:none;width:9px;height:9px;margin-right:5px;border:solid var(--gris);border-width:0 2.2px 2.2px 0;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}#fa details[open]>summary:after{transform:rotate(-135deg) translate(-3px,-3px)}
+#fa summary>*{display:none}#fa details>:not(summary){max-width:none;padding:0 28px 16px 0;margin:0;color:#33425a;line-height:1.55}#fa details p+p{margin-top:6px}
+.fa-ayuda{display:flex;align-items:center;gap:16px}.fa-ayuda div{flex:1;min-width:0}.fa-ayuda b{display:block;font-weight:700;font-size:17.5px}.fa-ayuda span{color:var(--gris)}#fa .fa-ayuda a{flex:none;display:flex;align-items:center;height:48px;padding:0 18px;border-radius:8px;border:1.5px solid var(--ok);color:var(--ok);font-weight:600}
+.fa-otras ul{display:flex;gap:14px;overflow-x:auto;margin:0 -20px!important;padding:0 20px!important;scrollbar-width:none}.fa-otras ul::-webkit-scrollbar{display:none}.fa-otras li{flex:0 0 min(58vw,232px)}
+.fa-otras img{width:100%;height:min(39vw,156px);object-fit:cover;border-radius:10px;background:var(--niebla)}.fa-otras h3{margin-top:9px!important;font:600 16px/1.28 "Familjen Grotesk",sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fa-otras p{color:var(--gris);font-size:14.5px;line-height:1.35;margin-top:3px!important}.fa-otras p b{color:var(--tinta);font-size:17px;font-weight:700}
+#fa .fa-suelta>section,#fa .fa-suelta>div{margin-top:0!important;padding:0!important;border:0!important}
+
+/* Abajo: solo el precio y reservar */
+.fa-pie{position:fixed;z-index:40;left:0;bottom:0;width:100%;max-width:100vw;display:flex;align-items:center;gap:14px;padding:11px 20px;background:#fff;border-top:1px solid var(--linea)}
+.fa-pie>div{flex:0 1 auto;min-width:0;line-height:1.2;color:var(--gris);font-size:13.5px}.fa-pie>div b{display:block;color:var(--tinta);font-size:21px;font-weight:700;white-space:nowrap}
+#fa .fa-pie button{flex:1 1 0;min-width:128px;min-height:54px;padding:0 14px;border-radius:10px;background:var(--marca);color:#fff;font-weight:700;font-size:18px;text-align:center}#fa .fa-pie button:active{background:#00558d}
+#fa :focus-visible{outline:3px solid var(--marca);outline-offset:2px}
+
+/* La ventana de reserva, a pantalla completa y con la misma mano */
+html.fa .gvbk.is-m .gvbk-panel{height:100dvh;border-radius:0}html.fa .gvbk-k{display:none}
+html.fa .gvbk.is-m .gvbk-top{padding:8px 8px 8px 20px;min-height:60px}html.fa .gvbk-t{font-weight:700;font-size:19px;margin:0}html.fa .gvbk-x{background:none;width:48px;height:48px}
+html.fa .gvbk.is-m .gvbk-body{padding-inline:20px;overflow-x:hidden}
+html.fa .gv-ft{margin-inline:-20px;padding:11px 20px;gap:14px;border-color:var(--linea);max-width:100vw}html.fa .gv-ft-t{flex:0 1 auto;min-width:0}html.fa .gv-ft-t strong{font:700 21px/1.2 "Familjen Grotesk",sans-serif}html.fa .gv-ft-t small{font-size:13.5px}
+html.fa .gv-ft>button,html.fa .gv-ft>.tw-btn{background:var(--marca);border-color:var(--marca);color:#fff;flex:1 1 0;min-width:128px;min-height:54px;border-radius:10px;font-size:17.5px;font-weight:700;padding-inline:12px}
+html.fa .gvo-o .gvo-b,html.fa .gvo-o{border-radius:12px}html.fa .gvbk input:not([type=radio]):not([type=checkbox]),html.fa .gvbk select,html.fa .gvbk textarea{border-radius:10px;min-height:52px;font-size:16.5px}
+@media (prefers-reduced-motion:reduce){#fa summary:after{transition:none}}

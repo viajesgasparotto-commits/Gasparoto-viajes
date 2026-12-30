@@ -12,7 +12,7 @@ import UserNotifications
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { n.request.identifier == "dejada" ? [] : [.banner, .list, .sound] }
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
         let d = r.notification.request.content.userInfo
-        await Escena.entrada(url: (d["url"] as? String).flatMap(URL.init(string:)), seccion: d["seccion"] as? Int ?? 0, novedad: d["novedad"] as? Int ?? 0)
+        Escena.entrada(url: (d["url"] as? String).flatMap(URL.init(string:)), seccion: d["seccion"] as? Int ?? 0, novedad: d["novedad"] as? Int ?? 0)
     }
 }
 

@@ -32,9 +32,9 @@ import UIKit
             b.requestAccess(to: .event) { si, _ in Task { @MainActor in if si { mostrar() } } }
         }
     }
-    private final class Cierre: NSObject, EKEventEditViewDelegate {
+    private final class Cierre: NSObject, @preconcurrency EKEventEditViewDelegate {
         static let uno = Cierre()
-        func eventEditViewController(_ c: EKEventEditViewController, didCompleteWith a: EKEventEditViewAction) { c.dismiss(animated: true) }
+        @MainActor func eventEditViewController(_ c: EKEventEditViewController, didCompleteWith a: EKEventEditViewAction) { c.dismiss(animated: true) }
     }
 }
 

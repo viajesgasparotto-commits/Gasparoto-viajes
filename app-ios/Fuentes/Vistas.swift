@@ -61,7 +61,9 @@ struct ViajeVista: View {
     weak var tabs: Pestanas?
     @ObservedObject private var caja = Reservas.caja
     @State private var dia = UserDefaults.standard.object(forKey: "viaje") as? Date
-    @State private var elegida = Date(), eligiendo = false, sacar: Reserva?
+    @State private var elegida = Date()
+    @State private var eligiendo = false
+    @State private var sacar: Reserva?
     private var faltan: Int { dia.map { Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: Date()), to: Calendar.current.startOfDay(for: $0)).day ?? 0 } ?? 0 }
 
     var body: some View {
@@ -130,7 +132,9 @@ struct ViajeVista: View {
 struct MasVista: View {
     weak var tabs: Pestanas?
     @ObservedObject var modelo: MasModelo
-    @State private var idioma = false, moneda = false
+    @State private var idioma = false
+    @State private var moneda = false
+    init(tabs: Pestanas, modelo: MasModelo) { self.tabs = tabs; self.modelo = modelo }
     var body: some View {
         VStack(spacing: 0) {
             Encabezado("mas")

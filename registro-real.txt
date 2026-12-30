@@ -1,0 +1,357 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project Gasparotto.xcodeproj -scheme Gasparotto -destination id=2842ADE0-EA39-4B18-B79F-3874B9EB5ECE -derivedDataPath build/dd "-only-testing:Pruebas/Real/testMirar" -resultBundlePath build/real.xcresult
+
+Writing result bundle at path:
+	/Users/runner/work/Gasparoto-viajes/Gasparoto-viajes/app-ios/build/real.xcresult
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:2842ADE0-EA39-4B18-B79F-3874B9EB5ECE, OS:26.5, name:iPhone 17 }
+{ platform:iOS Simulator, arch:x86_64, id:2842ADE0-EA39-4B18-B79F-3874B9EB5ECE, OS:26.5, name:iPhone 17 }
+2026-12-30 23:14:26.250808+0000 Pruebas-Runner[7758:29206] [Default] Running tests...
+objc[7758]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x10bb8c310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x10af10398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-30 23:14:33.479.
+Test Suite 'Pruebas.xctest' started at 2026-12-30 23:14:33.480.
+Test Suite 'Real' started at 2026-12-30 23:14:33.480.
+Test Case '-[Pruebas.Real testMirar]' started.
+    t =     0.00s Start Test at 2026-12-30 23:14:33.482
+    t =     0.81s Set Up
+    t =     0.81s Terminate com.gasparottoviajes.app:0
+    t =     0.81s Open com.gasparottoviajes.app
+    t =     0.81s     Launch com.gasparottoviajes.app
+2026-12-30 23:14:35.509 xcodebuild[6136:24890] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-30 23:14:35.511 xcodebuild[6136:24890] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     8.65s         Setting up automation session
+    t =    19.18s         Wait for com.gasparottoviajes.app to idle
+    t =    44.83s Added attachment named '01-inicio'
+    t =    45.09s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA ✓ portada propia con los paseos
+    t =    47.37s Terminate com.gasparottoviajes.app:8200
+    t =    49.39s Open com.gasparottoviajes.app
+    t =    49.39s     Launch com.gasparottoviajes.app
+2026-12-30 23:15:23.465 xcodebuild[6136:24890] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-30 23:15:23.465 xcodebuild[6136:24890] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    61.63s         Setting up automation session
+    t =    61.78s         Wait for com.gasparottoviajes.app to idle
+    t =    68.08s Added attachment named '02-ofrecer'
+    t =    68.08s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA toqué Ativar avisos
+    t =    72.25s Tap Target Application 'com.gasparottoviajes.app'[0.00, 0.00] -> (275.0, 528.0)
+    t =    72.25s     Wait for com.gasparottoviajes.app to idle
+    t =    72.26s     Find the Target Application 'com.gasparottoviajes.app'
+    t =    72.43s     Check for interrupting elements affecting "Gasparotto" Application
+    t =    82.01s     Synthesize event
+    t =    82.04s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    82.22s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    82.37s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    83.11s     Wait for com.gasparottoviajes.app to idle
+    t =    84.68s Added attachment named '03-permiso'
+    t =    84.69s Find the Application 'com.apple.springboard'
+PRUEBA toqué Allow|Permitir
+    t =    85.01s Tap Application 'com.apple.springboard'[0.00, 0.00] -> (275.0, 518.0)
+    t =    85.01s     Wait for com.apple.springboard to idle
+    t =    85.01s     Find the Application 'com.apple.springboard'
+    t =    85.06s     Check for interrupting elements affecting " " Application
+    t =    85.13s     Synthesize event
+    t =    85.13s         Find the Application 'com.apple.springboard'
+    t =    85.17s         Find the Application 'com.apple.springboard'
+    t =    85.23s         Find the Application 'com.apple.springboard'
+    t =    85.57s     Wait for com.apple.springboard to idle
+    t =    89.98s Press Target Application 'com.gasparottoviajes.app'[0.50, 0.78] for 0.0 seconds, then drag to Target Application 'com.gasparottoviajes.app'[0.50, 0.28] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    89.98s     Wait for com.gasparottoviajes.app to idle
+    t =    89.99s     Find the Target Application 'com.gasparottoviajes.app'
+    t =    90.22s     Check for interrupting elements affecting "Gasparotto" Application
+    t =    90.40s     Synthesize event
+    t =    90.43s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    90.58s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    90.73s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    90.88s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    91.05s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    92.37s     Wait for com.gasparottoviajes.app to idle
+    t =    95.65s Added attachment named '04-inicio-1'
+    t =    95.65s Press Target Application 'com.gasparottoviajes.app'[0.50, 0.78] for 0.0 seconds, then drag to Target Application 'com.gasparottoviajes.app'[0.50, 0.28] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    95.65s     Wait for com.gasparottoviajes.app to idle
+    t =    95.66s     Find the Target Application 'com.gasparottoviajes.app'
+    t =    95.80s     Check for interrupting elements affecting "Gasparotto" Application
+    t =    95.96s     Synthesize event
+    t =    95.97s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    96.12s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    96.39s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    97.73s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    98.24s         Find the Target Application 'com.gasparottoviajes.app'
+    t =    99.64s     Wait for com.gasparottoviajes.app to idle
+    t =   102.26s Added attachment named '05-inicio-2'
+    t =   102.26s Press Target Application 'com.gasparottoviajes.app'[0.50, 0.78] for 0.0 seconds, then drag to Target Application 'com.gasparottoviajes.app'[0.50, 0.28] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   102.26s     Wait for com.gasparottoviajes.app to idle
+    t =   102.26s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   102.61s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   102.94s     Synthesize event
+    t =   103.27s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   103.47s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   103.79s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   103.93s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   104.08s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   105.34s     Wait for com.gasparottoviajes.app to idle
+    t =   107.33s Added attachment named '06-inicio-3'
+    t =   107.34s Press Target Application 'com.gasparottoviajes.app'[0.50, 0.78] for 0.0 seconds, then drag to Target Application 'com.gasparottoviajes.app'[0.50, 0.28] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   107.34s     Wait for com.gasparottoviajes.app to idle
+    t =   107.34s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   107.48s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   107.68s     Synthesize event
+    t =   107.71s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   107.83s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   107.95s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   108.07s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   108.20s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   109.47s     Wait for com.gasparottoviajes.app to idle
+    t =   111.49s Added attachment named '07-inicio-4'
+    t =   111.49s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA toqué Passeios
+    t =   113.18s Tap Target Application 'com.gasparottoviajes.app'[0.00, 0.00] -> (131.1, 822.0)
+    t =   113.18s     Wait for com.gasparottoviajes.app to idle
+    t =   114.05s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   114.28s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   114.48s     Synthesize event
+    t =   114.52s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   114.68s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   114.87s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   115.46s     Wait for com.gasparottoviajes.app to idle
+PRUEBA pestaña Passeios
+    t =   121.17s Added attachment named '08-paseos'
+    t =   121.17s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA toqué Tango
+    t =   125.98s Tap Target Application 'com.gasparottoviajes.app'[0.00, 0.00] -> (95.5, 152.0)
+    t =   125.98s     Wait for com.gasparottoviajes.app to idle
+    t =   125.98s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   126.28s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   126.61s     Synthesize event
+    t =   126.67s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   126.94s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   127.23s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   127.82s     Wait for com.gasparottoviajes.app to idle
+    t =   131.46s Added attachment named '09-tango'
+    t =   131.46s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA toqué Tango Porteño.*
+    t =   131.91s Tap Target Application 'com.gasparottoviajes.app'[0.00, 0.00] -> (205.5, 256.5)
+    t =   131.91s     Wait for com.gasparottoviajes.app to idle
+    t =   131.91s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   132.11s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   132.26s     Synthesize event
+    t =   132.28s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   132.40s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   132.50s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   132.93s     Wait for com.gasparottoviajes.app to idle
+    t =   141.75s Added attachment named '10-paseo'
+    t =   141.75s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA ✓ barra con volver
+    t =   142.18s Find the Target Application 'com.gasparottoviajes.app'
+    t =   143.17s Find the Target Application 'com.gasparottoviajes.app'
+    t =   144.11s Press Target Application 'com.gasparottoviajes.app'[0.50, 0.78] for 0.0 seconds, then drag to Target Application 'com.gasparottoviajes.app'[0.50, 0.28] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   144.11s     Wait for com.gasparottoviajes.app to idle
+    t =   144.11s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   144.20s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   144.26s     Synthesize event
+    t =   144.27s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   144.33s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   144.40s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   144.46s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   144.53s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   145.80s     Wait for com.gasparottoviajes.app to idle
+    t =   147.34s Added attachment named '11-paseo-1'
+    t =   147.34s Press Target Application 'com.gasparottoviajes.app'[0.50, 0.78] for 0.0 seconds, then drag to Target Application 'com.gasparottoviajes.app'[0.50, 0.28] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   147.34s     Wait for com.gasparottoviajes.app to idle
+    t =   147.35s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   147.44s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   147.51s     Synthesize event
+    t =   147.53s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   147.60s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   147.68s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   147.73s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   147.83s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   149.04s     Wait for com.gasparottoviajes.app to idle
+    t =   150.57s Added attachment named '12-paseo-2'
+    t =   150.57s Press Target Application 'com.gasparottoviajes.app'[0.50, 0.78] for 0.0 seconds, then drag to Target Application 'com.gasparottoviajes.app'[0.50, 0.28] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   150.57s     Wait for com.gasparottoviajes.app to idle
+    t =   150.58s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   150.65s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   150.72s     Synthesize event
+    t =   150.73s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   150.81s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   150.89s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   150.97s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   151.04s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   152.25s     Wait for com.gasparottoviajes.app to idle
+    t =   153.80s Added attachment named '13-paseo-3'
+    t =   153.80s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA toqué Reservar
+    t =   154.16s Tap Target Application 'com.gasparottoviajes.app'[0.00, 0.00] -> (240.0, 802.0)
+    t =   154.16s     Wait for com.gasparottoviajes.app to idle
+    t =   154.16s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   154.22s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   154.30s     Synthesize event
+    t =   154.31s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   154.40s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   154.50s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   154.91s     Wait for com.gasparottoviajes.app to idle
+    t =   158.18s Added attachment named '14-reservar'
+    t =   158.19s Find the Target Application 'com.gasparottoviajes.app'
+    t =   158.95s Find the Target Application 'com.gasparottoviajes.app'
+    t =   159.69s Find the Target Application 'com.gasparottoviajes.app'
+    t =   160.37s Find the Target Application 'com.gasparottoviajes.app'
+    t =   161.14s Find the Target Application 'com.gasparottoviajes.app'
+    t =   161.93s Find the Target Application 'com.gasparottoviajes.app'
+    t =   162.68s Find the Target Application 'com.gasparottoviajes.app'
+    t =   163.45s Find the Target Application 'com.gasparottoviajes.app'
+    t =   164.16s Find the Target Application 'com.gasparottoviajes.app'
+    t =   164.87s Find the Target Application 'com.gasparottoviajes.app'
+    t =   165.58s Find the Target Application 'com.gasparottoviajes.app'
+    t =   166.30s Find the Target Application 'com.gasparottoviajes.app'
+    t =   167.04s Find the Target Application 'com.gasparottoviajes.app'
+    t =   167.78s Find the Target Application 'com.gasparottoviajes.app'
+    t =   168.48s Find the Target Application 'com.gasparottoviajes.app'
+    t =   169.19s Find the Target Application 'com.gasparottoviajes.app'
+    t =   169.87s Find the Target Application 'com.gasparottoviajes.app'
+    t =   170.58s Find the Target Application 'com.gasparottoviajes.app'
+    t =   171.27s Find the Target Application 'com.gasparottoviajes.app'
+    t =   171.97s Find the Target Application 'com.gasparottoviajes.app'
+    t =   172.66s Find the Target Application 'com.gasparottoviajes.app'
+    t =   173.34s Find the Target Application 'com.gasparottoviajes.app'
+    t =   174.01s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA ✗ se abre la reserva
+    t =   174.87s Added attachment named '15-falta'
+    t =   174.87s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA toqué Fechar.*|Close|Cerrar
+    t =   174.98s Tap Target Application 'com.gasparottoviajes.app'[0.00, 0.00] -> (370.0, 91.5)
+    t =   174.98s     Wait for com.gasparottoviajes.app to idle
+    t =   174.99s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   175.03s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   175.10s     Synthesize event
+    t =   175.12s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   175.18s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   175.23s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   175.56s     Wait for com.gasparottoviajes.app to idle
+    t =   177.57s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA toqué Salvar nos favoritos
+    t =   177.87s Tap Target Application 'com.gasparottoviajes.app'[0.00, 0.00] -> (316.0, 88.0)
+    t =   177.87s     Wait for com.gasparottoviajes.app to idle
+    t =   177.88s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   177.97s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   178.05s     Synthesize event
+    t =   178.07s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   178.14s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   178.26s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   178.63s     Wait for com.gasparottoviajes.app to idle
+    t =   180.94s Added attachment named '16-favorito'
+    t =   180.94s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA toqué Voltar
+    t =   181.33s Tap Target Application 'com.gasparottoviajes.app'[0.00, 0.00] -> (34.0, 88.0)
+    t =   181.33s     Wait for com.gasparottoviajes.app to idle
+    t =   181.34s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   181.44s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   181.53s     Synthesize event
+    t =   181.55s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   181.63s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   181.75s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   182.12s     Wait for com.gasparottoviajes.app to idle
+    t =   183.79s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA toqué Favoritos
+    t =   184.43s Tap Target Application 'com.gasparottoviajes.app'[0.00, 0.00] -> (201.8, 822.0)
+    t =   184.43s     Wait for com.gasparottoviajes.app to idle
+    t =   184.43s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   184.61s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   184.79s     Synthesize event
+    t =   184.81s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   184.94s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   185.08s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   185.68s     Wait for com.gasparottoviajes.app to idle
+PRUEBA pestaña Favoritos
+    t =   191.67s Added attachment named '17-favoritos'
+    t =   191.68s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA ✓ quedó en favoritos
+    t =   192.49s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA toqué Viagem
+    t =   192.68s Tap Target Application 'com.gasparottoviajes.app'[0.00, 0.00] -> (271.8, 822.0)
+    t =   192.68s     Wait for com.gasparottoviajes.app to idle
+    t =   192.68s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   192.72s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   192.79s     Synthesize event
+    t =   192.80s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   192.83s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   192.88s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   193.26s     Wait for com.gasparottoviajes.app to idle
+PRUEBA pestaña Viagem
+    t =   196.50s Added attachment named '18-viaje'
+    t =   196.50s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA toqué Mais
+    t =   196.66s Tap Target Application 'com.gasparottoviajes.app'[0.00, 0.00] -> (340.5, 815.0)
+    t =   196.67s     Wait for com.gasparottoviajes.app to idle
+    t =   196.67s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   196.71s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   196.81s     Synthesize event
+    t =   196.81s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   196.84s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   196.90s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   197.28s     Wait for com.gasparottoviajes.app to idle
+PRUEBA pestaña Mais
+    t =   202.46s Added attachment named '19-mas'
+    t =   202.47s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA toqué Dicas de Buenos Aires.*
+    t =   202.89s Tap Target Application 'com.gasparottoviajes.app'[0.00, 0.00] -> (201.0, 233.0)
+    t =   202.89s     Wait for com.gasparottoviajes.app to idle
+    t =   202.89s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   202.96s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   203.08s     Synthesize event
+    t =   203.09s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   203.21s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   203.28s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   203.73s     Wait for com.gasparottoviajes.app to idle
+    t =   210.35s Added attachment named '20-blog'
+    t =   210.36s Press Target Application 'com.gasparottoviajes.app'[0.00, 0.50] for 0.1 seconds, then drag to Target Application 'com.gasparottoviajes.app'[0.90, 0.50] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   210.36s     Wait for com.gasparottoviajes.app to idle
+    t =   210.38s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   210.92s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   211.05s     Synthesize event
+    t =   211.07s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   211.18s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   211.27s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   211.36s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   211.47s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   212.58s     Wait for com.gasparottoviajes.app to idle
+    t =   214.33s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA ✓ vuelve deslizando desde el borde
+    t =   214.46s Find the Target Application 'com.gasparottoviajes.app'
+PRUEBA toqué Início
+    t =   214.57s Tap Target Application 'com.gasparottoviajes.app'[0.00, 0.00] -> (62.0, 822.0)
+    t =   214.57s     Wait for com.gasparottoviajes.app to idle
+    t =   214.58s     Find the Target Application 'com.gasparottoviajes.app'
+    t =   214.63s     Check for interrupting elements affecting "Gasparotto" Application
+    t =   214.71s     Synthesize event
+    t =   214.74s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   214.82s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   214.90s         Find the Target Application 'com.gasparottoviajes.app'
+    t =   215.45s     Wait for com.gasparottoviajes.app to idle
+PRUEBA pestaña Início
+    t =   219.69s Added attachment named '21-fin'
+    t =   219.70s Tear Down
+PRUEBA FALLAS: se abre la reserva
+/Users/runner/work/Gasparoto-viajes/Gasparoto-viajes/app-ios/Pruebas/Recorrido.swift:47: error: -[Pruebas.Real testMirar] : XCTAssertTrue failed - se abre la reserva
+Test Case '-[Pruebas.Real testMirar]' failed (222.132 seconds).
+Test Suite 'Real' failed at 2026-12-30 23:18:15.614.
+	 Executed 1 test, with 1 failure (0 unexpected) in 222.132 (222.133) seconds
+Test Suite 'Pruebas.xctest' failed at 2026-12-30 23:18:15.615.
+	 Executed 1 test, with 1 failure (0 unexpected) in 222.132 (222.135) seconds
+Test Suite 'Selected tests' failed at 2026-12-30 23:18:15.615.
+	 Executed 1 test, with 1 failure (0 unexpected) in 222.132 (222.136) seconds
+2026-12-30 23:19:06.063 xcodebuild[6136:24890] [MT] IDETestOperationsObserverDebug: 315.976 elapsed -- Testing started completed.
+2026-12-30 23:19:06.063 xcodebuild[6136:24890] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-30 23:19:06.063 xcodebuild[6136:24890] [MT] IDETestOperationsObserverDebug: 315.976 sec, +315.976 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Gasparoto-viajes/Gasparoto-viajes/app-ios/build/real.xcresult
+
+Failing tests:
+	Real.testMirar()
+
+** TEST EXECUTE FAILED **
+
+Testing started

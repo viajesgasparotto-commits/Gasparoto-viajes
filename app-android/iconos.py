@@ -15,7 +15,7 @@ def poner(lado, ancho, fondo=None, radio=0):
 
 for d, k in {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}.items():
     c = res / f"mipmap-{d}"; c.mkdir(parents=True, exist_ok=True)
-    poner(round(108 * k), round(56 * k)).save(c / "ic_frente.png", optimize=True)          # Android 8 en adelante: zona segura de 66 dp
+    poner(round(108 * k), round(54 * k)).save(c / "ic_frente.png", optimize=True)          # Android 8 en adelante: zona segura de 66 dp
     poner(round(48 * k), round(36 * k), "#ffffff", round(10 * k)).save(c / "ic_launcher.png", optimize=True)
 fondo = Image.new("RGBA", (720, 720), (255, 255, 255, 0)); fondo.alpha_composite(logo, ((720 - logo.width) // 2, (720 - logo.height) // 2))
 (res / "drawable-nodpi").mkdir(exist_ok=True); fondo.save(res / "drawable-nodpi/splash.png", optimize=True)

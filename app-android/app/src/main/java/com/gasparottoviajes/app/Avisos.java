@@ -206,7 +206,7 @@ final class Avisos {
             Calendar t = Calendar.getInstance(); int h = t.get(Calendar.HOUR_OF_DAY); String hoy = t.get(Calendar.YEAR) + "-" + t.get(Calendar.DAY_OF_YEAR);
             if ((h < 9 || h >= 21) && !BuildConfig.APURADA) return; // de noche no: queda para la mañana
             try {
-                boolean primera = !hoy.equals(p.getString("uso", ""));
+                boolean primera = !hoy.equals(p.getString("uso", "")) && !BuildConfig.BUILD_TYPE.equals("prueba"); // el teléfono simulado no cuenta como cliente
                 JSONArray l = new JSONObject(Red.leer(BuildConfig.WEB + "/api/app" + (primera ? "?hoy=1" : ""))).optJSONArray("avisos");
                 if (primera) p.edit().putString("uso", hoy).apply();
                 int visto = p.getInt("novedad", -1), ultimo = Math.max(visto, 0); String ruta = c.getString(R.string.ruta), idioma = ruta.isEmpty() ? "pt" : ruta.substring(1);

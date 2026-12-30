@@ -79,7 +79,8 @@ extension Casa {
     var direccion: URL { fallo ? url : web.url ?? url }
     func atras() -> Bool { guard !fallo, !guardada, web.canGoBack else { return false }; web.goBack(); return true }
     func margen(arriba: CGFloat, abajo: CGFloat) {
-        web.scrollView.contentInset.bottom = abajo; web.scrollView.refreshControl?.bounds.origin.y = -arriba
+        if web.scrollView.contentInset.bottom != abajo { web.scrollView.contentInset.bottom = abajo }
+        if let r = web.scrollView.refreshControl, r.bounds.origin.y != -arriba { r.bounds.origin.y = -arriba }
         js("window.gvArriba&&gvArriba(\(Int(arriba.rounded())))")
     }
     /// Al tirar para abajo se piden los precios de nuevo aunque sean recientes.

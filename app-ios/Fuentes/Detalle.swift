@@ -46,8 +46,10 @@ import UIKit
         view.backgroundColor = fotos ? .black : .white
         let y = abierta ? alto : sobre ? 0 : alto + 52, abajo = teclado > 0 ? teclado : view.safeAreaInsets.bottom
         let f = CGRect(x: 0, y: y, width: w, height: max(h - y - abajo, 0)); if pagina.frame != f { pagina.frame = f }
-        pagina.js("window.gvArriba&&gvArriba(\(Int(alto.rounded())))"); pintarBarra(pagina.web.scrollView.contentOffset.y)
+        if dicho != alto { dicho = alto; decirAlto() }; pintarBarra(pagina.web.scrollView.contentOffset.y)
     }
+    private var dicho: CGFloat = -1
+    private func decirAlto() { pagina.js("window.gvArriba&&gvArriba(\(Int(alto.rounded())))") }
     private func pintarBarra(_ y: CGFloat) {
         // Sobre la foto los botones flotan en círculos blancos; al bajar, la barra se vuelve blanca y aparece el nombre.
         func entre(_ v: CGFloat) -> CGFloat { max(0, min(1, v)) }
@@ -95,7 +97,7 @@ import UIKit
     }
     func datos(_ p: PaginaWeb, url u: String, titulo t: String, foto f: String, precio pr: Double, wa w: String) {
         if let n = URL(string: u) { url = n }
-        foto = f; precio = pr; titulo.text = t; pintar(); acomodar()
+        foto = f; precio = pr; titulo.text = t; pintar(); decirAlto(); acomodar()
     }
     func ventana(_ p: PaginaWeb, abierta a: Bool, fotos f: Bool) { abierta = a; fotos = f; acomodar() }
     func ficha(_ p: PaginaWeb, armada: Bool) { sobre = armada; acomodar() }

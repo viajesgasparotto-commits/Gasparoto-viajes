@@ -1,0 +1,69 @@
+# Proyecto de Xcode de la app de iPhone: se genera con "xcodegen" (no se edita a mano).
+name: Gasparotto
+options:
+  bundleIdPrefix: com.gasparottoviajes
+  deploymentTarget: { iOS: "16.0" }
+  developmentLanguage: pt
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1" # subir en cada entrega
+    TARGETED_DEVICE_FAMILY: "1"
+    # Las pruebas los cambian desde el comando (ver .github/workflows/app-ios.yml).
+    GV_WEB: "https://gasparottoviajes.com"
+    GV_APURADA: "NO"
+    GV_PRUEBA: "NO"
+targets:
+  Gasparotto:
+    type: application
+    platform: iOS
+    sources:
+      - Fuentes
+      - path: Recursos
+      - path: Textos
+      - { path: ../app-android/app/src/main/assets, type: folder, buildPhase: resources } # las pantallas propias y la ficha: los mismos archivos que Android
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gasparottoviajes.app
+        PRODUCT_NAME: Gasparotto
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Gasparotto
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [pt, es, en]
+        GVWeb: $(GV_WEB)
+        GVApurada: $(GV_APURADA)
+        GVPrueba: $(GV_PRUEBA)
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true } # solo permite "localhost", para las pruebas
+        NSCalendarsUsageDescription: Para colocar o seu passeio no calendário.
+        BGTaskSchedulerPermittedIdentifiers: [com.gasparottoviajes.app.revisar]
+        UIBackgroundModes: [fetch]
+        UIAppFonts: [GvBesley-Bold.ttf, GvFamiljen-Medium.ttf, GvFamiljen-SemiBold.ttf]
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        UIApplicationShortcutItems:
+          - { UIApplicationShortcutItemType: tango, UIApplicationShortcutItemTitle: tango, UIApplicationShortcutItemIconSymbolName: music.note }
+          - { UIApplicationShortcutItemType: favoritos, UIApplicationShortcutItemTitle: favoritos, UIApplicationShortcutItemIconSymbolName: heart }
+          - { UIApplicationShortcutItemType: viaje, UIApplicationShortcutItemTitle: viaje, UIApplicationShortcutItemIconSymbolName: suitcase }
+        UILaunchScreen: { UIImageName: Arranque }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Light
+        UIViewControllerBasedStatusBarAppearance: true
+  Pruebas:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Pruebas]
+    dependencies: [{ target: Gasparotto }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.gasparottoviajes.app.pruebas, GENERATE_INFOPLIST_FILE: YES } }
+schemes:
+  Gasparotto:
+    build: { targets: { Gasparotto: all, Pruebas: [test] } }
+    run: { config: Debug }
+    test: { config: Release, targets: [Pruebas] }
+    archive: { config: Release }

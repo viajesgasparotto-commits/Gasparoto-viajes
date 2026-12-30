@@ -1,0 +1,83 @@
+# Compila la app de iPhone (carpeta app-ios) y la prueba en un iPhone simulado. No publica nada ni usa claves: el paquete sale SIN FIRMAR.
+name: App iPhone
+on:
+  push:
+    branches: [app-ios]
+    paths: ["app-ios/**", "app-android/app/src/main/assets/**", ".github/workflows/app-ios.yml"]
+permissions:
+  contents: read
+jobs:
+  compilar:
+    runs-on: macos-26
+    timeout-minutes: 25
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version && brew install --quiet xcodegen && cd app-ios && xcodegen
+      - name: Paquete para iPhone, sin firmar
+        working-directory: app-ios
+        run: |
+          set -o pipefail
+          xcodebuild archive -project Gasparotto.xcodeproj -scheme Gasparotto -destination 'generic/platform=iOS' -archivePath build/Gasparotto.xcarchive CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|warning: .*\.swift|\.swift:[0-9]+:[0-9]+: (error|warning)|ARCHIVE|BUILD" | sort -u | head -60
+          mkdir -p build/Payload && cp -R build/Gasparotto.xcarchive/Products/Applications/Gasparotto.app build/Payload/
+          cd build && zip -qry gasparotto-sin-firmar.ipa Payload && ls -la gasparotto-sin-firmar.ipa && plutil -p Payload/Gasparotto.app/Info.plist | grep -E "GV|Version|MinimumOS|DTSDK"
+      - name: Dejarlo en una rama aparte (se pisa cada vez)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir s && cp app-ios/build/gasparotto-sin-firmar.ipa s/ && cd s && git init -q -b app-ios-paquete
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "App de iPhone (${GITHUB_SHA::7})" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" app-ios-paquete
+  probar:
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix: { que: [local, real] }
+    timeout-minutes: 45
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        if: matrix.que == 'local'
+        with: { node-version: 22 }
+      - name: Copia local de la web, con productos inventados y pagos simulados
+        if: matrix.que == 'local'
+        working-directory: gasparotto-astro
+        run: npm ci --silent && npm run build --silent
+      - run: brew install --quiet xcodegen && cd app-ios && xcodegen
+      - name: Compilar y elegir el iPhone
+        working-directory: app-ios
+        run: |
+          set -o pipefail
+          ID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']; l=[(k,x['name'],x['udid']) for k in d if 'iOS-26' in k for x in d[k] if x['name'].startswith('iPhone')]
+          l.sort(key=lambda x:(x[0],x[1]=='iPhone 17',x[1]=='iPhone 17 Pro')); print(l[-1][2]); print(l[-1],file=sys.stderr)")
+          echo "ID=$ID" >> $GITHUB_ENV; xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b | tail -1
+          xcodebuild build-for-testing -project Gasparotto.xcodeproj -scheme Gasparotto -destination "id=$ID" -derivedDataPath build/dd ${{ matrix.que == 'local' && 'GV_WEB=http://localhost:8788 GV_APURADA=YES' || 'GV_PRUEBA=YES' }} 2>&1 | grep -E "error:|\.swift:[0-9]+:[0-9]+: (error|warning)|TEST BUILD|BUILD" | sort -u | head -60
+      - name: Probar
+        working-directory: app-ios
+        run: |
+          mkdir -p fotos; F=0
+          probar() { xcodebuild test-without-building -project Gasparotto.xcodeproj -scheme Gasparotto -destination "id=$ID" -derivedDataPath build/dd -only-testing:"$1" -resultBundlePath "build/$2.xcresult" 2>&1 | tee "fotos/registro-$2.txt" | grep --line-buffered -E "PRUEBA|error:|crash|TEST EXECUTE|Test Suite.*(passed|failed)" ; [ "${PIPESTATUS[0]}" = 0 ] || F=1
+            xcrun xcresulttool export attachments --path "build/$2.xcresult" --output-path "build/a-$2" >/dev/null 2>&1 || true
+            python3 - "build/a-$2" "fotos/$2" <<'P'
+          import json,shutil,sys,pathlib
+          a,b=map(pathlib.Path,sys.argv[1:]); b.mkdir(parents=True,exist_ok=True)
+          for t in json.loads((a/"manifest.json").read_text()) if (a/"manifest.json").exists() else []:
+              for x in t["attachments"]:
+                  n=x.get("suggestedHumanReadableName") or x["exportedFileName"]
+                  if n[:2].isdigit(): shutil.copy(a/x["exportedFileName"], b/(n.split("_")[0]+pathlib.Path(x["exportedFileName"]).suffix))
+          P
+          }
+          if [ "${{ matrix.que }}" = local ]; then
+            (cd ../gasparotto-astro && exec node --no-warnings scripts/local/servidor.mjs > /tmp/servidor.log 2>&1) & sleep 7; curl -sf -o /dev/null http://localhost:8788/paquetes/ && echo "copia lista"
+            probar Pruebas/Local/testCompra compra; pkill -f scripts/local/servidor.mjs; sleep 1; probar Pruebas/Local/testSinRed sinred; cp /tmp/servidor.log fotos/servidor.txt
+          else probar Pruebas/Real/testMirar real; fi
+          exit $F
+      - if: always()
+        env: { GH_TOKEN: "${{ github.token }}", RAMA: "app-ios-fotos-${{ matrix.que }}" }
+        run: |
+          cp ~/Library/Logs/DiagnosticReports/Gasparotto*.ips app-ios/fotos/ 2>/dev/null; [ -d app-ios/fotos ] || exit 0
+          cd app-ios/fotos && for f in $(find . -name "*.png"); do sips -Z 1400 "$f" >/dev/null; done; git init -q -b "$RAMA"
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Fotos (${GITHUB_SHA::7})" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RAMA"

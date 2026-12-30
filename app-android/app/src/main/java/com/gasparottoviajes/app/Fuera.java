@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.CalendarContract;
 import android.widget.Toast;
 import androidx.browser.customtabs.CustomTabColorSchemeParams;
 import androidx.browser.customtabs.CustomTabsIntent;
@@ -22,6 +23,15 @@ final class Fuera {
         if (s.equals("tel") || s.equals("mailto") || s.equals("geo") || s.equals("whatsapp")) {
             try { a.startActivity(new Intent(s.equals("tel") ? Intent.ACTION_DIAL : Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { aviso(a); }
         }
+    }
+
+    static void calendario(Activity a, Reserva r) {
+        long t = r.cuando(12, 0);
+        if (t == 0) return;
+        Intent i = new Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.Events.TITLE, r.titulo() + " · " + a.getString(R.string.app_name))
+            .putExtra(CalendarContract.Events.DESCRIPTION, a.getString(R.string.reserva_n, r.id()) + "\n" + r.voucher()).putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, t);
+        if (!r.conHora()) i.putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true);
+        try { a.startActivity(i); } catch (ActivityNotFoundException e) { aviso(a); }
     }
 
     private static boolean conApp(Uri u) {

@@ -3,8 +3,10 @@ package com.gasparottoviajes.app;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -16,6 +18,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.os.LocaleListCompat;
@@ -32,22 +36,24 @@ import org.json.JSONException;
 
 /** Pantalla principal: cinco secciones con su menú abajo. Cada sección guarda dónde quedó el visitante. */
 public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
-    private static final int[] BOTONES = {R.id.nav_inicio, R.id.nav_paseos, R.id.nav_tango, R.id.nav_favoritos, R.id.nav_mas};
-    private static final int[] TITULOS = {0, R.string.titulo_paseos, R.string.titulo_tango, R.string.favoritos, R.string.mas};
+    private static final int[] BOTONES = {R.id.nav_inicio, R.id.nav_paseos, R.id.nav_favoritos, R.id.nav_viaje, R.id.nav_mas};
+    private static final int[] TITULOS = {0, R.string.titulo_paseos, R.string.favoritos, R.string.mi_viaje, R.string.mas};
     private static final String[] MONEDAS = {"BRL", "ARS", "USD"}, MONEDAS_TXT = {"R$ · Real", "$ · Peso argentino", "US$ · Dólar"};
     private static final String[] IDIOMAS = {"pt", "es", "en"}, IDIOMAS_TXT = {"Português", "Español", "English"};
 
     private final View[] vistas = new View[5];
-    private final PaginaWeb[] paginas = new PaginaWeb[3];
+    private final PaginaWeb[] paginas = new PaginaWeb[2];
     private FrameLayout cuerpo;
     private BottomNavigationView nav;
     private View barra, logo, buscar, raya;
     private TextView titulo, monedaTxt;
     private View filaMoneda;
     private Lista favoritos;
+    private VistaViaje viaje;
+    final ActivityResultLauncher<String> permiso = registerForActivityResult(new ActivityResultContracts.RequestPermission(), si -> {});
     private int actual = -1;
     private boolean listo, buscarAlCargar;
-    private String wa = "https://wa.me/541164199083"; // se actualiza con el número que muestra la web
+    String wa = "https://wa.me/541164199083"; // se actualiza con el número que muestra la web
 
     @Override protected void onCreate(Bundle antes) {
         SplashScreen inicio = SplashScreen.installSplashScreen(this);
@@ -64,7 +70,7 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
         buscar.setOnClickListener(v -> buscar());
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
-                if (actual <= Sitio.TANGO && paginas[actual].atras()) return;
+                if (actual <= Sitio.PASEOS && paginas[actual].atras()) return;
                 if (actual != Sitio.INICIO) irA(Sitio.INICIO, null); else moveTaskToBack(true);
             }
         });
@@ -74,13 +80,17 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
 
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("seccion", actual); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); entrada(i); }
-    @Override protected void onResume() { super.onResume(); if (favoritos != null) favoritos.leer(); }
+    @Override protected void onResume() { super.onResume(); if (favoritos != null) favoritos.leer(); if (viaje != null) viaje.leer(); }
+    @Override protected void onStart() { super.onStart(); Avisos.enPantalla++; }
+    @Override protected void onStop() { super.onStop(); Avisos.enPantalla--; }
     @Override protected void onDestroy() { for (PaginaWeb p : paginas) if (p != null) p.cerrar(); super.onDestroy(); }
 
     /** Se abrió desde un enlace, un acceso directo del ícono o una página de la app. */
     private void entrada(Intent i) {
         Uri u = i.getData();
         if (Sitio.propia(u)) { int s = Sitio.seccion(u); if (s >= 0) irA(s, u.toString()); else DetalleActivity.abrir(this, u.toString()); return; }
+        String camino = i.getStringExtra("camino");
+        if (camino != null && camino.startsWith("/paquetes/categoria/")) { irA(Sitio.PASEOS, Sitio.url(this, camino)); return; }
         Object s = i.getExtras() == null ? null : i.getExtras().get("seccion");
         if (s != null) try { int n = Integer.parseInt(String.valueOf(s)); if (n >= 0 && n < 5) irA(n, null); } catch (NumberFormatException e) { /* queda donde estaba */ }
     }
@@ -89,17 +99,17 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
         nav.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         if (s != actual) { irA(s, null); return; }
         // Tocar la sección donde ya está: vuelve arriba, o al principio de la sección si se había metido en una categoría.
-        if (s > Sitio.TANGO) return;
+        if (s > Sitio.PASEOS) return;
         Uri u = Uri.parse(paginas[s].direccion());
         if (Sitio.camino(u).equals(Sitio.camino(Uri.parse(Sitio.raiz(this, s))))) paginas[s].js("scrollTo({top:0,behavior:'smooth'})"); else paginas[s].abrir(Sitio.raiz(this, s));
     }
 
-    private void irA(int s, String url) {
+    void irA(int s, String url) {
         if (vistas[s] == null) {
-            if (s <= Sitio.TANGO) { paginas[s] = new PaginaWeb(this, this, false, true); vistas[s] = paginas[s]; paginas[s].abrir(url == null ? Sitio.raiz(this, s) : url); }
-            else vistas[s] = s == Sitio.FAVORITOS ? hacerFavoritos() : hacerMas();
+            if (s <= Sitio.PASEOS) { paginas[s] = new PaginaWeb(this, this, false, true); vistas[s] = paginas[s]; paginas[s].abrir(url == null ? Sitio.raiz(this, s) : url); }
+            else vistas[s] = s == Sitio.FAVORITOS ? hacerFavoritos() : s == Sitio.VIAJE ? (viaje = new VistaViaje(this)) : hacerMas();
             cuerpo.addView(vistas[s], new FrameLayout.LayoutParams(-1, -1));
-        } else if (url != null && s <= Sitio.TANGO && !url.equals(paginas[s].direccion())) paginas[s].abrir(url);
+        } else if (url != null && s <= Sitio.PASEOS && !url.equals(paginas[s].direccion())) paginas[s].abrir(url);
         if (s == actual) return;
         for (int i = 0; i < 5; i++) if (vistas[i] != null) vistas[i].setVisibility(i == s ? View.VISIBLE : View.GONE);
         if (actual >= 0) { vistas[s].setAlpha(0); vistas[s].animate().alpha(1).setDuration(160); }
@@ -108,20 +118,21 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
         logo.setVisibility(s == Sitio.INICIO ? View.VISIBLE : View.GONE);
         titulo.setVisibility(s == Sitio.INICIO ? View.GONE : View.VISIBLE);
         if (s != Sitio.INICIO) titulo.setText(TITULOS[s]);
-        buscar.setVisibility(s <= Sitio.TANGO ? View.VISIBLE : View.INVISIBLE);
+        buscar.setVisibility(s <= Sitio.PASEOS ? View.VISIBLE : View.INVISIBLE);
         if (s == Sitio.FAVORITOS) favoritos.leer();
+        if (s == Sitio.VIAJE) viaje.leer();
         if (s == Sitio.MAS) leerMoneda();
     }
 
     // ---- Páginas de la web
     @Override public boolean enlace(PaginaWeb p, Uri u) {
-        int s = Sitio.seccion(u), aca = p == paginas[Sitio.INICIO] ? Sitio.INICIO : p == paginas[Sitio.PASEOS] ? Sitio.PASEOS : Sitio.TANGO;
+        int s = Sitio.seccion(u), aca = p == paginas[Sitio.INICIO] ? Sitio.INICIO : Sitio.PASEOS;
         if (s < 0) { DetalleActivity.abrir(this, u.toString()); return true; }
-        if (s == aca || (aca == Sitio.PASEOS && s == Sitio.TANGO)) return false; // filtros del listado: en la misma pantalla
+        if (s == aca) return false; // filtros del listado: en la misma pantalla
         irA(s, u.toString());
         return true;
     }
-    @Override public void datos(PaginaWeb p, String url, String t, String foto, String w) { if (w.startsWith("https://wa.me/")) wa = w; }
+    @Override public void datos(PaginaWeb p, String url, String t, String foto, double precio, String w) { if (w.startsWith("https://wa.me/")) wa = w; }
     @Override public void ventana(PaginaWeb p, boolean abierta) { barra.setVisibility(abierta ? View.GONE : View.VISIBLE); nav.setVisibility(abierta ? View.GONE : View.VISIBLE); }
     @Override public void lista(PaginaWeb p) { listo = true; if (buscarAlCargar && p == paginas[Sitio.PASEOS]) { buscarAlCargar = false; p.postDelayed(this::enfocar, 350); } }
 
@@ -191,11 +202,10 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
         separar(c);
         pagina(c, R.drawable.ic_notas, R.string.notas, getString(R.string.idioma_actual).equals("Português") ? null : getString(R.string.notas_txt), "/blog/");
         pagina(c, R.drawable.ic_traslado, R.string.traslados, null, "/traslados/");
-        pagina(c, R.drawable.ic_nosotros, R.string.nosotros, null, "/nosotros/");
-        pagina(c, R.drawable.ic_clientes, R.string.clientes, null, "/clientes/");
-        pagina(c, R.drawable.ic_correo, R.string.contacto, null, "/contacto/");
+        fila(c, R.drawable.ic_lugar, R.string.donde, getString(R.string.direccion), () -> Fuera.abrir(this, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode("Gasparotto Viajes, " + getString(R.string.direccion)))));
         separar(c);
         fila(c, R.drawable.ic_idioma, R.string.idioma, getString(R.string.idioma_actual), this::elegirIdioma);
+        fila(c, R.drawable.ic_campana, R.string.avisos, getString(R.string.avisos_txt), this::ajustesAvisos);
         filaMoneda = fila(c, R.drawable.ic_moneda, R.string.moneda, " ", this::elegirMoneda); monedaTxt = filaMoneda.findViewById(R.id.texto); filaMoneda.setVisibility(View.GONE);
         fila(c, R.drawable.ic_compartir, R.string.indicar, null, () -> compartir(this, getString(R.string.indicar_txt) + " " + Sitio.raiz(this, Sitio.INICIO)));
         pagina(c, R.drawable.ic_privacidad, R.string.privacidad, null, "/privacidade/");
@@ -212,6 +222,13 @@ public class MainActivity extends AppCompatActivity implements PaginaWeb.Casa {
         f.setOnClickListener(v -> r.run()); c.addView(f); return f;
     }
     private void separar(LinearLayout c) { View v = new View(this); v.setBackgroundColor(getColor(R.color.niebla)); c.addView(v, new LinearLayout.LayoutParams(-1, (int) (8 * getResources().getDisplayMetrics().density))); }
+
+    /** La pantalla de notificaciones del celular, con un interruptor para cada tipo de aviso. */
+    private void ajustesAvisos() {
+        Avisos.canales(this);
+        Intent i = Build.VERSION.SDK_INT >= 26 ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()) : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+        startActivity(i);
+    }
 
     private void elegirIdioma() {
         String ahora = getString(R.string.idioma_actual); int n = 0;

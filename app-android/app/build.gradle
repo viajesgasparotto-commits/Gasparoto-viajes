@@ -11,6 +11,7 @@ android {
         versionName "2.0.0"
         resourceConfigurations += ["pt", "es", "en"]
         buildConfigField "String", "WEB", '"https://gasparottoviajes.com"'
+        buildConfigField "boolean", "APURADA", "false" // en la versión de prueba los avisos llegan en segundos y no en días
     }
     buildFeatures { buildConfig true }
     buildTypes {
@@ -19,7 +20,7 @@ android {
         // Igual que release, con la clave de pruebas de Android: es la que se instala en el teléfono simulado.
         prueba { initWith release; signingConfig signingConfigs.debug; matchingFallbacks = ["release"] }
         // Contra la copia de la web que corre en la computadora (scripts/local/servidor.mjs): permite probar una compra entera sin tocar la real.
-        local { initWith prueba; matchingFallbacks = ["release"]; buildConfigField "String", "WEB", '"http://localhost:8788"' }
+        local { initWith prueba; matchingFallbacks = ["release"]; buildConfigField "String", "WEB", '"http://localhost:8788"'; buildConfigField "boolean", "APURADA", "true" }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     lint { checkReleaseBuilds false }
@@ -34,5 +35,6 @@ dependencies {
     implementation "androidx.recyclerview:recyclerview:1.4.0"
     implementation "androidx.webkit:webkit:1.12.1"
     implementation "androidx.browser:browser:1.8.0"
+    implementation "androidx.work:work-runtime:2.10.1"
     implementation "androidx.swiperefreshlayout:swiperefreshlayout:1.1.0"
 }

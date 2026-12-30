@@ -1,7 +1,7 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@+id/nav_inicio" android:icon="@drawable/nav_inicio" android:title="@string/inicio" />
     <item android:id="@+id/nav_paseos" android:icon="@drawable/nav_paseos" android:title="@string/paseos" />
-    <item android:id="@+id/nav_tango" android:icon="@drawable/nav_tango" android:title="@string/tango" />
     <item android:id="@+id/nav_favoritos" android:icon="@drawable/nav_favorito" android:title="@string/favoritos" />
+    <item android:id="@+id/nav_viaje" android:icon="@drawable/nav_viaje" android:title="@string/viaje" />
     <item android:id="@+id/nav_mas" android:icon="@drawable/ic_mas" android:title="@string/mas" />
 </menu>

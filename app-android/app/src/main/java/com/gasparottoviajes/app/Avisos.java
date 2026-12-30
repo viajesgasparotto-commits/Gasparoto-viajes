@@ -1,0 +1,152 @@
+package com.gasparottoviajes.app;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.annotation.NonNull;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
+import androidx.work.Constraints;
+import androidx.work.Data;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.ExistingWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
+import androidx.work.Worker;
+import androidx.work.WorkerParameters;
+import java.io.IOException;
+import java.util.Calendar;
+import java.util.concurrent.TimeUnit;
+
+/** Notificaciones. Las arma el propio celular con lo que el cliente hizo en la app: no hay servidor de avisos ni se mandan promociones. */
+final class Avisos {
+    private static final String RESERVAS = "reservas", VIAJE = "viaje", PRECIOS = "precios";
+    private static final long MIN = 60000, HORA = 60 * MIN, DIA = 24 * HORA;
+    static int enPantalla; // pantallas de la app a la vista
+
+    private Avisos() {}
+
+    static void canales(Context c) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager m = c.getSystemService(NotificationManager.class);
+        m.createNotificationChannel(new NotificationChannel(RESERVAS, c.getString(R.string.canal_reservas), NotificationManager.IMPORTANCE_HIGH));
+        m.createNotificationChannel(new NotificationChannel(VIAJE, c.getString(R.string.canal_viaje), NotificationManager.IMPORTANCE_DEFAULT));
+        m.createNotificationChannel(new NotificationChannel(PRECIOS, c.getString(R.string.canal_precios), NotificationManager.IMPORTANCE_DEFAULT));
+    }
+
+    /** Pide permiso una sola vez y cuando tiene sentido: al pagar una reserva, guardar un favorito o poner la fecha del viaje. */
+    static void permiso(Context c, ActivityResultLauncher<String> pedir) {
+        SharedPreferences p = c.getSharedPreferences("avisos", Context.MODE_PRIVATE);
+        if (Build.VERSION.SDK_INT < 33 || p.getBoolean("pedido", false) || puede(c)) return;
+        p.edit().putBoolean("pedido", true).apply();
+        pedir.launch(Manifest.permission.POST_NOTIFICATIONS);
+    }
+    private static boolean puede(Context c) { return Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED; }
+
+    @SuppressLint("MissingPermission")
+    private static void mostrar(Context c, String canal, int id, String titulo, String texto, String url, int seccion) {
+        if (!puede(c)) return;
+        canales(c);
+        Intent i = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("seccion", seccion);
+        if (url != null) i.setData(Uri.parse(url));
+        PendingIntent t = PendingIntent.getActivity(c, id, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        NotificationManagerCompat.from(c).notify(id, new NotificationCompat.Builder(c, canal).setSmallIcon(R.drawable.ic_aviso).setColor(c.getColor(R.color.marca)).setContentTitle(titulo).setContentText(texto)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(texto)).setPriority(canal.equals(RESERVAS) ? NotificationCompat.PRIORITY_HIGH : NotificationCompat.PRIORITY_DEFAULT).setAutoCancel(true).setContentIntent(t).build());
+    }
+
+    // ---- Cuándo
+    private static void programar(Context c, String nombre, String tipo, int id, long espera, boolean red) {
+        if (espera < 0) return;
+        WorkManager.getInstance(c).enqueueUniqueWork(nombre, ExistingWorkPolicy.REPLACE, new OneTimeWorkRequest.Builder(Trabajo.class).setInitialDelay(espera, TimeUnit.MILLISECONDS)
+            .setInputData(new Data.Builder().putString("tipo", tipo).putInt("id", id).build()).setConstraints(new Constraints.Builder().setRequiredNetworkType(red ? NetworkType.CONNECTED : NetworkType.NOT_REQUIRED).build()).build());
+    }
+
+    /** Recién reservó: se mira un par de veces si entró el pago, por si cerró la app para pagar en el banco. */
+    static void esperarPago(Context c, int id) {
+        long[] m = BuildConfig.APURADA ? new long[]{10000, 25000, 45000} : new long[]{2 * MIN, 6 * MIN, 15 * MIN, 30 * MIN};
+        for (int i = 0; i < m.length; i++) programar(c, "pago-" + id + "-" + i, "pago", id, m[i], true);
+    }
+    /** Reserva pagada: aviso la tarde anterior y, si hay horario, tres horas antes. */
+    static void recordar(Context c, Reserva r) {
+        long ahora = System.currentTimeMillis(), t = r.cuando(9, 0);
+        if (t <= ahora) return;
+        Calendar v = Calendar.getInstance(java.util.TimeZone.getTimeZone("America/Argentina/Buenos_Aires")); v.setTimeInMillis(t); v.add(Calendar.DATE, -1); v.set(Calendar.HOUR_OF_DAY, 18); v.set(Calendar.MINUTE, 0);
+        programar(c, "manana-" + r.id(), "manana", r.id(), BuildConfig.APURADA ? 5000 : v.getTimeInMillis() - ahora, false);
+        if (r.conHora()) programar(c, "hoy-" + r.id(), "hoy", r.id(), t - 3 * HORA - ahora, false);
+    }
+    static void olvidar(Context c, int id) {
+        WorkManager w = WorkManager.getInstance(c); w.cancelUniqueWork("manana-" + id); w.cancelUniqueWork("hoy-" + id);
+        for (int i = 0; i < 4; i++) w.cancelUniqueWork("pago-" + id + "-" + i);
+        NotificationManagerCompat.from(c).cancel(id);
+    }
+    /** Fecha del viaje (medianoche de ese día en la hora del celular), o 0 para borrarla. */
+    static void viaje(Context c, long dia) {
+        WorkManager.getInstance(c).cancelUniqueWork("semana"); WorkManager.getInstance(c).cancelUniqueWork("vispera");
+        if (dia == 0) return;
+        long ahora = System.currentTimeMillis();
+        programar(c, "semana", "semana", 0, dia - 7 * DIA + 10 * HORA - ahora, false);
+        programar(c, "vispera", "vispera", 0, dia - DIA + 10 * HORA - ahora, false);
+    }
+    static void precios(Context c, boolean hay) {
+        WorkManager w = WorkManager.getInstance(c);
+        if (!hay) { w.cancelUniqueWork("precios"); return; }
+        if (BuildConfig.APURADA) programar(c, "precios-ya", "precios", 0, 20000, true);
+        w.enqueueUniquePeriodicWork("precios", ExistingPeriodicWorkPolicy.KEEP, new PeriodicWorkRequest.Builder(Trabajo.class, 24, TimeUnit.HOURS).setInitialDelay(BuildConfig.APURADA ? 0 : 20, TimeUnit.HOURS)
+            .setInputData(new Data.Builder().putString("tipo", "precios").build()).setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build());
+    }
+
+    // ---- Qué
+    public static final class Trabajo extends Worker {
+        public Trabajo(@NonNull Context c, @NonNull WorkerParameters p) { super(c, p); }
+
+        @NonNull @Override public Result doWork() {
+            Context c = ContextCompat.getContextForLanguage(getApplicationContext());
+            String tipo = String.valueOf(getInputData().getString("tipo")); int id = getInputData().getInt("id", 0);
+            switch (tipo) {
+                case "semana": mostrar(c, VIAJE, 900001, c.getString(R.string.av_semana), c.getString(R.string.av_semana_txt), null, Sitio.FAVORITOS); break;
+                case "vispera": mostrar(c, VIAJE, 900002, c.getString(R.string.av_vispera), c.getString(R.string.av_vispera_txt), null, Sitio.VIAJE); break;
+                case "precios": revisarPrecios(c); break;
+                default: reserva(c, tipo, id);
+            }
+            return Result.success();
+        }
+
+        private static void reserva(Context c, String tipo, int id) {
+            Reserva r = Reserva.una(c, id);
+            if (r == null) return;
+            String e = r.estado();
+            if (!e.equals(Reserva.PAGADA)) try { e = Reserva.consultar(c, r); } catch (IOException x) { return; }
+            if (!e.equals(Reserva.PAGADA)) return;
+            if (tipo.equals("pago")) {
+                if (r.estado().equals(Reserva.PAGADA)) return; // ya se había enterado en la pantalla
+                recordar(c, r);
+                if (enPantalla <= 0) mostrar(c, RESERVAS, id, c.getString(R.string.av_pago), c.getString(R.string.av_pago_txt, r.titulo()), null, Sitio.VIAJE);
+                return;
+            }
+            mostrar(c, RESERVAS, id, c.getString(tipo.equals("hoy") ? R.string.av_hoy : R.string.av_manana, r.titulo()), r.conHora() ? c.getString(R.string.av_hora, r.hora()) : c.getString(R.string.av_sin_hora), null, Sitio.VIAJE);
+        }
+
+        private static void revisarPrecios(Context c) {
+            int n = 0;
+            for (Favoritos.Paseo p : Favoritos.todos(c)) {
+                if (++n > 15) return;
+                double hoy; try { hoy = Red.precio(Red.leer(p.url)); } catch (IOException e) { continue; }
+                if (hoy <= 0 || hoy == p.precio) continue;
+                Favoritos.precio(c, p.url, hoy);
+                if (p.precio > 0 && hoy < p.precio - .5) mostrar(c, PRECIOS, 800000 + Math.abs(p.url.hashCode() % 90000), c.getString(R.string.av_precio, p.titulo), c.getString(R.string.av_precio_txt, Reserva.plata(p.precio, "BRL"), Reserva.plata(hoy, "BRL")), p.url, Sitio.FAVORITOS);
+            }
+        }
+    }
+}

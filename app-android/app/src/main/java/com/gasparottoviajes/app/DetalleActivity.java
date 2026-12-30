@@ -11,6 +11,8 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.TextView;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.snackbar.Snackbar;
 
@@ -26,6 +28,8 @@ public class DetalleActivity extends AppCompatActivity implements PaginaWeb.Casa
     private ImageButton corazon;
     private String url, foto = "";
     private float dp;
+    private double precio;
+    private final ActivityResultLauncher<String> permiso = registerForActivityResult(new ActivityResultContracts.RequestPermission(), si -> {});
 
     static void abrir(Activity a, String url) {
         long t = SystemClock.uptimeMillis();
@@ -57,11 +61,14 @@ public class DetalleActivity extends AppCompatActivity implements PaginaWeb.Casa
         pagina.abrir(url);
     }
 
+    @Override protected void onStart() { super.onStart(); Avisos.enPantalla++; }
+    @Override protected void onStop() { super.onStop(); Avisos.enPantalla--; }
     @Override protected void onResume() { super.onResume(); pintar(); }
     @Override protected void onDestroy() { abiertas--; pagina.cerrar(); super.onDestroy(); }
     @Override public void finish() { super.finish(); overridePendingTransition(R.anim.vuelve, R.anim.sale); }
 
-    private String limpia() { return Uri.parse(pagina.direccion()).buildUpon().fragment(null).clearQuery().build().toString(); }
+    /** Dirección para compartir: sin lo que agrega la web, salvo el voucher, que sin sus datos no abre. */
+    private String limpia() { if (Sitio.camino(Uri.parse(pagina.direccion())).startsWith("/api/")) return pagina.direccion(); return Uri.parse(pagina.direccion()).buildUpon().fragment(null).clearQuery().build().toString(); }
 
     private void pintar() {
         boolean si = Favoritos.esta(this, url);
@@ -75,14 +82,17 @@ public class DetalleActivity extends AppCompatActivity implements PaginaWeb.Casa
         corazon.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         boolean estaba = Favoritos.esta(this, url);
         if (estaba) Favoritos.sacar(this, url);
-        else { Favoritos.poner(this, new Favoritos.Paseo(limpia(), titulo.getText().toString(), foto), 0); if (!foto.isEmpty()) Fotos.bajar(this, foto); }
+        else { Favoritos.poner(this, new Favoritos.Paseo(limpia(), titulo.getText().toString(), foto, precio), 0); if (!foto.isEmpty()) Fotos.bajar(this, foto); }
         pintar();
         corazon.setScaleX(.7f); corazon.setScaleY(.7f); corazon.animate().scaleX(1).scaleY(1).setDuration(220).setInterpolator(new android.view.animation.OvershootInterpolator(3));
         Snackbar s = Snackbar.make(findViewById(R.id.raiz), estaba ? R.string.quitado : R.string.guardado, Snackbar.LENGTH_SHORT);
         if (!estaba) s.setAction(R.string.ver, v -> seccion(null, Sitio.FAVORITOS));
         s.getView().setTranslationY(-84 * dp); // por encima de la barra "Reservar"
         s.show();
+        if (!estaba) Avisos.permiso(this, permiso);
     }
+
+    private static boolean indice(String c) { return c.equals("/blog/") || c.startsWith("/blog/categoria/") || c.startsWith("/blog/buscar/"); }
 
     private void seccion(Uri u, int s) {
         Intent i = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("seccion", s);
@@ -93,11 +103,13 @@ public class DetalleActivity extends AppCompatActivity implements PaginaWeb.Casa
     @Override public boolean enlace(PaginaWeb p, Uri u) {
         int s = Sitio.seccion(u);
         if (s >= 0) { seccion(u, s); return true; }
-        if (Sitio.camino(u).equals(Sitio.camino(Uri.parse(pagina.direccion()))) || abiertas >= TOPE) return false;
+        String va = Sitio.camino(u), esta = Sitio.camino(Uri.parse(pagina.direccion()));
+        if (va.equals(esta) || abiertas >= TOPE || (indice(va) && indice(esta))) return false; // buscador y categorías del blog: en la misma pantalla
         abrir(this, u.toString());
         return true;
     }
-    @Override public void datos(PaginaWeb p, String u, String t, String f, String w) { url = u; foto = f; titulo.setText(t); pintar(); }
+    @Override public void pagada(PaginaWeb p) { Avisos.permiso(this, permiso); }
+    @Override public void datos(PaginaWeb p, String u, String t, String f, double pr, String w) { url = u; foto = f; precio = pr; titulo.setText(t); pintar(); }
     @Override public void ventana(PaginaWeb p, boolean abierta) { barra.setVisibility(abierta ? View.GONE : View.VISIBLE); raya.setVisibility(barra.getVisibility()); }
     @Override public void bajada(PaginaWeb p, int y) {
         // El nombre pasa a la barra cuando el título de la página ya no se ve.

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp" android:background="@drawable/tarjeta_borde" android:orientation="vertical" android:paddingStart="16dp" android:paddingTop="14dp" android:paddingEnd="8dp" android:paddingBottom="8dp">
+    <TextView android:id="@+id/estado" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="@font/familjen_semi" android:textSize="14sp" />
+    <TextView android:id="@+id/titulo" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:fontFamily="@font/besley_negrita" android:textColor="@color/tinta" android:textSize="19sp" />
+    <TextView android:id="@+id/cuando" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:fontFamily="@font/familjen_semi" android:textColor="@color/tinta" android:textSize="16sp" />
+    <TextView android:id="@+id/detalle" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/gris" android:textSize="15sp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+        <com.google.android.material.button.MaterialButton android:id="@+id/principal" android:layout_width="wrap_content" android:layout_height="52dp" android:fontFamily="@font/familjen_semi" android:textSize="15sp" app:cornerRadius="8dp" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/calendario" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="52dp" android:layout_marginStart="4dp" android:fontFamily="@font/familjen_semi" android:text="@string/calendario" android:textSize="15sp" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/whatsapp" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="52dp" android:fontFamily="@font/familjen_semi" android:text="@string/consulta" android:textColor="@color/whatsapp" android:textSize="15sp" />
+    </LinearLayout>
+</LinearLayout>

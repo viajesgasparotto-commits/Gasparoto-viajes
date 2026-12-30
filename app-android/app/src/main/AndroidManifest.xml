@@ -3,6 +3,8 @@
      los paseos, precios, reservas y pagos salen de la web (ver LEEME.md). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Recordatorios de reservas y bajas de precio: Android 13 le pregunta al cliente la primera vez que hace falta. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="false"

@@ -9,6 +9,7 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
+import android.print.PrintManager;
 import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -41,7 +42,8 @@ final class PaginaWeb extends FrameLayout {
     interface Casa {
         /** true si la app se encarga del enlace; false para abrirlo en esta misma página. */
         boolean enlace(PaginaWeb p, Uri u);
-        default void datos(PaginaWeb p, String url, String titulo, String foto, String wa) {}
+        default void datos(PaginaWeb p, String url, String titulo, String foto, double precio, String wa) {}
+        default void pagada(PaginaWeb p) {}
         default void ventana(PaginaWeb p, boolean abierta) {}
         default void lista(PaginaWeb p) {}
         default void bajada(PaginaWeb p, int y) {}
@@ -109,7 +111,7 @@ final class PaginaWeb extends FrameLayout {
         try {
             JSONObject j = new JSONObject(String.valueOf(d));
             switch (j.optString("t")) {
-                case "pagina": casa.datos(this, j.optString("url"), j.optString("titulo").replaceAll("\\s+", " ").trim(), j.optString("foto"), j.optString("wa")); break;
+                case "pagina": casa.datos(this, j.optString("url"), j.optString("titulo").replaceAll("\\s+", " ").trim(), j.optString("foto"), j.optDouble("precio", 0), j.optString("wa")); break;
                 case "ventana": casa.ventana(this, j.optBoolean("v")); if (tirar != null) tirar.setEnabled(!j.optBoolean("v")); break;
                 case "copiar":
                     ((ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText(a.getString(R.string.app_name), j.optString("s")));
@@ -117,6 +119,15 @@ final class PaginaWeb extends FrameLayout {
                     // Desde Android 13 el propio celular muestra qué se copió.
                     if (Build.VERSION.SDK_INT < 33) Toast.makeText(a, R.string.copiado, Toast.LENGTH_SHORT).show();
                     break;
+                case "reserva": { Reserva r = Reserva.nueva(a, j); if (r != null) Avisos.esperarPago(a, r.id()); break; }
+                case "estado": {
+                    int id = j.optInt("id"); String v = j.optString("v");
+                    if (id == 0 || !Reserva.estado(a, id, v)) break;
+                    if (v.equals(Reserva.PAGADA)) { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); Avisos.recordar(a, Reserva.una(a, id)); casa.pagada(this); } else Avisos.olvidar(a, id);
+                    break;
+                }
+                case "calendario": { Reserva r = Reserva.una(a, j.optInt("id")); if (r != null) Fuera.calendario(a, r); break; }
+                case "imprimir": ((PrintManager) a.getSystemService(Context.PRINT_SERVICE)).print(a.getString(R.string.voucher), web.createPrintDocumentAdapter("voucher-gasparotto"), null); break;
                 default: break;
             }
         } catch (JSONException e) { /* mensaje que no es de app.js */ }

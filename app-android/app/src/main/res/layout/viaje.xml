@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+    <LinearLayout android:id="@+id/cabeza" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/tarjeta_azul" android:orientation="vertical" android:padding="20dp">
+        <TextView android:id="@+id/numero" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="@font/besley_negrita" android:textColor="@color/fondo" android:textSize="26sp" />
+        <TextView android:id="@+id/detalle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="#D9FFFFFF" android:textSize="16sp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButton android:id="@+id/fecha" android:layout_width="wrap_content" android:layout_height="52dp" android:fontFamily="@font/familjen_semi" android:textColor="@color/marca" android:textSize="15sp" app:backgroundTint="@color/fondo" app:cornerRadius="8dp" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/borrar" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="52dp" android:layout_marginStart="8dp" android:fontFamily="@font/familjen_semi" android:text="@string/borrar" android:textColor="@color/fondo" android:textSize="15sp" />
+        </LinearLayout>
+    </LinearLayout>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="28dp" android:layout_marginBottom="12dp" android:accessibilityHeading="true" android:fontFamily="@font/besley_negrita" android:text="@string/mis_reservas" android:textColor="@color/tinta" android:textSize="20sp" />
+    <LinearLayout android:id="@+id/vacio" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/tarjeta_clara" android:orientation="vertical" android:padding="20dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:lineSpacingMultiplier="1.15" android:text="@string/sin_reservas" android:textColor="@color/gris" android:textSize="16sp" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/ver" android:layout_width="wrap_content" android:layout_height="52dp" android:layout_marginTop="12dp" android:fontFamily="@font/familjen_semi" android:text="@string/ver_paseos" android:textSize="15sp" app:cornerRadius="8dp" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/lista" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+</LinearLayout>

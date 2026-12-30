@@ -32,6 +32,7 @@ const T={css:"text/css",js:"text/javascript",webp:"image/webp",png:"image/png",s
 http.createServer(async(q,s)=>{const u=new URL(q.url,O);try{
  if(u.pathname=="/__c"){country=u.searchParams.get("c")||country;return s.end("ok")}
  if(u.pathname=="/__pay"){db.exec("UPDATE bookings SET status='pagada', paid_at=CURRENT_TIMESTAMP WHERE status='pendiente'");return s.end("ok")}
+ if(u.pathname=="/__precio"){const x=db.prepare("SELECT id FROM packages WHERE slug=?").get(u.searchParams.get("s"));return s.end(JSON.stringify(await call("PUT","packages/"+x.id,{price:u.searchParams.get("p")})??"ok"))}
  if(u.pathname==="/admin/"){s.setHeader("content-type","text/html");return s.end(fs.readFileSync(R+"dist/admin/index.html"))}
  const f=R+"public"+u.pathname;if(/\.\w+$/.test(u.pathname)&&fs.existsSync(f)){s.setHeader("content-type",T[f.split(".").pop()]||"application/octet-stream");return s.end(fs.readFileSync(f))}
  const ch=[];for await(const c of q)ch.push(c);const h={...q.headers,"cf-ipcountry":country,"cf-connecting-ip":"10.8."+(ip++%250)+"."+(ip%200)};delete h.connection;delete h["content-length"];

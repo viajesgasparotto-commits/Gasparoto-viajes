@@ -6,11 +6,9 @@
     <string name="ruta"></string>
     <string name="inicio">Início</string>
     <string name="paseos">Passeios</string>
-    <string name="tango">Tango</string>
     <string name="favoritos">Favoritos</string>
     <string name="mas">Mais</string>
     <string name="titulo_paseos">Passeios e pacotes</string>
-    <string name="titulo_tango">Shows de tango</string>
     <string name="buscar">Buscar passeios</string>
     <string name="volver">Voltar</string>
     <string name="compartir">Compartilhar</string>
@@ -31,9 +29,6 @@
     <string name="notas">Dicas de Buenos Aires</string>
     <string name="notas_txt">Guias em português</string>
     <string name="traslados">Traslados</string>
-    <string name="nosotros">Quem somos</string>
-    <string name="clientes">Nossos clientes</string>
-    <string name="contacto">Contato</string>
     <string name="idioma">Idioma</string>
     <string name="idioma_actual">Português</string>
     <string name="moneda">Moeda</string>
@@ -43,4 +38,52 @@
     <string name="version">Versão %s</string>
     <string name="copiado">Copiado</string>
     <string name="sin_app">Não há um aplicativo para abrir isso</string>
+    <string name="viaje">Viagem</string>
+    <string name="mi_viaje">Minha viagem</string>
+    <string name="cuando">Quando você viaja?</string>
+    <string name="cuando_txt">Conte a data e avisamos quando estiver chegando.</string>
+    <string name="elegir_fecha">Escolher a data</string>
+    <string name="cambiar">Mudar</string>
+    <string name="borrar">Apagar</string>
+    <string name="hoy">É hoje!</string>
+    <string name="en_viaje">Boa viagem!</string>
+    <string name="mis_reservas">Minhas reservas</string>
+    <string name="sin_reservas">As reservas que você fizer no app aparecem aqui, com voucher e lembrete.</string>
+    <string name="pagada">Paga e confirmada</string>
+    <string name="pendiente">Aguardando pagamento</string>
+    <string name="vencida">Prazo de pagamento vencido</string>
+    <string name="cancelada">Cancelada</string>
+    <string name="voucher">Voucher</string>
+    <string name="calendario">Calendário</string>
+    <string name="pagar">Pagar</string>
+    <string name="reservar_otra">Reservar de novo</string>
+    <string name="consulta">WhatsApp</string>
+    <string name="consulta_txt">Olá! Tenho uma dúvida sobre a reserva #%1$d: %2$s</string>
+    <string name="reserva_n">Reserva #%1$d</string>
+    <string name="quitar_reserva">Tirar da lista?</string>
+    <string name="quitar_reserva_txt">Só some deste celular. Não cancela a reserva.</string>
+    <string name="sacar">Tirar</string>
+    <string name="no">Não</string>
+    <string name="donde">Onde estamos</string>
+    <string name="avisos">Notificações</string>
+    <string name="avisos_txt">Lembretes dos passeios e queda de preço</string>
+    <string name="canal_reservas">Minhas reservas</string>
+    <string name="canal_viaje">Minha viagem</string>
+    <string name="canal_precios">Queda de preço nos favoritos</string>
+    <string name="av_pago">Pagamento confirmado</string>
+    <string name="av_pago_txt">%1$s está garantido. Toque para ver o voucher.</string>
+    <string name="av_manana">Amanhã: %1$s</string>
+    <string name="av_hoy">Hoje: %1$s</string>
+    <string name="av_hora">Às %1$s. Toque para ver o voucher.</string>
+    <string name="av_sin_hora">Toque para ver o voucher.</string>
+    <string name="av_precio">Baixou de preço: %1$s</string>
+    <string name="av_precio_txt">De %1$s por %2$s</string>
+    <string name="av_semana">Falta uma semana para a sua viagem</string>
+    <string name="av_semana_txt">Já escolheu os seus passeios? Veja os seus favoritos.</string>
+    <string name="av_vispera">Amanhã você viaja!</string>
+    <string name="av_vispera_txt">Confira as suas reservas antes de sair.</string>
+    <string name="direccion" translatable="false">Florida 537, Local 356, Buenos Aires</string>
+    <string name="tango" translatable="false">Tango</string>
+    <plurals name="faltan"><item quantity="one">Falta %d dia</item><item quantity="other">Faltam %d dias</item></plurals>
+    <plurals name="personas"><item quantity="one">%d pessoa</item><item quantity="other">%d pessoas</item></plurals>
 </resources>

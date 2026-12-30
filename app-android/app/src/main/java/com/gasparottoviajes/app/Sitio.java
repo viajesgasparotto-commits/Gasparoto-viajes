@@ -5,7 +5,7 @@ import android.net.Uri;
 
 /** Direcciones de la web: cuáles son propias y a qué parte de la app corresponden. */
 final class Sitio {
-    static final int INICIO = 0, PASEOS = 1, TANGO = 2, FAVORITOS = 3, MAS = 4;
+    static final int INICIO = 0, PASEOS = 1, FAVORITOS = 2, VIAJE = 3, MAS = 4;
     private static final Uri WEB = Uri.parse(BuildConfig.WEB);
 
     private Sitio() {}
@@ -25,7 +25,6 @@ final class Sitio {
     static int seccion(Uri u) {
         String p = camino(u);
         if (p.equals("/")) return INICIO;
-        if (p.equals("/paquetes/categoria/show-de-tango/")) return TANGO;
         if (p.equals("/paquetes/") || p.startsWith("/paquetes/categoria/") || p.equals("/servicios/")) return PASEOS;
         return -1;
     }
@@ -39,5 +38,5 @@ final class Sitio {
         return BuildConfig.WEB + (una ? "" : c.getString(R.string.ruta)) + camino;
     }
 
-    static String raiz(Context c, int seccion) { return url(c, seccion == PASEOS ? "/paquetes/" : seccion == TANGO ? "/paquetes/categoria/show-de-tango/" : "/"); }
+    static String raiz(Context c, int seccion) { return url(c, seccion == PASEOS ? "/paquetes/" : "/"); }
 }

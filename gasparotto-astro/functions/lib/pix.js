@@ -12,6 +12,7 @@
 // WOOVI_API (opcional): https://api.woovi-sandbox.com para probar en el ambiente de pruebas de Woovi.
 import { setBookingStatus } from "./booking.js";
 import { anotarError } from "./errores.js";
+import { cancelMpar, mparEnabled, syncMparRef } from "./mpar.js"; // se importan entre sí: solo se usan dentro de funciones, nunca al cargar
 
 const MP = "https://api.mercadopago.com";
 const enc = new TextEncoder();
@@ -87,26 +88,32 @@ export async function cancelPix(env, ref) {
 
 // El medio de pago no contestó (caído, saturado o la clave no anda): no se sabe si pagó. retry = hay que volver a preguntar.
 // Con 404 u otro rechazo claro no se insiste.
-const sinRespuesta = (status) => ({ paid: false, ...(!status || status >= 500 || [401, 403, 408, 429].includes(status) ? { retry: true, status: "sin respuesta " + (status || "de red") } : {}) });
+export const sinRespuesta = (status) => ({ paid: false, ...(!status || status >= 500 || [401, 403, 408, 429].includes(status) ? { retry: true, status: "sin respuesta " + (status || "de red") } : {}) });
 
-// Red de seguridad: los Pix que figuran sin pagar se vuelven a preguntar por si el aviso se perdió (cliente que pagó y cerró la página).
+// Red de seguridad: los Pix y los pagos de Mercado Pago que figuran sin pagar se vuelven a preguntar por si el aviso se perdió (cliente que pagó y cerró la página).
 // Lo corre el cron. Cada reserva se consulta como mucho cada 30 min, durante 48 h, y solo si ya pasaron 3 min desde que se creó.
 // También las canceladas sin pago anotado: si el cliente pagó y después tocó "liberar", esa plata no puede quedar sin que nadie la vea.
 export async function conciliarPix(db, env, max = 4) {
-  if (!pixEnabled(env)) return { conciliados: 0, revisados: 0 };
-  const rows = (await db.prepare(`SELECT id, payment_ref FROM bookings WHERE status IN ('pendiente','vencida','cancelada') AND COALESCE(paid_at,'') = '' AND COALESCE(payment_ref,'') <> '' AND COALESCE(parent_id,0)=0
-    AND created_at >= datetime('now','-48 hours') AND created_at <= datetime('now','-3 minutes') AND COALESCE(pay_checked_at,'') <= datetime('now','-30 minutes')
-    ORDER BY COALESCE(pay_checked_at,''), id DESC LIMIT ?`).bind(max).all()).results || [];
-  const pagadas = [];
-  for (const b of rows) {
-    const r = await syncPayment(db, env, b.payment_ref);
-    if (r.paid) pagadas.push(b.id);
-    else if (r.status === "amount_mismatch") await anotarError(db, "Pix", `La reserva #${b.id} tiene un pago por un monto distinto: revisala`);
-    // Si el medio de pago no contesta no se marca: se reintenta en la próxima pasada.
-    if (r.retry) { await anotarError(db, "Pix", `El medio de pago no responde (${r.status})`); break; }
-    await db.prepare("UPDATE bookings SET pay_checked_at=CURRENT_TIMESTAMP WHERE id=?").bind(b.id).run();
+  const pix = pixEnabled(env), pagadas = []; let revisados = 0;
+  const conPix = "COALESCE(payment_ref,'') <> ''", conMp = "COALESCE(mpar_ref,'') <> ''";
+  // Por separado: si uno de los dos medios no contesta, no frena la revisión del otro.
+  for (const [on, medio, cual] of [[pix, "Pix", conPix], [mparEnabled(env), "Mercado Pago", pix ? `${conMp} AND NOT (${conPix})` : conMp]]) {
+    if (!on) continue;
+    const rows = (await db.prepare(`SELECT id, payment_ref, mpar_ref FROM bookings WHERE status IN ('pendiente','vencida','cancelada') AND COALESCE(paid_at,'') = '' AND ${cual} AND COALESCE(parent_id,0)=0
+      AND created_at >= datetime('now','-48 hours') AND created_at <= datetime('now','-3 minutes') AND COALESCE(pay_checked_at,'') <= datetime('now','-30 minutes')
+      ORDER BY COALESCE(pay_checked_at,''), id DESC LIMIT ?`).bind(max).all()).results || [];
+    revisados += rows.length;
+    for (const b of rows) {
+      let r = medio === "Pix" ? await syncPayment(db, env, b.payment_ref) : await syncMparRef(db, env, b.mpar_ref);
+      if (medio === "Pix" && !r.paid && !r.retry && b.mpar_ref) { const m = await syncMparRef(db, env, b.mpar_ref); if (m.paid || m.status === "amount_mismatch") r = m; } // abrió los dos
+      if (r.paid) pagadas.push(b.id);
+      else if (r.status === "amount_mismatch") await anotarError(db, medio, `La reserva #${b.id} tiene un pago por un monto distinto: revisala`);
+      // Si el medio de pago no contesta no se marca: se reintenta en la próxima pasada.
+      if (r.retry) { await anotarError(db, medio, `El medio de pago no responde (${r.status})`); break; }
+      await db.prepare("UPDATE bookings SET pay_checked_at=CURRENT_TIMESTAMP WHERE id=?").bind(b.id).run();
+    }
   }
-  return { conciliados: pagadas.length, revisados: rows.length, ...(pagadas.length ? { pagadas } : {}) };
+  return { conciliados: pagadas.length, revisados, ...(pagadas.length ? { pagadas } : {}) };
 }
 
 // Consulta un pago y, si está aprobado y coincide con la reserva, la deja "pagada". Lo usan el webhook y la consulta de estado.
@@ -131,14 +138,21 @@ export async function syncPayment(db, env, paymentId) {
 
 // La reserva pasa a pagada comprobando el cupo; si el día se llenó mientras tanto (pago tardío) igual se registra: el dinero ya entró.
 export async function markPaid(db, env, b, via = "pix") {
-  const bid = b.id;
-  if (b.status === "pagada") return { paid: true, id: bid };
+  const bid = b.id, x = (await db.prepare("SELECT paid_with, payment_ref, mpar_pref FROM bookings WHERE id=?").bind(bid).first().catch(() => null)) || {};
+  if (b.status === "pagada") {
+    // Ya estaba pagada por el otro medio: el cliente pagó dos veces. No se puede arreglar solo, pero tiene que quedar a la vista.
+    if (x.paid_with === "manual") await db.prepare("UPDATE bookings SET paid_with=? WHERE id=?").bind(via, bid).run(); // la marcaron a mano antes de que llegara el aviso
+    else if (x.paid_with && x.paid_with !== via) await anotarError(db, "Pago doble", `La reserva #${bid} se pagó con Pix y con Mercado Pago: devolvé uno`);
+    return { paid: true, id: bid };
+  }
   // Ya se había cobrado y el equipo la canceló (por ejemplo, con reembolso): un aviso repetido no la revive.
   if (b.status === "cancelada" && b.paid_at) return { paid: false, status: "cancelada", id: bid };
   await db.prepare("UPDATE bookings SET paid_with=? WHERE id=?").bind(via, bid).run().catch(() => {});
   const r = await setBookingStatus(db, env, bid, "pagada");
   if (!r.ok) await db.prepare("UPDATE bookings SET status='pagada', hold_until='', message=TRIM(COALESCE(message,'') || ' [Pago online recibido sin cupo: revisar o reembolsar]'), updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(bid).run();
   await db.prepare("UPDATE bookings SET paid_at=CURRENT_TIMESTAMP WHERE id=? AND (paid_at IS NULL OR paid_at='')").bind(bid).run();
+  // El cobro por el otro medio se anula: que nadie pague dos veces la misma reserva.
+  if (via === "pix" ? x.mpar_pref : x.payment_ref) await (via === "pix" ? cancelMpar(env, x.mpar_pref) : cancelPix(env, x.payment_ref));
   // Paquete que combina servicios: si no hubo cupo para alguno, la plata ya entró igual; los servicios quedan pagados para que el equipo lo resuelva.
   if (!r.ok) await db.prepare("UPDATE bookings SET status='pagada', hold_until='', updated_at=CURRENT_TIMESTAMP WHERE parent_id=?").bind(bid).run();
   return { paid: true, id: bid };

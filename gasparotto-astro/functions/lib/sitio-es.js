@@ -8,6 +8,7 @@ import { memoize } from "./edge.js";
 import { SITE } from "./site.js";
 import { CLIENTES_PATH } from "./clientes.js";
 import { PT, ES, EN, TRANSLATED } from "./i18n.js";
+import { textoDePrecio } from "./translations.js";
 
 // ¿Esta ruta (portuguesa, sin prefijo de idioma) existe también en español e inglés aunque no tenga traducción propia?
 export function fixedPage(path) {
@@ -55,7 +56,8 @@ export function overlayPkgs(list, map, lang = ES) {
     const t = tr.get(p.id);
     if (!t) return p;
     const o = { ...p, slug: t.slug };
-    for (const k of CARD_FIELDS) if (t.data[k]) o[k] = t.data[k];
+    const d = textoDePrecio(p, t.data);
+    for (const k of CARD_FIELDS) if (d[k]) o[k] = d[k];
     return o;
   });
 }

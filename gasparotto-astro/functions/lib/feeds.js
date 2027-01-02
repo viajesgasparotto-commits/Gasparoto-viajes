@@ -10,6 +10,8 @@ import { PT, TRANSLATED, itemPath, langPathOf } from "./i18n.js";
 import { fixedPage as trFixedPage } from "./sitio-es.js";
 import { SITE } from "./site.js";
 import { rows, LIVE, allCats } from "./datos-sitio.js";
+import { eventDayOf, notPast } from "./vitrine.js";
+import { todayBA } from "./booking.js";
 
 // Catálogo para Meta (anuncios dinámicos / Advantage+ catálogo): todos los paquetes y servicios publicados, en CSV.
 // Meta lo descarga una vez por día (Administrador de ventas › Catálogo › Orígenes de datos): los paquetes nuevos entran solos.
@@ -19,7 +21,7 @@ export async function metaCatalog(env) {
   const q = (v) => `"${String(v ?? "").replace(/"/g, '""').replace(/\s+/g, " ").trim()}"`;
   const head = ["id", "title", "description", "availability", "condition", "price", "sale_price", "link", "image_link", "brand", "product_type", "google_product_category", "custom_label_0"];
   const lines = [head.join(",")];
-  for (const p of list) {
+  for (const p of list.filter(notPast)) { // un evento que ya pasó no se anuncia: Meta seguía mostrándolo "en stock"
     const opt = cheapestOption(optionsOf(p));
     const raw = opt ? opt.price : p.price, n = parsePrice(raw);
     if (!n || !p.image) continue; // Meta exige precio e imagen
@@ -39,7 +41,7 @@ export async function sitemap(env) {
     d = ymd(d);
     if (d && (!lastmod.get(path) || d > lastmod.get(path))) lastmod.set(path, d);
   };
-  const dynamic = [];
+  const dynamic = [], hoy = todayBA();
   if (env.DB) {
     const read = async (table, cols, extra = "") => {
       try { return (await env.DB.prepare(`SELECT ${cols} FROM ${table} WHERE published=1${extra}`).all()).results; }
@@ -54,7 +56,9 @@ export async function sitemap(env) {
         dynamic.push({ path: `/blog/${r.slug}/`, lastmod: ymd(d), image: r.image || "" });
         bump("/blog/", d); note("posts", r.category, d);
       }
-      for (const r of await read("packages", "slug, category, subcategory, created_at, updated_at, image")) {
+      for (const r of await read("packages", "slug, category, subcategory, created_at, updated_at, image, CASE WHEN json_valid(meta) THEN json_extract(meta,'$.facts') END facts")) {
+        const ev = (() => { try { return eventDayOf(JSON.parse(r.facts || "[]")); } catch { return ""; } })();
+        if (ev && ev < hoy) continue; // la ficha de un evento pasado lleva a su categoría: no va en el sitemap
         const d = r.updated_at || r.created_at;
         dynamic.push({ path: `/paquetes/${r.slug}/`, lastmod: ymd(d), image: r.image || "" });
         note("packages", r.category, d);

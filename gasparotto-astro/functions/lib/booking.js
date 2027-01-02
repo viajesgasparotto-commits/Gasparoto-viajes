@@ -3,7 +3,7 @@
 // anticipación mínima y horizonte de venta. Excepción por día: cerrado, abierto a la fuerza (aunque el día de semana esté apagado) o con cupo propio.
 // Ocupación: reservas pagadas + reservas pendientes con retención vigente (bookings; las crea createBooking, fase 2).
 import { parsePrice, priceCurrency } from "./seo.js";
-import { normTime, optionsOf, optionTimes, qtyTable, timesOf } from "./ficha.js";
+import { eventDay, normTime, optionsOf, optionTimes, qtyTable, timesOf } from "./ficha.js";
 const num = (v, d, lo, hi) => { const n = Math.round(Number(v)); return Math.min(hi, Math.max(lo, Number.isFinite(n) ? n : d)); };
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -80,9 +80,10 @@ export function priceTotal(unitCents, adults, ages, tiers) {
 
 // Configuración normalizada de un paquete (acepta la fila de packages o el cuerpo del panel).
 export function bookingConfig(p = {}) {
-  const min = num(p.min_pax, 1, 1, 99);
+  const min = num(p.min_pax, 1, 1, 99), evento = eventDay(p);
   const cfg = {
-    enabled: Number(p.booking_enabled) === 1,
+    // Un evento de fecha única que ya pasó no se reserva: el Réveillon del jueves 31/12 quedaba abierto para el jueves siguiente.
+    enabled: Number(p.booking_enabled) === 1 && !(evento && evento < todayBA()),
     min_pax: min,
     max_pax: num(p.max_pax, 10, min, 99),
     capacity: num(p.daily_capacity, 20, 1, 9999),

@@ -7,7 +7,7 @@
 // servidor y se comparan referencia, estado, moneda y monto.
 // Configuración (secrets de Cloudflare): MPAR_ACCESS_TOKEN (Access Token de producción de la cuenta argentina) y, opcional,
 // MPAR_WEBHOOK_SECRET (clave secreta de los webhooks de la aplicación, para verificar la firma de los avisos).
-import { holdKids, markPaid } from "./pix.js";
+import { holdKids, markPaid, sinRespuesta } from "./pix.js";
 import { fxArsRate } from "./fx.js";
 
 const MP = "https://api.mercadopago.com";
@@ -103,7 +103,7 @@ export async function cancelMpar(env, pref) {
 }
 
 // Revisa un pago concreto (aviso de Mercado Pago) o, sin id, busca los pagos de la reserva por su referencia (consulta de estado).
-// Si hay uno aprobado que coincide en referencia, moneda y monto, la reserva queda pagada. Devuelve { paid, status?, id? }.
+// Si hay uno aprobado que coincide en referencia, moneda y monto, la reserva queda pagada. Devuelve { paid, status?, id?, retry? } (retry: Mercado Pago no contestó, hay que volver a preguntar).
 async function checkPay(db, env, pay) {
   const m = String(pay.external_reference || "").match(MPAR_REF);
   if (!m) return { paid: false };
@@ -115,21 +115,24 @@ async function checkPay(db, env, pay) {
 }
 export async function syncMparPayment(db, env, paymentId) {
   if (!mparEnabled(env) || !/^\d{3,20}$/.test(String(paymentId))) return { paid: false };
+  let pay;
   try {
     const r = await fetch(`${MP}/v1/payments/${paymentId}`, { headers: auth(env) });
-    if (!r.ok) return { paid: false };
-    return checkPay(db, env, await r.json());
-  } catch { return { paid: false }; }
+    if (!r.ok) return sinRespuesta(r.status);
+    pay = await r.json();
+  } catch { return sinRespuesta(0); }
+  return checkPay(db, env, pay);
 }
 export async function syncMparRef(db, env, ref) {
   if (!mparEnabled(env) || !MPAR_REF.test(String(ref))) return { paid: false };
+  let list;
   try {
     const r = await fetch(`${MP}/v1/payments/search?external_reference=${encodeURIComponent(ref)}&sort=date_created&criteria=desc&limit=10`, { headers: auth(env) });
-    if (!r.ok) return { paid: false };
-    const list = ((await r.json()) || {}).results || [];
-    const ok = list.find((p) => p.status === "approved") || list[0];
-    return ok ? checkPay(db, env, ok) : { paid: false };
-  } catch { return { paid: false }; }
+    if (!r.ok) return sinRespuesta(r.status);
+    list = ((await r.json()) || {}).results || [];
+  } catch { return sinRespuesta(0); }
+  const ok = list.find((p) => p.status === "approved") || list[0];
+  return ok ? checkPay(db, env, ok) : { paid: false };
 }
 
 // Firma del aviso (si se cargó MPAR_WEBHOOK_SECRET): cabecera x-signature "ts=...,v1=..." sobre "id:<data.id>;request-id:<x-request-id>;ts:<ts>;".

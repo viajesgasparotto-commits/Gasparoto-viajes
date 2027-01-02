@@ -60,7 +60,8 @@ export async function manejarConsultas({ request, env, res, id, method }) {
       const b = await request.json().catch(() => ({}));
       const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 500);
       if (!ids.length) return json({ error: "No hay consultas seleccionadas." }, 400);
-      const r = await env.DB.prepare(`DELETE FROM leads WHERE id IN (${ids.map(() => "?").join(",")})`).bind(...ids).run();
+      // La lista va en un solo valor: D1 acepta hasta 100 por consulta y al elegir más el borrado fallaba (1/1/2027).
+      const r = await env.DB.prepare("DELETE FROM leads WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(ids)).run();
       return json({ ok: true, deleted: r.meta?.changes || 0 });
     }
     if (method === "DELETE" && rid) {

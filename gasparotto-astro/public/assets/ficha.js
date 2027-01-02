@@ -31,6 +31,9 @@
     });
     doc.addEventListener("keydown", function (e) {
       if (!bk.classList.contains("is-open")) return;
+      // Con otra ventana encima (el pago Pix o el día de un servicio), las teclas son de esa: Escape cerraba las dos y se perdía de vista la reserva.
+      var ps = doc.querySelector("[data-psheet]");
+      if ((ps && !ps.hidden) || doc.querySelector(".gvm")) return;
       if (e.key === "Escape") { shut(); return; }
       if (e.key === "Tab") { // el foco no sale de la ventana
         var f = panel.querySelectorAll('a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])');

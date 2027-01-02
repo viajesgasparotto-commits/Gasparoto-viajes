@@ -78,6 +78,12 @@ async function publicBook(request, env) {
   return json({ ok: true, id: r.id, token: r.token, total: r.total / 100, currency: r.currency, hold_minutes: r.hold_minutes, expires_in: r.expires_in, pay: online && canPayPix(env, { currency: r.currency, total: r.total }) ? "pix" : "", mp, package: p.title, option: r.option || "", date: String(b.date), time: r.time || "", pax, itin: r.itin || [] });
 }
 
+// ¿Entró un pago por cualquiera de los dos medios? Se pregunta antes de cancelar, borrar o dar por vencida una reserva.
+async function yaPago(env, b) {
+  for (const [ref, mirar] of [[b.payment_ref, syncPayment], [b.mpar_ref, syncMparRef]]) if (ref) { const r = await mirar(env.DB, env, ref); if (r.paid) return r; }
+  return { paid: false };
+}
+
 // El cliente libera su retención (se arrepintió o se equivocó de fecha): solo con el token que recibió al reservar y solo si sigue pendiente.
 async function publicBookCancel(request, env) {
   if (!env.DB) return json({ error: "sin base" }, 503);
@@ -87,9 +93,9 @@ async function publicBookCancel(request, env) {
   const id = Number(b.id), token = String(b.token || "");
   if (!Number.isInteger(id) || id < 1 || token.length < 16) return json({ error: "Datos inválidos" }, 400);
   try { await ensureSchema(env.DB); } catch { return json({ error: "base no disponible" }, 503); }
-  const cur = await env.DB.prepare("SELECT status, payment_ref, mpar_pref FROM bookings WHERE id=? AND token=? AND status IN ('pendiente','pagada')").bind(id, token).first();
+  const cur = await env.DB.prepare("SELECT status, payment_ref, mpar_ref, mpar_pref FROM bookings WHERE id=? AND token=? AND status IN ('pendiente','pagada')").bind(id, token).first();
   // Pagó y enseguida tocó "liberar": la reserva queda pagada, no se cancela.
-  if (cur && (cur.status === "pagada" || (cur.payment_ref && (await syncPayment(env.DB, env, cur.payment_ref)).paid))) return json({ ok: true, released: false, paid: true });
+  if (cur && (cur.status === "pagada" || (await yaPago(env, cur)).paid)) return json({ ok: true, released: false, paid: true });
   const r = await env.DB.prepare("UPDATE bookings SET status='cancelada', hold_until='', updated_at=CURRENT_TIMESTAMP WHERE id=? AND token=? AND status='pendiente'").bind(id, token).run();
   if (r.meta && r.meta.changes) await env.DB.prepare("UPDATE bookings SET status='cancelada', hold_until='', updated_at=CURRENT_TIMESTAMP WHERE parent_id=? AND status='pendiente'").bind(id).run();
   if (r.meta && r.meta.changes && cur && cur.payment_ref) await cancelPix(env, cur.payment_ref); // que no pueda pagar un código de una reserva ya liberada
@@ -167,22 +173,41 @@ async function publicThanks(url, env) {
   try { await ensureSchema(env.DB); } catch { return htmlRes(thanksPage("wait", id, token)); }
   let row = await ownBooking(env, id, token);
   if (!row || !row.id) return htmlRes(thanksPage("err"));
-  if (row.status === "pendiente" && row.mpar_ref) { const s = await syncMparRef(env.DB, env, row.mpar_ref); if (s.paid) row = await ownBooking(env, id, token); }
+  if (["pendiente", "vencida"].includes(row.status) && row.mpar_ref) { const s = await syncMparRef(env.DB, env, row.mpar_ref); if (s.paid) row = await ownBooking(env, id, token); }
   const st = row.status === "pagada" ? "paid" : row.status === "pendiente" && row.hold_left > 0 ? "wait" : "gone";
-  return htmlRes(thanksPage(st, id, token));
+  return htmlRes(thanksPage(st, id, token, row.lang));
 }
-function thanksPage(st, id, token) {
-  const T = {
+// Página a la que vuelve el cliente desde Mercado Pago, en el idioma en que reservó (antes salía siempre en español).
+const GRACIAS = {
+  es: {
+    lang: "es", home: "/es/", back: "Volver a Gasparotto Viajes", voucher: "Descargar voucher",
     paid: ["¡Pago recibido!", "Tu reserva está confirmada. Te escribimos por WhatsApp con los detalles del viaje."],
     wait: ["Estamos confirmando tu pago", "Si ya pagaste, en unos segundos se confirma solo. Si el pago no salió, volvé a la pestaña de la reserva y probá de nuevo."],
     gone: ["La reserva ya no está vigente", "Venció el tiempo para pagar o se canceló. Si ya pagaste, escribinos por WhatsApp y lo resolvemos."],
     err: ["No encontramos la reserva", "Escribinos por WhatsApp y lo vemos."],
-  }[st];
-  const v = st === "paid" ? `<p><a class="b" href="/api/book/voucher?id=${id}&token=${encodeURIComponent(token)}">Descargar voucher</a></p>` : "";
+  },
+  pt: {
+    lang: "pt-BR", home: "/", back: "Voltar para a Gasparotto Viajes", voucher: "Baixar voucher",
+    paid: ["Pagamento recebido!", "Sua reserva está confirmada. Vamos escrever para você pelo WhatsApp com os detalhes do passeio."],
+    wait: ["Estamos confirmando o seu pagamento", "Se você já pagou, ele se confirma sozinho em alguns segundos. Se o pagamento não deu certo, volte para a aba da reserva e tente de novo."],
+    gone: ["A reserva não está mais ativa", "O prazo para pagar terminou ou ela foi cancelada. Se você já pagou, escreva para nós pelo WhatsApp e a gente resolve."],
+    err: ["Não encontramos a reserva", "Escreva para nós pelo WhatsApp e a gente verifica."],
+  },
+  en: {
+    lang: "en", home: "/en/", back: "Back to Gasparotto Viajes", voucher: "Download voucher",
+    paid: ["Payment received!", "Your booking is confirmed. We'll message you on WhatsApp with the details."],
+    wait: ["We're confirming your payment", "If you've already paid, it confirms by itself in a few seconds. If the payment didn't go through, go back to the booking tab and try again."],
+    gone: ["This booking is no longer active", "The time to pay ran out or it was canceled. If you've already paid, message us on WhatsApp and we'll sort it out."],
+    err: ["We couldn't find the booking", "Message us on WhatsApp and we'll look into it."],
+  },
+};
+function thanksPage(st, id, token, lang = "es") {
+  const L = GRACIAS[lang === "es" || lang === "en" ? lang : "pt"], T = L[st];
+  const v = st === "paid" ? `<p><a class="b" href="/api/book/voucher?id=${id}&token=${encodeURIComponent(token)}">${L.voucher}</a></p>` : "";
   const refresh = st === "wait" ? '<meta http-equiv="refresh" content="6">' : "";
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">${refresh}<title>${T[0]} · Gasparotto Viajes</title>
+  return `<!doctype html><html lang="${L.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">${refresh}<title>${T[0]} · Gasparotto Viajes</title>
 <style>body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f6f9;color:#18212e;display:grid;place-items:center;min-height:100vh;padding:16px;box-sizing:border-box}main{max-width:440px;background:#fff;border-radius:16px;padding:28px 24px;box-shadow:0 8px 30px rgba(14,42,71,.08);text-align:center}h1{font-size:1.5rem;margin:0 0 10px}p{line-height:1.5;margin:0 0 14px;color:#3a4656}.b{display:inline-block;background:#0a5ca8;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:10px}a{color:#0a5ca8}</style></head>
-<body><main><h1>${T[0]}</h1><p>${T[1]}</p>${v}<p><a href="/es/">Volver a Gasparotto Viajes</a></p></main></body></html>`;
+<body><main><h1>${T[0]}</h1><p>${T[1]}</p>${v}<p><a href="${L.home}">${L.back}</a></p></main></body></html>`;
 }
 
 // ---------- Voucher de reserva pagada ----------
@@ -239,12 +264,14 @@ async function publicBookStatus(url, request, env) {
   try { await ensureSchema(env.DB); } catch { return json({ error: "base no disponible" }, 503); }
   let row = await ownBooking(env, id, token);
   if (!row || !row.id) return json({ error: "No existe la reserva." }, 404);
-  if (row.status === "pendiente" && row.payment_ref) {
+  // También las vencidas: quien pagó justo al final y vuelve a la página tiene que ver su pago, no "venció".
+  const abierta = row.status === "pendiente" || row.status === "vencida";
+  if (abierta && row.payment_ref) {
     const s = await syncPayment(env.DB, env, row.payment_ref);
     if (s.paid) row = await ownBooking(env, id, token);
   }
-  // Pago con Mercado Pago Argentina en curso: se busca cada 15 s como mucho (la ficha consulta cada 5 s; el aviso suele llegar antes).
-  if (row.status === "pendiente" && row.mpar_ref && mparDue(id)) {
+  // Pago con Mercado Pago Argentina en curso: se busca cada 15 s como mucho (la ficha consulta cada 5 s; el aviso suele llegar antes). Al vencer, siempre: es la última pregunta.
+  if (abierta && row.status !== "pagada" && row.mpar_ref && (row.hold_left <= 0 || mparDue(id))) {
     const s = await syncMparRef(env.DB, env, row.mpar_ref);
     if (s.paid) row = await ownBooking(env, id, token);
   }
@@ -254,7 +281,7 @@ async function publicBookStatus(url, request, env) {
 
 // Llegó un aviso pero el medio de pago no contestó al verificarlo: se responde 503 para que lo mande de nuevo.
 // Antes se respondía "recibido" y ese pago podía quedar sin confirmar.
-async function avisoPendiente(env, r) { await anotarError(env.DB, "Pix", `El medio de pago no responde (${r.status})`); return json({ ok: false, retry: true }, 503); }
+async function avisoPendiente(env, r, medio = "Pix") { await anotarError(env.DB, medio, `El medio de pago no responde (${r.status})`); return json({ ok: false, retry: true }, 503); }
 
 // POST /api/pay/webhook: aviso de Mercado Pago. Se responde 200 rápido siempre que la firma sea válida (si no, reintenta durante días).
 async function payWebhook(request, url, env) {
@@ -287,7 +314,7 @@ async function mparWebhook(request, url, env) {
   const type = String(body.type || url.searchParams.get("type") || url.searchParams.get("topic") || "");
   if (!(await verifyMparWebhook(env, request, dataId))) return json({ error: "firma inválida" }, 401);
   if (type !== "payment" || !dataId) return json({ ok: true, ignored: true });
-  try { await ensureSchema(env.DB); await syncMparPayment(env.DB, env, dataId); } catch { return json({ ok: false }, 500); }
+  try { await ensureSchema(env.DB); const r = await syncMparPayment(env.DB, env, dataId); if (r.retry) return avisoPendiente(env, r, "Mercado Pago"); } catch (e) { await anotarError(env.DB, "aviso de pago", e); return json({ ok: false }, 500); }
   return json({ ok: true });
 }
 
@@ -390,22 +417,28 @@ export async function manejarReservas({ request, env, url, res, id, method, user
         return r.ok ? json({ ok: true, day: r.day, time: r.time }) : json({ error: r.error, code: r.code }, r.status || 400);
       }
       if (!BOOKING_STATUS.includes(b.status) || b.status === "vencida") return json({ error: "Estado inválido" }, 400);
-      // Cancelar una que tiene un Pix generado y sin pagar: primero se pregunta si justo pagó, y después se anula el código (seguía sirviendo hasta 35 min).
-      let cobro = "";
-      if (b.status === "cancelada") {
-        const cur = await env.DB.prepare("SELECT status, payment_ref, paid_at FROM bookings WHERE id=?").bind(rid).first();
-        if (cur && cur.payment_ref && !cur.paid_at && cur.status !== "pagada") {
-          const s = await syncPayment(env.DB, env, cur.payment_ref);
-          if (s.paid) return json({ error: "Esta reserva acaba de figurar como pagada: el Pix entró recién. Si igual querés cancelarla, tocá Cancelar de nuevo y devolvé el pago." }, 409);
-          cobro = cur.payment_ref;
+      // Cancelar o marcar a mano como pagada una que tiene un cobro generado (Pix o Mercado Pago) y sin pagar: primero se pregunta si justo pagó,
+      // y después se anula el cobro (seguía sirviendo hasta 35 min: el cliente podía pagar una reserva cancelada, o pagar dos veces).
+      let cobro = null;
+      if (b.status !== "pendiente") {
+        const cur = await env.DB.prepare("SELECT status, payment_ref, mpar_ref, mpar_pref, paid_at FROM bookings WHERE id=?").bind(rid).first();
+        if (cur && (cur.payment_ref || cur.mpar_ref) && !cur.paid_at && cur.status !== "pagada") {
+          if ((await yaPago(env, cur)).paid) return b.status === "pagada" ? json({ ok: true }) : json({ error: "Esta reserva acaba de figurar como pagada: el pago entró recién. Si igual querés cancelarla, tocá Cancelar de nuevo y devolvé el pago." }, 409);
+          cobro = cur;
         }
       }
       const r = await setBookingStatus(env.DB, env, rid, b.status);
-      if (r.ok && cobro) await cancelPix(env, cobro);
+      if (r.ok && cobro) await Promise.all([cancelPix(env, cobro.payment_ref), cancelMpar(env, cobro.mpar_pref)]);
+      // Marcada a mano: queda la fecha del pago (sale en el voucher) y que no entró por la web. Si fue un error y vuelve a pendiente, se borra.
+      if (r.ok && b.status === "pagada") await env.DB.prepare("UPDATE bookings SET paid_at=CURRENT_TIMESTAMP, paid_with='manual' WHERE id=? AND COALESCE(paid_at,'')=''").bind(rid).run();
+      if (r.ok && b.status === "pendiente") await env.DB.prepare("UPDATE bookings SET paid_at='', paid_with='' WHERE id=? AND paid_with='manual'").bind(rid).run();
       return r.ok ? json({ ok: true }) : json({ error: r.error }, r.status || 400);
     }
     if (method === "DELETE" && rid) {
       // Una reserva pagada no se borra desde el panel (es un registro de venta): primero hay que cancelarla.
+      // Tampoco una que el cliente está pagando ahora: el pago entraría sin reserva a la que corresponda.
+      const viva = await env.DB.prepare("SELECT 1 FROM bookings WHERE id=? AND status='pendiente' AND hold_until > datetime('now') AND (COALESCE(payment_ref,'')<>'' OR COALESCE(mpar_ref,'')<>'')").bind(rid).first();
+      if (viva) return json({ error: "El cliente tiene un pago abierto en esta reserva. Cancelala primero (así se anula el cobro) y después borrala." }, 409);
       const r = await env.DB.prepare("DELETE FROM bookings WHERE id=? AND status<>'pagada'").bind(rid).run();
       if (r.meta?.changes) await env.DB.prepare("DELETE FROM bookings WHERE parent_id=?").bind(rid).run(); // los servicios de un paquete se van con él
       return r.meta?.changes ? json({ ok: true }) : json({ error: "No se puede borrar: no existe o está pagada (cancelala primero)." }, 409);

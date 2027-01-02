@@ -109,10 +109,11 @@ const ATTRS = { a: ["href", "title", "target", "rel", "class"], img: ["src", "al
 // Solo clases de diseño del blog (gvb-*): el resto del HTML pegado se descarta.
 const cleanClass = (v) => String(v).split(/\s+/).filter((c) => /^gvb(-[a-z0-9]+)?$/.test(c)).join(" ");
 
+const letra = (n) => String.fromCodePoint(n > 0 && n <= 0x10ffff ? n : 32); // un número imposible en un enlace pegado tiraba la página
 const decodeEntities = (s) =>
   s
-    .replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16) || 32))
-    .replace(/&#(\d+);?/g, (_, d) => String.fromCodePoint(Number(d) || 32))
+    .replace(/&#x([0-9a-f]+);?/gi, (_, h) => letra(parseInt(h, 16)))
+    .replace(/&#(\d+);?/g, (_, d) => letra(Number(d)))
     .replace(/&colon;/gi, ":")
     .replace(/&(tab|newline);/gi, "")
     .replace(/&amp;/gi, "&");

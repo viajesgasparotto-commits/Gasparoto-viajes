@@ -188,7 +188,7 @@ async function handlePt(ctx) {
   const url = new URL(request.url), path = url.pathname;
   if (path === "/" && url.searchParams.has("p")) {
     const id = (url.searchParams.get("p") || "").replace(/\D/g, "");
-    const post = id && (await rows(env, "SELECT slug FROM posts WHERE legacy_id=? AND published=1", id))[0];
+    const post = id && (await rows(env, `SELECT slug FROM posts WHERE legacy_id=? AND published=1 AND ${LIVE}`, id))[0];
     return Response.redirect(url.origin + (post ? `/blog/${post.slug}/` : legacyTarget(id) || SITE.legacyFallback), 301);
   }
   if (path.startsWith("/google-foto/")) return googlePhoto(env, path.slice("/google-foto/".length).replace(/\/$/, ""));
@@ -219,8 +219,8 @@ async function handlePt(ctx) {
     catch { obj = await env.IMAGES.get(key); } // Range mal formado: se entrega el archivo completo en vez de un error
     if (!obj) return new Response("Not found", { status: 404 });
     const mh = { "content-type": obj.httpMetadata?.contentType || "application/octet-stream", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff", "accept-ranges": "bytes" };
-    if (wantsRange && obj.range && obj.range.offset !== undefined) {
-      const off = obj.range.offset, len = obj.range.length ?? obj.size - off;
+    if (wantsRange && obj.range && (obj.range.offset !== undefined || obj.range.suffix !== undefined)) {
+      const off = obj.range.offset ?? Math.max(0, obj.size - obj.range.suffix), len = obj.range.length ?? obj.size - off; // suffix: "los últimos N bytes", lo piden algunos reproductores
       mh["content-range"] = `bytes ${off}-${off + len - 1}/${obj.size}`; mh["content-length"] = String(len);
       return new Response(obj.body, { status: 206, headers: mh });
     }
@@ -376,6 +376,9 @@ async function handlePt(ctx) {
       if (!m || m[1] === "categoria") continue;
       const hit = await itemForLang(env.DB, table, table, m[1], reqLang);
       const p = hit?.p;
+      // Evento de un solo día que ya pasó (Réveillon): se comporta como un producto retirado, sin tener que despublicarlo. Con una fecha nueva vuelve solo.
+      if (p && table === "packages" && !notPast(hit.base))
+        return Response.redirect(`${url.origin}${reqLang === PT ? "" : "/" + reqLang}${cats.some((x) => x.kind === "packages" && x.slug === p.category) ? `/paquetes/categoria/${p.category}/` : "/paquetes/"}`, 302);
       if (p) {
         const isPost = table === "posts";
         // En inglés no se muestran notas relacionadas: el blog está en portugués y quedarían títulos en otro idioma dentro de la página.

@@ -52,6 +52,7 @@
     "test:landing": "node --no-warnings scripts/test-landing.mjs",
     "test:notas": "node --no-warnings scripts/test-notas.mjs",
     "test:solido": "node --no-warnings scripts/test-solido.mjs",
+    "test:revision": "node --no-warnings scripts/test-revision.mjs",
     "test:paquetes": "node --no-warnings scripts/test-paquetes-combinados.mjs",
     "test:mcp": "node --no-warnings scripts/test-mcp.mjs",
     "test:ia": "node --no-warnings scripts/test-ia.mjs",

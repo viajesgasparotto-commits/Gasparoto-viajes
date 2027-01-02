@@ -2,17 +2,11 @@
 // ("somente show" / "com jantar", bebidas, traslado y precio), con filtros. Todo sale de lo cargado en el panel (opciones, qué incluye y datos).
 import { asset } from "./assets.js";
 import { esc, discountPct, unitLabel } from "./html.js";
-import { optionsOf, parseMeta, priceCents } from "./ficha.js";
+import { eventDay, eventDayOf, optionsOf, parseMeta, priceCents } from "./ficha.js";
 import { todayBA } from "./booking.js";
 import { pick } from "./i18n.js";
 
-// Producto de un solo día (dato "Data exclusiva: 31/12/2026" en el panel) → "2026-12-31"; "" si se vende todo el año.
-export const eventDay = (p) => eventDayOf(parseMeta(p.meta).facts);
-export const eventDayOf = (facts) => {
-  const f = (facts || []).find((r) => /^(data exclusiva|fecha exclusiva|data do evento|fecha del evento)$/i.test(String(r[0]).trim()));
-  const m = f && String(f[1]).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
-};
+export { eventDay, eventDayOf };
 // Un evento que ya pasó deja de aparecer en los listados, sin que haya que despublicarlo.
 export const notPast = (p) => { const d = eventDay(p); return !d || d >= todayBA(); };
 

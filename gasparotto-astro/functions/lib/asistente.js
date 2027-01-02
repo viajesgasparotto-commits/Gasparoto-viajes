@@ -15,6 +15,7 @@ import { enviarPlantilla } from "./whatsapp.js";
 import { fxQuote } from "./fx.js";
 import { mparEnabled, mparRate, syncMparRef } from "./mpar.js";
 import { notPast } from "./vitrine.js";
+import { LIVE } from "./datos-sitio.js";
 import { DISP_RE, RES_RE, disponibilidad, reservar } from "./herramientas.js";
 
 // Marcas que la IA agrega al final (nunca le llegan al cliente).
@@ -72,7 +73,7 @@ async function web(env) {
       booking_enabled, pay_mode, time_booking, min_pax, max_pax, daily_capacity, weekdays, min_advance_days, min_advance_hours, horizon_days FROM packages ORDER BY featured DESC, home_order, id DESC LIMIT 500`,
     // Prueba social real: los más reservados y pagados de los últimos 4 meses (al menos 3 reservas) se marcan como "más elegidos".
     "SELECT package_id, COUNT(*) n FROM bookings WHERE status='pagada' AND created_at > datetime('now','-120 days') GROUP BY package_id HAVING n >= 3 ORDER BY n DESC LIMIT 3",
-    "SELECT slug, title, excerpt FROM posts WHERE published=1 ORDER BY featured DESC, id DESC LIMIT 40",
+    `SELECT slug, title, excerpt FROM posts WHERE published=1 AND ${LIVE} ORDER BY featured DESC, id DESC LIMIT 40`,
   ].map((q) => db.prepare(q)));
   const all = rAll.map((p) => ({ ...p, meta: parseMeta(p.meta) }));
   const cats = new Map(rCats.map((c) => [c.slug, c.label]));

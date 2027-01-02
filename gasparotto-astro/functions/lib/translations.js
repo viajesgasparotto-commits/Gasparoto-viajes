@@ -89,6 +89,14 @@ export function withTimeNotes(metaText, text) {
   return JSON.stringify(m);
 }
 
+// El precio de la traducción quedaba viejo cuando cambiaba en el panel: una excursión de R$ 883 se ofrecía a R$ 443 en español. Si el producto tiene
+// un precio con número, vale ese en los tres idiomas; el de la traducción solo sirve para un texto ("Consultar" → "Ask us").
+export function textoDePrecio(base, tr) {
+  const { price, price_old, ...rest } = tr || {};
+  const num = (v) => /\d/.test(String(v || ""));
+  return num(base?.price) || num(price) || !price ? rest : { ...rest, price, ...(price_old && !num(price_old) ? { price_old } : {}) };
+}
+
 // Ficha publicada para una URL.
 //  - portugués: la URL trae el slug portugués → ficha base.
 //  - español / inglés: la URL trae el slug de ese idioma → se busca la traducción y se usa la ficha base con los textos traducidos.
@@ -110,5 +118,5 @@ export async function itemForLang(db, table, kind, slug, lang) {
   const metaTr = lang === EN ? meta_en : meta_es;
   let meta = metaTr ? withMetaText(base.meta, metaTr) : base.meta;
   if (times) meta = withTimeNotes(meta, times);
-  return { p: { ...base, ...rest, meta, id: base.id, slug: base.slug }, base, es: t };
+  return { p: { ...base, ...textoDePrecio(base, rest), meta, id: base.id, slug: base.slug }, base, es: t };
 }

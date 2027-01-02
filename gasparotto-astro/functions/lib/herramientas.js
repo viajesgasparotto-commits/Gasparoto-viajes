@@ -114,6 +114,9 @@ export async function reservar(env, body, ctx = {}) {
   if (cfg.byTime && opt && !optionTimes(p, opt.name).includes(datos.time)) return { texto: `RESERVA NO CREADA: ${opt.name} sale a las ${optionTimes(p, opt.name).join(" o ")}, no a las ${datos.time}. Proponele ese horario al cliente.` };
   if (!isDay(datos.day)) return { texto: "RESERVA NO CREADA: falta la fecha (AAAA-MM-DD)." };
   if (datos.pax < cfg.min_pax || datos.pax > cfg.max_pax) return { texto: `RESERVA NO CREADA: se reserva para ${cfg.min_pax} a ${cfg.max_pax} personas.` };
+  if (Number(p.accepts_children) === 1 && adultos < 1) return { texto: "RESERVA NO CREADA: tiene que viajar al menos 1 adulto. Preguntale al cliente cuántos adultos son." };
+  // Sin la edad de cada niño el total salía sin contarlos: Gaspi ofrecía un precio menor que el que después se cobra.
+  if (Number(p.accepts_children) === 1 && ninos && kidsTiersFor(p, opt ? opt.name : "").length && edades.length !== ninos) return { texto: `RESERVA NO CREADA: falta la edad de cada niño (son ${ninos}): de eso depende cuánto pagan. Pedísela al cliente.` };
   const unitC = opt ? opt.cents : priceCents(p.price); // mismo cálculo que createBooking (parsePrice)
   const tiers = kidsTiersFor(p, opt ? opt.name : "");
   let totalC = priceTotal(unitC, adultos, ninos && tiers.length ? edades : Array(ninos).fill(99), tiersFor(tiers, unitC));

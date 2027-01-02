@@ -14,7 +14,8 @@ import { lockedOut, noteFail } from "./api/guard.js";
 import { ensureSchema } from "./schema.js";
 import { purge } from "./edge.js";
 import { stripTags } from "./seo.js";
-import { avisosDe, buscarFotos, listarEntradas, reemplazarTexto, revisarEntradas, state } from "./mcp-blog.js";
+import { avisosDe, buscarFotos, listarEntradas, publicarEntradas, reemplazarEnVarias, reemplazarTexto, resultados, revisarEntradas, state } from "./mcp-blog.js";
+import { ALTA, canibalizacion, leerTemas, parecidas } from "./mcp-canibal.js";
 import { logActivity, parseLinks } from "./activity.js";
 import { avisarBuscadores } from "./indexnow.js";
 import { PKG_TOOLS, PKG_GUIDE, callPkgTool } from "./mcp-paquetes.js";
@@ -52,17 +53,20 @@ function guide(env, key) {
       : key.can_edit_live
         ? "Esta clave crea borradores y PUEDE corregir notas ya publicadas: los cambios en una nota publicada se ven en el sitio enseguida, así que hacelos solo si la persona lo pide y cambiá solo lo que pidió. Antes de cada cambio se guarda una copia: con blog_versiones_entrada y blog_restaurar_version se vuelve atrás. No puede publicar notas nuevas ni despublicar."
         : "Esta clave crea y edita SOLO borradores: no puede publicar ni modificar notas ya publicadas. Avisale a la persona que revise el borrador en el panel (Blog) y lo publique desde ahí.",
-    "Antes de escribir: mirá las categorías (blog_listar_categorias) y buscá el tema en blog_listar_entradas para no repetirlo (devuelve el total; si trae 'siguiente', hay más notas: pedilas con 'desde'); usá sitio_listar_paquetes para enlazar 2 o 3 paquetes o servicios relacionados con enlaces internos (/paquetes/<slug>/).",
+    "Canibalización (lo que más le importa al dueño): una búsqueda de Google, una sola nota. Antes de proponer o escribir cada nota pasá la idea por blog_canibalizacion con 'tema'. Si dice 'misma búsqueda', no escribas otra: mejorá la que existe. Si otra nota ya lo contesta en una sección, decidí cuál es la principal; en la general dejá dos líneas y un enlace a la específica. No propongas listas de temas sin haberlos pasado todos por ese control.",
+    "Antes de escribir: mirá las categorías (blog_listar_categorias); blog_listar_entradas sirve para buscar notas (devuelve el total; si trae 'siguiente', hay más: pedilas con 'desde'); usá sitio_listar_paquetes para enlazar 2 o 3 paquetes o servicios relacionados con enlaces internos (/paquetes/<slug>/).",
     "Formato del contenido (HTML): párrafos <p>, secciones con <h2> (al menos 3) y <h3> si hace falta, listas <ul>/<ol>, <strong>, enlaces <a href>. No pongas <h1> (el título va aparte) ni estilos en línea.",
     'Cuadros del sitio: <div class="gvb-dato"><strong>Dato útil</strong><p>…</p></div> y <div class="gvb-tip"><strong>Dica da agência</strong><p>…</p></div>. Cita destacada: <blockquote><p>…</p></blockquote>.',
     "SEO: título de 42 a 60 caracteres con la palabra clave adelante y un dato concreto que invite a tocar (precio, horario, \"grátis\", cantidad), sin el nombre de la agencia; descripción para Google (seo_description) de 70 a 160; resumen corto (excerpt) de una o dos frases; 600 palabras o más; datos concretos y verificables (precios y horarios de la agencia solo si salen de sitio_listar_paquetes).",
-    "Para corregir algo puntual de una nota (un precio, una frase, un enlace) usá blog_reemplazar_texto en vez de reenviar todo el contenido con blog_editar_entrada. Para encontrar todas las notas que dicen algo, blog_listar_entradas con 'texto'.",
+    "Para corregir algo puntual de una nota (un precio, una frase, un enlace) usá blog_reemplazar_texto en vez de reenviar todo el contenido con blog_editar_entrada. Para encontrar todas las notas que dicen algo, blog_listar_entradas con 'texto'; si el cambio es el mismo en varias, blog_reemplazar_en_varias (primero con solo_ver).",
+    "Qué funciona: antes de elegir temas o decidir qué actualizar, mirá blog_resultados (visitas y toques de WhatsApp por nota).",
+    key.can_publish ? "Para publicar varias notas o repartirlas en el tiempo usá blog_publicar_entradas: mostrale antes el calendario (solo_ver) a la persona y publicá cuando lo apruebe." : "",
     "Fuentes consultadas: van en 'fuentes' (el sitio las muestra al pie de la nota), no hace falta escribirlas dentro del contenido.",
     "Control: al guardar, la herramienta devuelve avisos (enlaces rotos, precios que no coinciden con el producto, falta de foto). Corregí los importantes antes de dar la nota por terminada. blog_revisar_entradas hace el mismo control sobre muchas notas.",
     "Imagen principal: primero fijate con blog_buscar_fotos si ya hay una foto del lugar en el sitio, y preferí las menos usadas; si no, y si tenés una URL https de una imagen con permiso de uso, subila con blog_subir_imagen y usá la dirección /media/… que devuelve; si no hay ninguna, dejá la nota sin imagen y avisá que falta.",
     "Al terminar, pasale a la persona el enlace de edición del panel que devuelve la herramienta.",
     PKG_GUIDE,
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 }
 
 // ---------- Markdown mínimo → HTML (por si Claude manda Markdown en vez de HTML) ----------
@@ -119,9 +123,14 @@ const POST_FIELDS = {
 // Corregir notas ya publicadas: claves que pueden publicar o con el permiso "corrige publicadas".
 const canLive = (key) => !!(key && (key.can_publish || key.can_edit_live));
 const VERSION_FIELDS = ["slug", "title", "excerpt", "content", "image", "image_alt", "category", "seo_title", "seo_description", "legacy_id", "related_ids", "video", "sources"];
+const versionData = (post) => { const data = {}; for (const k of VERSION_FIELDS) data[k] = post[k] == null ? "" : post[k]; return JSON.stringify(data); };
+// Lo mismo que saveVersion, como consultas sueltas para sumarlas a una tanda.
+const versionStatements = (db, post, by) => [
+  db.prepare("INSERT INTO post_versions (post_id, data, by_name) VALUES (?,?,?)").bind(post.id, versionData(post), String(by || "").slice(0, 120)),
+  db.prepare("DELETE FROM post_versions WHERE post_id=? AND id NOT IN (SELECT id FROM post_versions WHERE post_id=? ORDER BY id DESC LIMIT 20)").bind(post.id, post.id),
+];
 async function saveVersion(db, post, by) {
-  const data = {}; for (const k of VERSION_FIELDS) data[k] = post[k] == null ? "" : post[k];
-  const r = await db.prepare("INSERT INTO post_versions (post_id, data, by_name) VALUES (?,?,?)").bind(post.id, JSON.stringify(data), String(by || "").slice(0, 120)).run();
+  const r = await db.prepare("INSERT INTO post_versions (post_id, data, by_name) VALUES (?,?,?)").bind(post.id, versionData(post), String(by || "").slice(0, 120)).run();
   await db.prepare("DELETE FROM post_versions WHERE post_id=? AND id NOT IN (SELECT id FROM post_versions WHERE post_id=? ORDER BY id DESC LIMIT 20)").bind(post.id, post.id).run().catch(() => {});
   return r.meta?.last_row_id || 0;
 }
@@ -130,10 +139,14 @@ const TOOLS = [
   { name: "blog_listar_categorias", title: "Categorías del blog", description: "Lista las categorías del blog (clave, nombre y cuántas notas tiene cada una).", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } },
   { name: "blog_listar_entradas", title: "Notas del blog", description: "Lista y busca notas del blog, la más nueva primero (id, título, estado, categoría, fecha y dirección). Devuelve el total; si hay más, 'siguiente' es el valor de 'desde' para la próxima tanda. Sirve para no repetir temas, enlazar notas entre sí y encontrar todas las que mencionan algo.", inputSchema: { type: "object", properties: { buscar: STR("Palabras del título o la dirección, sin importar tildes ni mayúsculas (tienen que estar todas)."), texto: STR("Frase exacta dentro del contenido, con sus tildes (ej. \"R$ 150\" o \"/paquetes/tango-porteno/\"). Devuelve el fragmento donde aparece."), estado: { type: "string", enum: ["todas", "publicadas", "borradores", "programadas"], description: "Por defecto, todas." }, categoria: STR("Solo de esta categoría (clave o nombre)."), sin_imagen: { type: "boolean", description: "true = solo las que no tienen imagen principal." }, limite: { type: "integer", minimum: 1, maximum: 100, description: "Resultados por tanda (por defecto 30)." }, desde: { type: "integer", minimum: 0, description: "Cuántas saltear: el valor de 'siguiente' de la tanda anterior." } } }, annotations: { readOnlyHint: true } },
   { name: "blog_ver_entrada", title: "Ver una nota", description: "Devuelve una nota completa (incluido el HTML del contenido) por id o por dirección.", inputSchema: { type: "object", properties: { id: { type: "integer" }, slug: STR("Dirección de la nota.") } }, annotations: { readOnlyHint: true } },
-  { name: "blog_crear_entrada", title: "Crear una nota", description: "Crea una nota del blog. Queda como BORRADOR salvo que la clave pueda publicar y 'publicar' sea true. Devuelve el id, la dirección y el enlace para editarla en el panel.", inputSchema: { type: "object", properties: POST_FIELDS, required: ["titulo", "contenido"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false } },
+  { name: "blog_canibalizacion", title: "Notas que se pisan", description: "Evita que dos notas compitan por la misma búsqueda de Google. Con 'tema' (la idea o el título de una nota nueva, en portugués): dice si ya hay una nota para eso, qué secciones de otras ya lo contestan y qué productos conviene enlazar. Usalo SIEMPRE antes de escribir. Con 'id': lo mismo para una nota que ya existe. Sin nada: revisa todo el blog y lista los pares a mirar, con las visitas de cada uno. No cambia nada.", inputSchema: { type: "object", properties: { tema: STR("Idea o título de la nota, ej. Onde comer carne em Buenos Aires."), id: { type: "integer", description: "Id de una nota existente." }, incluir_borradores: { type: "boolean", description: "Solo para todo el blog: false = mirar únicamente las publicadas." }, limite: { type: "integer", minimum: 1, maximum: 100, description: "Pares a mostrar (por defecto 40)." } } }, annotations: { readOnlyHint: true } },
+  { name: "blog_crear_entrada", title: "Crear una nota", description: "Crea una nota del blog. Si ya hay una para la misma búsqueda no la crea y dice cuál es (ver 'es_distinta'). Queda como BORRADOR salvo que la clave pueda publicar y 'publicar' sea true. Devuelve el id, la dirección y el enlace para editarla en el panel.", inputSchema: { type: "object", properties: { ...POST_FIELDS, es_distinta: STR("Solo si el conector avisó que ya hay una nota para esa búsqueda y aun así corresponde otra: qué pregunta distinta responde esta.") }, required: ["titulo", "contenido"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false } },
   { name: "blog_editar_entrada", title: "Editar una nota", description: "Cambia solo los campos que mandes de una nota existente. Con una clave 'solo borradores' únicamente se pueden editar borradores; con 'corrige publicadas' o 'puede publicar' también las publicadas (el cambio se ve enseguida y antes se guarda una copia de la versión anterior).", inputSchema: { type: "object", properties: { id: { type: "integer", description: "Id de la nota (de blog_listar_entradas)." }, ...POST_FIELDS }, required: ["id"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
   { name: "blog_reemplazar_texto", title: "Cambiar un texto de una nota", description: "Cambia frases puntuales del contenido sin reenviar la nota entera: ideal para precios, enlaces, datos o erratas. 'buscar' tiene que ser igual al HTML guardado y aparecer una sola vez (o usar todas: true). Si un cambio no se puede hacer, no se hace ninguno. Mismos permisos que blog_editar_entrada; en notas publicadas se ve enseguida y antes se guarda una copia.", inputSchema: { type: "object", properties: { id: { type: "integer", description: "Id de la nota." }, cambios: { type: "array", minItems: 1, maxItems: 30, items: { type: "object", properties: { buscar: STR("Texto o HTML actual, exacto."), reemplazar: STR("Texto o HTML nuevo. Vacío = borrarlo."), todas: { type: "boolean", description: "true = cambiar todas las veces que aparece." } }, required: ["buscar", "reemplazar"] }, description: "Cambios, en orden." } }, required: ["id", "cambios"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false } },
-  { name: "blog_revisar_entradas", title: "Revisar notas", description: "Controla notas y dice qué corregir, sin cambiar nada: falta de foto, enlaces internos rotos o a algo sin publicar, precios en R$ que no coinciden con el producto enlazado, largo, secciones y datos para Google. Revisa hasta 15 por vez: seguí con 'desde' = 'siguiente'.", inputSchema: { type: "object", properties: { ids: { type: "array", maxItems: 15, items: { type: "integer" }, description: "Solo estas notas (opcional)." }, estado: { type: "string", enum: ["todas", "publicadas", "borradores", "programadas"], description: "Por defecto, todas." }, solo_importantes: { type: "boolean", description: "true = deja afuera las sugerencias menores." }, limite: { type: "integer", minimum: 1, maximum: 15 }, desde: { type: "integer", minimum: 0 } } }, annotations: { readOnlyHint: true } },
+  { name: "blog_reemplazar_en_varias", title: "Cambiar un texto en varias notas", description: "Hace los mismos cambios en varias notas a la vez (hasta 20): un precio que subió, un enlace que cambió, un dato repetido. Primero buscá cuáles lo dicen con blog_listar_entradas y 'texto'; con solo_ver: true muestra qué cambiaría sin tocar nada. En cada nota es todo o nada; las que no tienen el texto quedan igual y se informan. Antes guarda una copia de cada una. Los mismos permisos que blog_reemplazar_texto.", inputSchema: { type: "object", properties: { ids: { type: "array", minItems: 1, maxItems: 20, items: { type: "integer" }, description: "Ids de las notas." }, cambios: { type: "array", minItems: 1, maxItems: 30, items: { type: "object", properties: { buscar: STR("Texto o HTML actual, exacto."), reemplazar: STR("Texto o HTML nuevo. Vacío = borrarlo."), todas: { type: "boolean", description: "true = cambiar todas las veces que aparece en cada nota." } }, required: ["buscar", "reemplazar"] } }, solo_ver: { type: "boolean", description: "true = muestra qué cambiaría, sin cambiar nada." } }, required: ["ids", "cambios"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false } },
+  { name: "blog_publicar_entradas", title: "Publicar o programar notas", description: "Publica una lista de borradores (hasta 60), o los programa repartidos en el tiempo con 'fecha' y 'por_dia' (salen solos ese día). Solo funciona si la clave puede publicar y la persona lo pidió. Deja afuera, y explica por qué, las notas con problemas importantes: sin foto, sin descripción para Google, enlaces rotos, precios que no coinciden o eventos pasados. Con solo_ver: true muestra el calendario sin publicar. También cambia la fecha de las que ya estaban programadas.", inputSchema: { type: "object", properties: { ids: { type: "array", minItems: 1, maxItems: 60, items: { type: "integer" }, description: "Ids de las notas, en el orden en que tienen que salir." }, fecha: STR("YYYY-MM-DD del primer día (opcional; por defecto, hoy)."), por_dia: { type: "integer", minimum: 1, maximum: 20, description: "Cuántas salen por día. Sin esto salen todas el mismo día." }, solo_ver: { type: "boolean", description: "true = muestra qué saldría y cuándo, sin publicar." }, con_problemas: { type: "boolean", description: "true = publicar también las que tienen problemas importantes. Solo si la persona los vio y lo pidió." } }, required: ["ids"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
+  { name: "blog_resultados", title: "Resultados de las notas", description: "Cuántas visitas y toques de WhatsApp tuvo cada nota publicada en los últimos días, comparado con el período anterior. Sirve para elegir qué temas repetir, qué nota actualizar y cuáles no lee nadie. Son visitas contadas por el sitio, no posiciones en Google.", inputSchema: { type: "object", properties: { dias: { type: "integer", minimum: 1, maximum: 180, description: "Por defecto 30." }, orden: { type: "string", enum: ["visitas", "menos_visitas", "whatsapp", "suben", "bajan"], description: "Por defecto, visitas." }, buscar: STR("Palabras del título o la dirección (opcional)."), limite: { type: "integer", minimum: 1, maximum: 100, description: "Por defecto 30." }, desde: { type: "integer", minimum: 0 } } }, annotations: { readOnlyHint: true } },
+  { name: "blog_revisar_entradas", title: "Revisar notas", description: "Controla notas y dice qué corregir, sin cambiar nada: falta de foto, enlaces internos rotos o a algo sin publicar, precios en R$ que no coinciden con el producto enlazado, eventos que ya pasaron, largo, secciones y datos para Google. Revisa 30 por vez (hasta 60): seguí con 'desde' = 'siguiente'.", inputSchema: { type: "object", properties: { ids: { type: "array", maxItems: 60, items: { type: "integer" }, description: "Solo estas notas (opcional)." }, estado: { type: "string", enum: ["todas", "publicadas", "borradores", "programadas"], description: "Por defecto, todas." }, solo_importantes: { type: "boolean", description: "true = deja afuera las sugerencias menores." }, limite: { type: "integer", minimum: 1, maximum: 60, description: "Notas por tanda (por defecto 30)." }, desde: { type: "integer", minimum: 0 } } }, annotations: { readOnlyHint: true } },
   { name: "blog_versiones_entrada", title: "Versiones anteriores de una nota", description: "Lista las copias guardadas de una nota publicada (se guarda una antes de cada cambio hecho desde Claude): id de la versión, fecha, título y quién la cambió.", inputSchema: { type: "object", properties: { id: { type: "integer", description: "Id de la nota." } }, required: ["id"] }, annotations: { readOnlyHint: true } },
   { name: "blog_restaurar_version", title: "Volver a una versión anterior", description: "Deja la nota como estaba en una versión anterior (de blog_versiones_entrada). Antes guarda una copia de cómo está ahora, así que también se puede deshacer. No cambia si está publicada o no.", inputSchema: { type: "object", properties: { id: { type: "integer", description: "Id de la nota." }, version: { type: "integer", description: "Id de la versión (de blog_versiones_entrada)." } }, required: ["id", "version"] } },
   { name: "blog_buscar_fotos", title: "Fotos del sitio", description: "Busca entre las fotos principales que ya están en notas y productos, por lo que se ve en ellas o por el título. Devuelve la dirección /media/… para reutilizarla y cuántas veces se usó. Antes de elegir, comprobá que la descripción corresponda.", inputSchema: { type: "object", properties: { buscar: STR("Qué se tiene que ver, ej. Caminito, show de tango, Tigre."), limite: { type: "integer", minimum: 1, maximum: 40, description: "Por defecto 12." } }, required: ["buscar"] }, annotations: { readOnlyHint: true } },
@@ -189,6 +202,31 @@ async function callTool(name, a, { env, key, user, origin }) {
     return l.error ? fail(l.error) : ok(l);
   }
   if (name === "blog_revisar_entradas") return ok(await revisarEntradas(db, a, site));
+  if (name === "blog_canibalizacion") { const x = await canibalizacion(db, a, site, state); return x.error ? fail(x.error) : ok(x); }
+  if (name === "blog_resultados") return ok(await resultados(db, a, site));
+  if (name === "blog_publicar_entradas") {
+    if (!key.can_publish && a.solo_ver !== true) return fail("Esta clave no puede publicar. Un administrador puede darle el permiso en el panel → Conectar Claude → Permiso → “Puede publicar” (la dirección no cambia). Mientras tanto, las notas se publican desde el panel → Blog.");
+    const x = await publicarEntradas(db, a, site, user.id);
+    if (x.error) return fail(x.error);
+    if (x.hecho) {
+      const live = x.notas.filter((n) => n.estado === "publicada").map((n) => new URL(n.direccion).pathname);
+      await logActivity(db, user, "publicó", "entrada", x.notas[0].id, x.notas.length === 1 ? x.notas[0].titulo : `${x.notas.length} notas`, `vía Claude (${key.name}) · ${x.notas.map((n) => "#" + n.id).join(" ")}`);
+      await purge(origin, ["/blog/", ...live]).catch(() => {});
+      if (live.length) await avisarBuscadores(env, origin, live);
+    }
+    return ok(x);
+  }
+  if (name === "blog_reemplazar_en_varias") {
+    const x = await reemplazarEnVarias(db, a, { canLive: canLive(key), copia: versionStatements, by: `Claude (${key.name})`, userId: user.id });
+    if (x.error) return fail(x.error);
+    if (x.hecho) {
+      const paths = x.cambiadas.filter((n) => n.estado === "publicada").map((n) => `/blog/${n.slug}/`);
+      await logActivity(db, user, "editó", "entrada", x.cambiadas[0].id, x.cambiadas.length === 1 ? x.cambiadas[0].titulo : `${x.cambiadas.length} notas`, `vía Claude (${key.name}) · mismo cambio en ${x.cambiadas.map((n) => "#" + n.id).join(" ")}`);
+      await purge(origin, ["/blog/", ...paths]).catch(() => {});
+      if (paths.length) await avisarBuscadores(env, origin, paths);
+    }
+    return ok(x);
+  }
   if (name === "blog_buscar_fotos") { const l = await buscarFotos(db, a); return l.error ? fail(l.error) : ok(l); }
   if (name === "blog_reemplazar_texto") {
     const p = await db.prepare("SELECT content FROM posts WHERE id=?").bind(Number(a.id) || 0).first();
@@ -239,6 +277,11 @@ async function callTool(name, a, { env, key, user, origin }) {
     const d = fieldsFrom(a, base);
     if (create && !String(d.title || "").trim()) return fail("Falta el título.");
     if (create && !String(d.content || "").trim()) return fail("Falta el contenido.");
+    // Dos notas para la misma búsqueda se quitan lugar en Google: se frena antes de crear la segunda.
+    if (create && String(a.es_distinta || "").trim().length < 10) {
+      const ya = parecidas({ title: d.title, slug: d.slug, seo_title: d.seo_title }, await leerTemas(db), ALTA, 3);
+      if (ya.length) return fail(`No la creé: ya hay ${ya.length > 1 ? "notas" : "una nota"} para esa búsqueda y se quitarían lugar en Google.\n${ya.map(({ p }) => `· #${p.id} “${p.title}” (${state(p)}) ${site}/blog/${p.slug}/`).join("\n")}\nLo mejor es mejorar esa nota (blog_ver_entrada y blog_editar_entrada). Si la nueva responde otra pregunta, cambiale el título y la dirección para que se note, o repetí el pedido con 'es_distinta' explicando cuál.`);
+    }
     d.published = a.publicar === true ? 1 : a.publicar === false || create ? 0 : prev.published;
     // Nota publicada: antes del cambio se guarda una copia para poder volver atrás (blog_restaurar_version).
     const ver = prev && prev.published ? await saveVersion(db, prev, `Claude (${key.name})`) : 0;
@@ -320,7 +363,7 @@ export async function handleMcp(request, env) {
     try {
       if (m.method === "initialize") {
         const want = m.params?.protocolVersion;
-        replies.push(rpc(m.id, { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "gasparotto-blog", title: `Blog y paquetes · ${env.BRAND_NAME || "Agencia"}`, version: "1.2.0" }, instructions: guide(env, key) }));
+        replies.push(rpc(m.id, { protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: "gasparotto-blog", title: `Blog y paquetes · ${env.BRAND_NAME || "Agencia"}`, version: "1.3.0" }, instructions: guide(env, key) }));
       } else if (m.method === "ping") replies.push(rpc(m.id, {}));
       else if (m.method === "tools/list") replies.push(rpc(m.id, { tools: TOOLS }));
       else if (m.method === "tools/call") {

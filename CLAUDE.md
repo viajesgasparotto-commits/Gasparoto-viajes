@@ -33,7 +33,7 @@ Astro (páginas fijas) + Cloudflare Pages Functions + D1 (base) + R2 (fotos) + T
 - `functions/lib/api/`: API del panel y de reservas. `booking.js`: cupos. `pix.js`, `pix-manual.js`, `mpar.js`: cobros. `fx.js`: monedas.
 - `functions/lib/asistente.js`, `herramientas.js`, `ai.js`, `whatsapp.js`: Gaspi.
 - `functions/lib/api/avisos-app.js`: notificaciones de la app de Android escritas en el panel. La app pregunta en `/api/app` (público, sin datos de clientes) cada tanto; no hay envío inmediato. Cada aviso vive 48 horas.
-- `functions/lib/mcp*.js`: conector para el blog y los productos.
+- `functions/lib/mcp*.js`: conector para el blog y los productos (`mcp-canibal.js`: control de notas que compiten por la misma búsqueda; lo que más le importa al dueño en el blog).
 - `public/assets/conv.js`: formulario, calendario y pago. `ficha.js`: fechas rápidas. `moneda.js`: conversión en el navegador (`fx.js` es otra cosa: animaciones, se genera).
 - `public/admin/admin.js`: panel. `cron/`: aviso programado de Gaspi.
 - Más detalle: `ADMIN.md`, `IA-WHATSAPP.md`, `WHITE-LABEL.md`. `ADMIN.md` conserva notas de versiones viejas; ante una duda manda el código.
